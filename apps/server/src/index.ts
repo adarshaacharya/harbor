@@ -5,7 +5,7 @@ import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { recoverAssistantRuns, setJobQueue, stopAi, watchInterruptedJobs } from '@omni/ai'
 import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
-import { asActor, getDb, inShop, listShops, migrateDb } from '@omni/db'
+import { asActor, getDb, inShop, listShops, migrateDb, sql } from '@omni/db'
 import { emailConfigured, env, publicUrl, storageConfigured } from '@omni/env'
 import { log } from '@omni/log'
 import { QUEUE_POLICIES, QUEUES } from '@omni/shared'
@@ -18,6 +18,7 @@ import { PgBoss } from 'pg-boss'
 import { WebSocketServer } from 'ws'
 import { type AuthEnv, auth, needsSetup } from './auth.ts'
 import { emailNotificationLater } from './email-alerts.ts'
+import { isSetupCode, ownerClaim, setupLink } from './owner-claim.ts'
 import { pushNotification } from './push.ts'
 import { createRealtimeHub } from './realtime.ts'
 import { abilityRoutes } from './routes/abilities.ts'
@@ -120,6 +121,18 @@ const app = new Hono()
 // Each request and its response time, through the app's logger (without Hono's colour codes: the logger formats).
 app.use(logger((line) => log.info(stripVTControlCharacters(line))))
 app.get('/health', (c) => c.json({ ok: true }))
+// Ready to serve: the database answers (migrations ran before this server started listening). The worker is
+// reported but doesn't decide it, or a host would restart a healthy server because another service is down.
+app.get('/ready', async (c) => {
+  try {
+    const { rows } = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from pg_stat_activity where application_name = 'omni-worker'`,
+    )
+    return c.json({ ok: true, worker: (rows[0]?.n ?? 0) > 0 })
+  } catch {
+    return c.json({ ok: false }, 503)
+  }
+})
 // Product photos and chat files. Public, so the widget and customers' chat apps can load them;
 // names are random and unguessable.
 app.use(
@@ -175,7 +188,16 @@ app.route('/mcp', mcpEndpoint({ db }))
 
 // Auth. Order matters: these public routes are registered before the session guard below.
 app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
-app.get('/api/setup', async (c) => c.json({ needsSetup: await needsSetup(), email: emailConfigured }))
+app.get('/api/setup', async (c) => {
+  const fresh = await needsSetup()
+  // How the owner account is claimed, only while there is none (owner-claim.ts).
+  return c.json({ needsSetup: fresh, email: emailConfigured, ...(fresh && { claim: ownerClaim }) })
+})
+// The setup page checks the code from its link before showing the form; sign-up checks it again.
+app.post('/api/setup/code', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { code?: unknown }
+  return c.json({ ok: (await needsSetup()) && isSetupCode(body.code) })
+})
 
 // Website chat widget: public API (visitor tokens, CORS) and the embeddable script.
 // Customer-facing payment pages: public, outside /api.
@@ -329,7 +351,12 @@ const server = serve(
       .catch((err) => log.warn('[assistant] cut-off replies not carried on:', err.message))
     // A fresh install is claimed in the browser: say where.
     void needsSetup().then((fresh) => {
-      if (fresh)
+      if (!fresh) return
+      if (ownerClaim === 'code')
+        log.info(`No owner yet. Open your setup link to create the owner account: ${setupLink}`)
+      else if (ownerClaim === 'email')
+        log.info(`No owner yet. Open ${publicUrl}/onboarding and sign up with the email you gave when installing.`)
+      else
         log.info(
           `No owner yet. Open ${env.WEB_DIST ? publicUrl : 'http://localhost:5173'}/onboarding to create the owner account.`,
         )

@@ -16,6 +16,7 @@ import { jwt } from 'better-auth/plugins'
 import { admin } from 'better-auth/plugins/admin'
 import { emailOTP } from 'better-auth/plugins/email-otp'
 import { organization } from 'better-auth/plugins/organization'
+import { isSetupCode, ownerClaim } from './owner-claim.ts'
 
 const db = getDb()
 /** Teammates just added by email, by address: their password link reads as an invite to this shop. */
@@ -266,12 +267,15 @@ export const auth = betterAuth({
         if (!first && !env.ALLOW_SIGNUP) {
           throw new APIError('FORBIDDEN', { message: 'Sign-up is closed. Ask an admin to add you.' })
         }
-        // OWNER_EMAIL reserves a fresh install for its owner, so a stranger can't claim it first.
+        // A fresh install is reserved for its owner, so a stranger can't claim it first (owner-claim.ts).
         const email = String(ctx.body?.email ?? '')
           .trim()
           .toLowerCase()
-        if (first && env.OWNER_EMAIL && email !== env.OWNER_EMAIL.toLowerCase()) {
-          throw new APIError('FORBIDDEN', { message: 'This install is set up for a different owner email.' })
+        if (first && ownerClaim === 'email' && email !== env.OWNER_EMAIL?.toLowerCase()) {
+          throw new APIError('FORBIDDEN', { message: 'Use the email you gave when installing.' })
+        }
+        if (first && ownerClaim === 'code' && !isSetupCode(ctx.headers?.get('x-setup-code'))) {
+          throw new APIError('FORBIDDEN', { message: 'Open your setup link to create the owner account.' })
         }
       }
       // Admins cannot demote, ban or remove themselves, so the workspace always keeps an admin.
