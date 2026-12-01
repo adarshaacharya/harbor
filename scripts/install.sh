@@ -14,12 +14,14 @@
 #   --no-start        get everything ready but don't start it
 #   --upgrade         back up, then move this install to the newest version (or --version)
 #   --backup          save the database, the files and .env into backups/
+#   --restore         put the newest backup back (or --from <date> for another, e.g. 2026-12-01-151540).
+#                     Replaces everything in the install; --yes skips the question.
 #   --doctor          check what is and isn't working, and what to do about it
 set -eu
 
 REPO=adarshaacharya/omnichannel
 DIR=${INSTALL_DIR:-$HOME/omnichannel}
-VERSION= URL= EMAIL= MODE=install START=true
+VERSION= URL= EMAIL= FROM= MODE=install START=true SURE=false
 
 while [ $# -gt 0 ]; do
   case $1 in
@@ -30,6 +32,9 @@ while [ $# -gt 0 ]; do
     --no-start) START=false; shift ;;
     --upgrade) MODE=upgrade; shift ;;
     --backup) MODE=backup; shift ;;
+    --restore) MODE=restore; shift ;;
+    --from) FROM=$2; shift 2 ;;
+    --yes) SURE=true; shift ;;
     --doctor) MODE=doctor; shift ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
@@ -76,6 +81,37 @@ backup() {
   say "Copy the backups folder to another computer: a backup on the same server is lost with it."
 }
 
+# Puts a backup back: the database as it was, and the uploaded files. The install must have started once, so the
+# database has the app's roles. .env is left alone: it is in the backup, for moving to a new server by hand.
+restore() {
+  stamp=$FROM
+  [ -n "$stamp" ] || stamp=$(ls backups/database-*.sql.gz 2>/dev/null | sed 's/.*database-\(.*\)\.sql\.gz/\1/' | sort | tail -1)
+  [ -n "$stamp" ] || stop "No backup found in $DIR/backups."
+  [ -f "backups/database-$stamp.sql.gz" ] || stop "No backup from $stamp in $DIR/backups."
+  if ! $SURE; then
+    [ -r /dev/tty ] || stop "This replaces everything in the install. Run it again with --yes to go ahead."
+    say "This replaces everything in the install with the backup from $stamp."
+    say "Anything added since then is lost. Type yes to go ahead."
+    printf '> '
+    read -r answer </dev/tty || answer=
+    [ "$answer" = yes ] || stop "Nothing was changed."
+  fi
+  docker compose up -d --wait --no-build db
+  docker compose stop app worker
+  docker compose exec -T db psql -q -U omni -d postgres -v ON_ERROR_STOP=1 \
+    -c 'drop database if exists omni with (force)' -c 'create database omni owner omni'
+  gunzip -c "backups/database-$stamp.sql.gz" | docker compose exec -T db psql -q -U omni -d omni -v ON_ERROR_STOP=1 >/dev/null
+  say "Put the database back."
+  if [ -f "backups/files-$stamp.tar.gz" ] && tar -tzf "backups/files-$stamp.tar.gz" | grep -q '^data/uploads'; then
+    rm -rf data/uploads
+    tar -xzf "backups/files-$stamp.tar.gz" data/uploads
+    say "Put the files back."
+  fi
+  docker compose up -d --wait --no-build
+  say
+  say "Restored the backup from $stamp."
+}
+
 # There are no numbered releases: the main branch is the release, and every commit there is built into images
 # tagged latest and sha-<its first seven characters>. --version picks one of those commits.
 if [ -n "$VERSION" ]; then
@@ -109,6 +145,7 @@ if [ "$MODE" != install ]; then
   [ -f "$DIR/.env" ] || stop "No install found in $DIR. Use --dir to say where it is."
   cd "$DIR"
   if [ "$MODE" = backup ]; then backup; exit 0; fi
+  if [ "$MODE" = restore ]; then restore; exit 0; fi
   if [ "$MODE" = doctor ]; then exec docker compose exec -T app node apps/server/dist/doctor.js; fi
 
   backup

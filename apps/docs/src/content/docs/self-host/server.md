@@ -52,6 +52,7 @@ When it finishes, open `https://shop.example.com` and create your account with t
   curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh -s -- --backup
   ```
 
+- **Restore** a backup with the same command and `--restore`. See [Upgrade and back up](/self-host/upgrade-and-backup/).
 - **Upgrade** now and then, to get fixes (it backs up first):
 
   ```bash
