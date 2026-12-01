@@ -11,7 +11,7 @@ import {
   Workspace,
 } from '@mastra/core/workspace'
 import { AnalystQueryError, getDb, requireShopId, runAnalystQuery } from '@omni/db'
-import { env } from '@omni/env'
+import { env, sandboxConfigured } from '@omni/env'
 import { mimeTypeOf, saveUpload, sniffImage } from '@omni/storage'
 import { z } from 'zod'
 
@@ -24,6 +24,8 @@ import { z } from 'zod'
 type Json = Record<string, unknown>
 
 async function call<T extends Json>(path: string, init: { method?: string; body?: Json; timeoutMs?: number } = {}) {
+  // The tools hand this to the assistant as their error, so it can tell the owner instead of retrying.
+  if (!sandboxConfigured) throw new Error('This install has no sandbox, so files, charts and spreadsheets are off')
   const res = await fetch(`${env.SANDBOX_URL.replace(/\/$/, '')}${path}`, {
     method: init.method ?? 'GET',
     headers: { Authorization: `Bearer ${env.SANDBOX_TOKEN}`, 'Content-Type': 'application/json' },

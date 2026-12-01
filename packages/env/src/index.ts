@@ -34,12 +34,14 @@ export const env = createEnv({
       .string()
       .min(32, 'BETTER_AUTH_SECRET must be at least 32 characters. Make one with: openssl rand -base64 32'),
     ENCRYPTION_KEY: base64Key('ENCRYPTION_KEY'),
+
+    // Sandbox (the assistant's file jobs). Without the token the install runs without one. Docker Compose sets
+    // the address; elsewhere (e.g. Railway) point it at the sandbox service.
     /** Shared with the sandbox service so only this app can run jobs there. */
     SANDBOX_TOKEN: z
       .string()
-      .min(32, 'SANDBOX_TOKEN must be at least 32 characters. Make one with: openssl rand -base64 32'),
-
-    // Sandbox: Docker Compose sets this; elsewhere (e.g. Railway) point it at the sandbox service.
+      .min(32, 'SANDBOX_TOKEN must be at least 32 characters. Make one with: openssl rand -base64 32')
+      .optional(),
     SANDBOX_URL: z
       .url({ message: 'SANDBOX_URL must be a full address, e.g. http://sandbox:8000' })
       .default('http://127.0.0.1:8790'),
@@ -131,3 +133,4 @@ export const publicUrl = env.PUBLIC_URL.replace(/\/$/, '')
 
 export const storageConfigured = Boolean(env.S3_BUCKET)
 export const emailConfigured = Boolean(env.SMTP_URL)
+export const sandboxConfigured = Boolean(env.SANDBOX_TOKEN)
