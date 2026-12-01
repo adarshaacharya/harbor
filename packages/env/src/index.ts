@@ -23,6 +23,18 @@ const GROUPS = {
   'Google app': ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_API_KEY'],
 } as const
 
+/**
+ * The public address a host gives the service, for when PUBLIC_URL isn't set: on Render, Railway and Fly the
+ * address is only known once the service exists, so a one-click deploy can't type it in beforehand.
+ */
+function addressFromHost() {
+  const { RENDER_EXTERNAL_URL, RAILWAY_PUBLIC_DOMAIN, FLY_APP_NAME } = process.env
+  if (RENDER_EXTERNAL_URL) return RENDER_EXTERNAL_URL
+  if (RAILWAY_PUBLIC_DOMAIN) return `https://${RAILWAY_PUBLIC_DOMAIN}`
+  if (FLY_APP_NAME) return `https://${FLY_APP_NAME}.fly.dev`
+  return undefined
+}
+
 export const env = createEnv({
   server: {
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -101,7 +113,7 @@ export const env = createEnv({
     MIGRATIONS_DIR: z.string().optional(),
     TELEGRAM_API_URL: z.url().default('https://api.telegram.org'),
   },
-  runtimeEnv: process.env,
+  runtimeEnv: { ...process.env, PUBLIC_URL: process.env.PUBLIC_URL || addressFromHost() },
   emptyStringAsUndefined: true,
   createFinalSchema: (shape) =>
     z.object(shape).superRefine((values, ctx) => {

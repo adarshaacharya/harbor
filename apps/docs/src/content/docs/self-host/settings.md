@@ -14,7 +14,7 @@ This page is generated from `.env.example`. Run `pnpm --filter @omni/docs gen:se
 | Setting | What it does | Example or default |
 | --- | --- | --- |
 | `DATABASE_URL` | The Postgres database (with the pgvector extension). | `postgres://omni:omni@localhost:5432/omni` |
-| `PUBLIC_URL` | The address people open, e.g. https://inbox.example.com | `http://localhost:3000` |
+| `PUBLIC_URL` | The address people open, e.g. https://inbox.example.com. On Render, Railway and Fly it can be left out: the app uses the address the platform gives it. | `http://localhost:3000` |
 | `BETTER_AUTH_SECRET` | Signs sign-in sessions. Make one with: openssl rand -base64 32 | — |
 | `ENCRYPTION_KEY` | Encrypts saved keys and tokens. Keep it safe: without it, saved keys cannot be read. Make one with: openssl rand -base64 32 | — |
 

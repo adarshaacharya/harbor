@@ -22,6 +22,8 @@ On a server, one command installs the newest version (see the [install guide](ap
 curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh
 ```
 
+Or on a hosted platform: [Render, Railway or Fly.io](apps/docs/src/content/docs/self-host/hosted.md).
+
 From the code:
 
 ```bash

@@ -1,0 +1,13 @@
+{
+  "id": "omnichannel",
+  "name": "Omnichannel",
+  "version": "latest",
+  "description": "A shop inbox for WhatsApp, Instagram, Messenger, email and website chat, where an AI sells and supports.",
+  "logo": "omnichannel.svg",
+  "links": {
+    "github": "https://github.com/adarshaacharya/omnichannel",
+    "website": "https://github.com/adarshaacharya/omnichannel",
+    "docs": "https://github.com/adarshaacharya/omnichannel"
+  },
+  "tags": ["ai", "customer-support", "ecommerce", "chat"]
+}
