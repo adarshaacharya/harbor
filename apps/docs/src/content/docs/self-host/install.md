@@ -13,7 +13,7 @@ You need a server with Docker (2 GB of memory is enough to start) and, for Whats
 curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh
 ```
 
-It downloads the newest release into `~/omnichannel`, makes `.env` with its secrets, asks for your address and your email, starts everything and prints the address to open. Give it a domain that points to the server (`--url shop.example.com`) and HTTPS is set up by itself. It is safe to run again, and you can read the script before running it.
+It downloads the newest release into `~/omnichannel`, makes `.env` with its secrets, asks for your address and your email, starts everything and prints the address to open. Give it a domain that points to the server (`--url shop.example.com`) and HTTPS is set up by itself. It is safe to run again, and you can read the script before running it. [Put it on a server](/self-host/server/) walks through renting a server and pointing a domain at it.
 
 ## From the code
 
