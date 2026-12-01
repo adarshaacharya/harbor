@@ -28,6 +28,7 @@ import { authClient } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 import { useSwitchShop } from '../shops/use-switch-shop'
 import { Finish } from './finish'
+import { InstallNote } from './install-note'
 import { ChannelPreview } from './preview'
 import { StepLayout, type StepProps } from './step-layout'
 import { AiStep } from './steps/ai'
@@ -354,7 +355,8 @@ function ChannelStep({ done, onNext, onBack }: StepProps & { done: boolean }) {
       next={{ onClick: onNext, disabled: !done, hint: done ? undefined : 'Connect at least one' }}
       preview={<ChannelPreview inboxes={inboxes} />}
     >
-      <ChannelList />
+      <InstallNote about={['address', 'meta']} />
+      <ChannelList quickFirst />
     </StepLayout>
   )
 }
@@ -433,6 +435,7 @@ function LiveStep({ ready, onBack, onDone }: StepProps & { ready: boolean; onDon
         onClick: () => finish.mutate(),
       }}
     >
+      <InstallNote about={['worker']} />
       <dl className="overflow-hidden rounded-xl border">
         {rows.map((r) => (
           <div key={r.label} className="flex items-center gap-3 border-b px-4 py-3 last:border-b-0">

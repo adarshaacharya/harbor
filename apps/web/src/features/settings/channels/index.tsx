@@ -117,8 +117,11 @@ function AiPause() {
   )
 }
 
-/** Connected channels and the ones still to connect, with their connect dialogs. Also used in setup. */
-export function ChannelList() {
+/**
+ * Connected channels and the ones still to connect, with their connect dialogs. Also used in setup, where
+ * `quickFirst` lists the ones that need no approval (website chat, email) ahead of the Meta channels.
+ */
+export function ChannelList({ quickFirst = false }: { quickFirst?: boolean }) {
   const { data: inboxes = [], isPending } = useQuery(inboxesQuery)
   const [creating, setCreating] = useState(false)
   const [connecting, setConnecting] = useState<{ channel: MetaChannel; accountId?: string } | null>(null)
@@ -128,6 +131,28 @@ export function ChannelList() {
   const paused = settings ? !settings.enabled : false
 
   if (isPending) return <Skeleton className="h-48 w-full rounded-xl" />
+  const meta = META_CHANNELS.filter((ch) => !inboxes.some((i) => i.channel === ch)).map((ch) => (
+    <ConnectRow key={ch} channel={ch} onConnect={() => setConnecting({ channel: ch })} />
+  ))
+  const website = (
+    <AddRow
+      key="widget"
+      icon={MessageCircle}
+      title={inboxes.some((i) => i.channel === 'widget') ? 'Another website chat' : 'Website chat'}
+      hint="A chat bubble on your website. Ready in a minute, no approval needed"
+      onAdd={() => setCreating(true)}
+    />
+  )
+  const email = (
+    <AddRow
+      key="email"
+      icon={Mail}
+      title={inboxes.some((i) => i.channel === 'email') ? 'Another mailbox' : 'Email'}
+      hint="Your shop mailbox on Gmail, Zoho or your own domain"
+      onAdd={() => setConnectingEmail(true)}
+    />
+  )
+  const quick = ability.can('create', 'Inbox') ? (quickFirst ? [website, email] : [email, website]) : []
   return (
     <>
       <SettingsBox>
@@ -144,25 +169,7 @@ export function ChannelList() {
             onConnect={(channel) => setConnecting({ channel, accountId: inbox.externalAccountId })}
           />
         ))}
-        {META_CHANNELS.filter((ch) => !inboxes.some((i) => i.channel === ch)).map((ch) => (
-          <ConnectRow key={ch} channel={ch} onConnect={() => setConnecting({ channel: ch })} />
-        ))}
-        {ability.can('create', 'Inbox') && (
-          <>
-            <AddRow
-              icon={Mail}
-              title={inboxes.some((i) => i.channel === 'email') ? 'Another mailbox' : 'Email'}
-              hint="Your shop mailbox on Gmail, Zoho or your own domain"
-              onAdd={() => setConnectingEmail(true)}
-            />
-            <AddRow
-              icon={MessageCircle}
-              title={inboxes.some((i) => i.channel === 'widget') ? 'Another website chat' : 'Website chat'}
-              hint="A chat bubble on your website. Ready in a minute, no approval needed"
-              onAdd={() => setCreating(true)}
-            />
-          </>
-        )}
+        {quickFirst ? [...quick, ...meta] : [...meta, ...quick]}
       </SettingsBox>
       <WidgetDialog open={creating} onOpenChange={setCreating} />
       <ConnectDialog target={connecting} onClose={() => setConnecting(null)} />
