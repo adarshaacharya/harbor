@@ -16,7 +16,7 @@ Free, open-source, self-hosted inbox for WhatsApp, Instagram, Messenger, email a
 
 ## Quick start (Docker)
 
-On a server, one command installs the newest release (see the [install guide](apps/docs/src/content/docs/self-host/install.md)):
+On a server, one command installs the newest version (see the [install guide](apps/docs/src/content/docs/self-host/install.md)):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh

@@ -1,4 +1,4 @@
-# `docker compose pull` gets the released images; `docker compose up -d --build` builds them from this folder.
+# `docker compose pull` gets the ready-built images; `docker compose up -d --build` builds them from this folder.
 services:
   app:
     image: ${APP_IMAGE:-ghcr.io/adarshaacharya/omnichannel}:${APP_VERSION:-latest}

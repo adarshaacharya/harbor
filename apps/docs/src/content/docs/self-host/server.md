@@ -39,7 +39,7 @@ curl -fsSL https://get.docker.com | sh
 curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh -s -- --url shop.example.com --email you@example.com
 ```
 
-Use your own domain and your own email. The installer downloads the newest release, makes the settings and secrets, gets the HTTPS certificate and starts everything. It takes a couple of minutes.
+Use your own domain and your own email. The installer downloads the newest version, makes the settings and secrets, gets the HTTPS certificate and starts everything. It takes a couple of minutes.
 
 When it finishes, open `https://shop.example.com` and create your account with that email. Only that email can become the owner.
 
@@ -52,7 +52,7 @@ When it finishes, open `https://shop.example.com` and create your account with t
   curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh -s -- --backup
   ```
 
-- **Upgrade** when a new release comes out (it backs up first):
+- **Upgrade** now and then, to get fixes (it backs up first):
 
   ```bash
   curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh -s -- --upgrade

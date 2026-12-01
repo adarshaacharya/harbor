@@ -1,11 +1,19 @@
-# Builds the app and sandbox images for a release and publishes them to GitHub's registry (ghcr.io), so a server
-# downloads a ready image instead of building the code itself.
-name: Release images
+# Builds the app and sandbox images from the main branch and publishes them to GitHub's registry (ghcr.io), so a
+# server downloads a ready image instead of building the code itself. There are no numbered releases: main is
+# the release, tagged latest, and each commit is also kept as sha-<id> to go back to.
+name: Publish images
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    # Docs and notes don't change the images.
+    paths-ignore: ["apps/docs/**", "**/*.md", "research_notes/**"]
   workflow_dispatch:
+
+# A newer push replaces a build that hasn't finished.
+concurrency:
+  group: publish-images
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -37,11 +45,9 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}${{ matrix.suffix }}
-          # The tag v1.2.3 is published as v1.2.3, v1.2 and latest; a manual run only as its commit.
           tags: |
-            type=semver,pattern=v{{version}}
-            type=semver,pattern=v{{major}}.{{minor}}
-            type=sha,enable=${{ github.event_name == 'workflow_dispatch' }}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha
       - uses: docker/build-push-action@v6
         with:
           context: .

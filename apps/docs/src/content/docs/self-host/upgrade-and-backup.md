@@ -13,14 +13,14 @@ Installed with the one command:
 curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh -s -- --upgrade
 ```
 
-It backs up first, then moves to the newest release. Installed from the code:
+It backs up first, then moves to the newest version. To go back to an earlier one, add `--version` with its commit id from GitHub, e.g. `--upgrade --version 2c143bb`. Installed from the code:
 
 ```bash
 git pull
 docker compose up -d --build
 ```
 
-Migrations run when the app starts. Read the release notes first for anything that needs a new setting; the app refuses to start and names it if one is missing.
+Migrations run when the app starts. If a new version needs a new setting, the app refuses to start and names it.
 
 ## Back up
 

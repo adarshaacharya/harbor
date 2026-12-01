@@ -72,7 +72,7 @@ This page is generated from `.env.example`. Run `pnpm --filter @omni/docs gen:se
 | `TRUST_PROXY` | true behind a reverse proxy or Cloudflare Tunnel, so rate limits use the real client IP | `false` |
 | `ALLOW_SIGNUP` | true lets anyone sign up and start their own shop (a hosted install) | `false` |
 | `DB_PASSWORD` | Docker Compose only: the database password | `omni` |
-| `APP_VERSION` | Docker Compose only: the release to run, e.g. v1.2.0 (default: the newest) | `latest` |
+| `APP_VERSION` | Docker Compose only: the version to run, as an image tag, e.g. sha-2c143bb (default: latest, the newest) | `latest` |
 | `DOMAIN` | Docker Compose only: HTTPS for your domain, set up by itself. Set these three, PUBLIC_URL to https://<domain> and TRUST_PROXY to true. | `shop.example.com` |
 | `COMPOSE_PROFILES` |   | `https` |
 | `APP_BIND` |   | `127.0.0.1` |

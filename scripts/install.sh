@@ -3,16 +3,16 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh
 #
-# It downloads the released images (nothing is built here), makes the settings file with its secrets, starts
+# It downloads the ready-built images of the newest code (nothing is built here), makes the settings file with its secrets, starts
 # everything and prints the address to open. Safe to run again. Read it before you run it.
 #
 #   --url <address>   the address people will open: a domain (shop.example.com) turns on HTTPS by itself;
 #                     http://… is used as it is. Without it, the installer asks.
 #   --email <email>   your email: only it can create the owner account. Without it, the installer asks.
-#   --version <tag>   install this release instead of the newest, e.g. v1.2.0
+#   --version <id>    run an earlier version instead of the newest: a commit id from GitHub, e.g. 2c143bb
 #   --dir <folder>    where to install (default ~/omnichannel)
 #   --no-start        get everything ready but don't start it
-#   --upgrade         back up, then move this install to the newest release (or --version)
+#   --upgrade         back up, then move this install to the newest version (or --version)
 #   --backup          save the database, the files and .env into backups/
 #   --doctor          check what is and isn't working, and what to do about it
 set -eu
@@ -76,17 +76,23 @@ backup() {
   say "Copy the backups folder to another computer: a backup on the same server is lost with it."
 }
 
-newest() {
-  curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null |
-    sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1
-}
+# There are no numbered releases: the main branch is the release, and every commit there is built into images
+# tagged latest and sha-<its first seven characters>. --version picks one of those commits.
+if [ -n "$VERSION" ]; then
+  REF=$VERSION
+  TAG=sha-$(printf '%s' "$VERSION" | cut -c1-7)
+else
+  REF=main
+  TAG=latest
+fi
+VERSION=${VERSION:-the newest version}
 
-# The files a release runs from: its Compose file, the settings template and the script that makes the secrets.
+# The files a version runs from: its Compose file, the settings template and the script that makes the secrets.
 fetch() {
-  source=${INSTALL_SOURCE:-https://raw.githubusercontent.com/$REPO/$VERSION}
+  source=${INSTALL_SOURCE:-https://raw.githubusercontent.com/$REPO/$REF}
   mkdir -p scripts
   for file in docker-compose.yml .env.example scripts/setup.sh; do
-    curl -fsSL "$source/$file" -o "$file.new" || stop "Couldn't download $file for $VERSION. Check the version and your connection."
+    curl -fsSL "$source/$file" -o "$file.new" || stop "Couldn't download $file for $VERSION. Check the commit id and your connection."
     mv "$file.new" "$file"
   done
 }
@@ -105,23 +111,16 @@ if [ "$MODE" != install ]; then
   if [ "$MODE" = backup ]; then backup; exit 0; fi
   if [ "$MODE" = doctor ]; then exec docker compose exec -T app node apps/server/dist/doctor.js; fi
 
-  [ -n "$VERSION" ] || VERSION=$(newest)
-  [ -n "$VERSION" ] || stop "Couldn't find the newest release. Say which one with --version."
-  current=$(get_env APP_VERSION)
-  if [ "$current" = "$VERSION" ]; then say "Already on $VERSION."; exit 0; fi
   backup
   fetch
-  set_env APP_VERSION "$VERSION"
+  set_env APP_VERSION "$TAG"
   start
   say
-  say "Now on $VERSION (was ${current:-unknown})."
+  say "Now on $VERSION."
   exit 0
 fi
 
 # ── Install ─────────────────────────────────────────────────────────────────
-[ -n "$VERSION" ] || VERSION=$(newest)
-[ -n "$VERSION" ] || stop "Couldn't find the newest release. Say which one with --version."
-
 mkdir -p "$DIR"
 cd "$DIR"
 first=true
@@ -129,7 +128,7 @@ first=true
 
 fetch
 sh scripts/setup.sh >/dev/null
-set_env APP_VERSION "$VERSION"
+set_env APP_VERSION "$TAG"
 
 # The address is asked once, on the first install; later runs keep what .env says.
 if $first && [ -z "$URL" ] && [ -r /dev/tty ]; then
