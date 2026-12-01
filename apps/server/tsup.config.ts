@@ -1,7 +1,8 @@
 import { defineConfig } from 'tsup'
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  // doctor.ts is the read-only check run from the command line.
+  entry: ['src/index.ts', 'src/doctor.ts'],
   format: 'esm',
   target: 'node24',
   platform: 'node',

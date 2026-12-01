@@ -5436,7 +5436,7 @@ export type ImportProductsBody = z.input<typeof importProductsBody>
 
 /** One part of the install on Settings → System. "off" is an optional part that isn't set up. */
 export type SystemCheck = {
-  id: 'database' | 'worker' | 'sandbox' | 'storage' | 'email' | 'google'
+  id: 'database' | 'worker' | 'sandbox' | 'storage' | 'email' | 'google' | 'address' | 'meta'
   label: string
   status: 'ok' | 'warn' | 'error' | 'off'
   detail: string

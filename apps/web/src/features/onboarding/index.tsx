@@ -36,7 +36,7 @@ import { SellingStep } from './steps/selling'
 import { ShopStep } from './steps/shop'
 import { TailorStep } from './steps/tailor'
 import { TeamStep } from './steps/team'
-import { PLACEHOLDER_SHOP, YouStep } from './steps/you'
+import { type OwnerProof, PLACEHOLDER_SHOP, YouStep } from './steps/you'
 import { Welcome } from './welcome'
 
 const slide = {
@@ -80,12 +80,15 @@ export function Onboarding({
   step: asked,
   onStep,
   fresh,
+  owner,
   onAccount,
 }: {
   step?: OnboardingStep
   onStep: (s: OnboardingStep) => void
   /** A fresh install with no account yet: only the first step is open, and it creates the owner. */
   fresh: boolean
+  /** On a fresh install: how the owner account is claimed, and the code from the setup link if that is how. */
+  owner?: OwnerProof
   onAccount: () => void
 }) {
   const queryClient = useQueryClient()
@@ -270,7 +273,13 @@ export function Onboarding({
             className="flex min-h-0 flex-1 flex-col"
           >
             {step === 'you' && (
-              <YouStep key={fresh ? 'new' : 'you'} fresh={fresh} {...props} onNext={fresh ? onAccount : props.onNext} />
+              <YouStep
+                key={fresh ? 'new' : 'you'}
+                fresh={fresh}
+                owner={owner}
+                {...props}
+                onNext={fresh ? onAccount : props.onNext}
+              />
             )}
             {ai && workspace && step === 'shop' && <ShopStep key="shop" workspace={workspace} ai={ai} {...props} />}
             {ai && workspace && step === 'selling' && (

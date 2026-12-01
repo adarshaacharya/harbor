@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { ConfirmCode } from '@/features/auth/confirm-code'
 import { browserZone } from '@/features/settings/shop/timezone-picker'
 import { createShop, uploadImage } from '@/lib/api'
-import { authClient } from '@/lib/auth-client'
+import { authClient, type OwnerClaim } from '@/lib/auth-client'
 import { setShopId } from '@/lib/shop'
 import { YouPreview } from '../preview'
 import { StepLayout, type StepProps } from '../step-layout'
@@ -27,11 +27,14 @@ const newAccount = z.object({
 })
 const profile = z.object({ image: z.string().nullable(), name: rules.name, email: z.string(), password: z.string() })
 
+/** What shows the server this is the install's owner: see `OwnerClaim`. */
+export type OwnerProof = { claim: OwnerClaim; code?: string }
+
 /**
  * The person setting up. On a fresh install this creates the owner account (and an unnamed shop, so the next
  * steps have one to save into); once signed in it is just their photo and name.
  */
-export function YouStep({ fresh, onNext }: StepProps & { fresh: boolean }) {
+export function YouStep({ fresh, owner, onNext }: StepProps & { fresh: boolean; owner?: OwnerProof }) {
   const { data: session } = authClient.useSession()
   const user = session?.user
   const [error, setError] = useState<Error | null>(null)
@@ -58,11 +61,10 @@ export function YouStep({ fresh, onNext }: StepProps & { fresh: boolean }) {
       setError(null)
       try {
         if (fresh) {
-          const { data, error: failed } = await authClient.signUp.email({
-            name: value.name.trim(),
-            email: value.email.trim(),
-            password: value.password,
-          })
+          const { data, error: failed } = await authClient.signUp.email(
+            { name: value.name.trim(), email: value.email.trim(), password: value.password },
+            owner?.code ? { headers: { 'x-setup-code': owner.code } } : undefined,
+          )
           if (failed) throw new Error(failed.message ?? 'Could not create your account.')
           if (!data?.token) return setConfirming(value.email.trim())
           return await startShop()
@@ -145,7 +147,14 @@ export function YouStep({ fresh, onNext }: StepProps & { fresh: boolean }) {
             {fresh ? (
               <>
                 <form.AppField name="email">
-                  {(field) => <field.TextField label="Email" type="email" autoComplete="email" />}
+                  {(field) => (
+                    <field.TextField
+                      label="Email"
+                      type="email"
+                      autoComplete="email"
+                      description={owner?.claim === 'email' ? 'The one you gave when installing.' : undefined}
+                    />
+                  )}
                 </form.AppField>
                 <form.AppField name="password">
                   {(field) => (
