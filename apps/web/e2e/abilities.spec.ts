@@ -58,6 +58,14 @@ test('abilities switch on and off, an agent stays off when its tests fail, and o
     await expect(returns.getByRole('switch', { name: 'Returns on' })).not.toBeChecked()
     await page.screenshot({ path: test.info().outputPath('abilities.png') })
 
+    // Product finder links to its searches (the Discovery tab).
+    await page.keyboard.press('Escape')
+    await grid.getByRole('button', { name: 'Product finder', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Product finder' }).getByRole('link', { name: 'See its searches' }).click()
+    await expect(page).toHaveURL(/tab=discovery/)
+    await expect(page.getByRole('navigation', { name: 'Discovery' })).toBeVisible()
+    await page.goto('/agents')
+
     // Opening one: its example chat with what it did, and what it uses.
     await returns.getByRole('button', { name: 'Returns', exact: true }).click()
     const sheet = page.getByRole('dialog', { name: 'Returns' })

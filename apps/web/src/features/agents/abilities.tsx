@@ -307,6 +307,11 @@ function AbilitySheet({
             </ol>
           </section>
         )}
+        {a.key === 'library:product-finder' && (
+          <Link to="/agents" search={{ tab: 'discovery' }} className="text-foreground underline underline-offset-2">
+            See its searches
+          </Link>
+        )}
         {a.uses.length > 0 && (
           <section aria-label="What it uses" className="flex flex-col gap-1.5">
             <h3 className="font-medium text-foreground">What it uses</h3>
