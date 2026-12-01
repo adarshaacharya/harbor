@@ -12,6 +12,7 @@ A pnpm monorepo on plain Node and Postgres.
 | `apps/web`                               | Vite + React app, TanStack Router and Query, shadcn/ui                        |
 | `apps/server`                            | Hono API, auth (Better Auth), webhooks, the website chat widget's API         |
 | `apps/worker`                            | pg-boss jobs: incoming messages, AI replies, sending, routines, email polling |
+| `apps/standalone`                        | The server and worker in one process, for single-service hosts                |
 | `apps/sandbox`                           | The assistant's Python runner, its own container                              |
 | `apps/docs`                              | This site (Starlight)                                                         |
 | `packages/ai`                            | Mastra agents, tools, guardrails, decisions, evals                            |
