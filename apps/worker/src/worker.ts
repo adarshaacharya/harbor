@@ -98,7 +98,7 @@ export async function startWorker({ db, boss }: { db: Db; boss: PgBoss }) {
   // These read webhooks. Sending as a shop's WhatsApp, Messenger or Instagram account uses that shop's own
   // token (see channel-adapters.ts), so they hold none.
   const adapters: Adapters = {
-    whatsapp: createWhatsAppAdapter({ appSecret: env.META_APP_SECRET }),
+    whatsapp: createWhatsAppAdapter({}),
     widget: createWidgetAdapter(),
     messenger: createMetaMessagingAdapter('messenger', {}),
     instagram: createMetaMessagingAdapter('instagram', {}),

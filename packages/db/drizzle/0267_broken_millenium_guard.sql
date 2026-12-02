@@ -1,0 +1,2 @@
+ALTER TABLE "webhook_events" ADD COLUMN "signed_by_shop_id" text;--> statement-breakpoint
+ALTER TABLE "webhook_events" ADD CONSTRAINT "webhook_events_signed_by_shop_id_organizations_id_fk" FOREIGN KEY ("signed_by_shop_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;

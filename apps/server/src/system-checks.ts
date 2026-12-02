@@ -1,7 +1,7 @@
 import { sandboxHealth } from '@omni/ai'
 import { googleReady } from '@omni/connectors'
 import { type Db, sql } from '@omni/db'
-import { emailConfigured, env, publicUrl, sandboxConfigured, storageConfigured } from '@omni/env'
+import { emailConfigured, publicUrl, sandboxConfigured, storageConfigured } from '@omni/env'
 import { verifyMail } from '@omni/mail'
 import type { SystemCheck } from '@omni/shared'
 import { deleteUpload, saveUpload } from '@omni/storage'
@@ -144,14 +144,5 @@ export function systemChecks(db: Db) {
         }
       }
     })(),
-    env.META_APP_SECRET && env.META_VERIFY_TOKEN
-      ? { id: 'meta', label: 'Meta', status: 'ok', detail: 'Shops can connect WhatsApp, Instagram and Messenger' }
-      : {
-          id: 'meta',
-          label: 'Meta',
-          status: 'off',
-          detail:
-            'Not set up · add META_APP_SECRET and META_VERIFY_TOKEN so shops can connect WhatsApp, Instagram and Messenger',
-        },
   ])
 }

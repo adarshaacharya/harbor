@@ -252,8 +252,6 @@ export function createEmailAdapter(options: { account: (accountId: string) => Pr
 
   return {
     channel: 'email',
-    // Email arrives by polling, never by webhook.
-    verifySignature: () => false,
     parseWebhook: (payload) => {
       const message = payload as InboundMessage & { timestamp: string }
       return [{ ...message, timestamp: new Date(message.timestamp) }]

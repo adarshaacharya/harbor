@@ -67,8 +67,10 @@ export type Adapters = Partial<Record<Channel, ChannelAdapter>>
 
 /**
  * Turns one stored webhook event into contacts, conversations and messages, then queues AI replies.
- * Runs outside any shop: receipts are matched by message id, and messages and comments go to the shop
- * that connected the account they were sent to.
+ * Messages and comments go to the shop that connected the account they were sent to. A Meta event was signed by
+ * one shop's Meta app (`signedByShopId`) and touches only that shop: anything in it naming another shop's
+ * account is dropped, and its receipts and template updates are matched inside that shop. Website chat and
+ * email events come from our own code and carry no signer.
  */
 export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapters, eventId: string) {
   const [event] = await db.select().from(webhookEvents).where(eq(webhookEvents.id, eventId))
@@ -76,11 +78,19 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
 
   const adapter = adapters[event.source]
   if (!adapter) throw new Error(`no adapter for ${event.source}`)
+  const signer = event.signedByShopId
+  const inSigner = <T>(work: () => Promise<T>) => (signer ? inShop(signer, work) : work())
   for (const item of adapter.parseWebhook(event.payload)) {
     if (item.kind === 'message' || item.kind === 'comment') {
       const shop = await shopForAccount(db, item.channel, item.accountId)
       if (!shop) {
         log.warn(`[inbound] no shop has ${item.channel} account ${item.accountId} connected; dropped`)
+        continue
+      }
+      if (signer && shop !== signer) {
+        log.warn(
+          `[inbound] ${item.channel} account ${item.accountId} belongs to another shop than the webhook's; dropped`,
+        )
         continue
       }
       await inShop(shop, async () => {
@@ -99,21 +109,25 @@ export async function processInboundEvent(db: Db, boss: PgBoss, adapters: Adapte
       // Receipts can arrive out of order; a late "delivered" must not undo "read".
       const earlier = { sent: ['pending'], delivered: ['pending', 'sent'] } as const
       const from = item.status === 'sent' || item.status === 'delivered' ? earlier[item.status] : undefined
-      await db
-        .update(messages)
-        .set({ status: item.status, error: item.error ?? null })
-        .where(and(eq(messages.externalId, item.externalId), from ? inArray(messages.status, [...from]) : undefined))
+      await inSigner(() =>
+        db
+          .update(messages)
+          .set({ status: item.status, error: item.error ?? null })
+          .where(and(eq(messages.externalId, item.externalId), from ? inArray(messages.status, [...from]) : undefined)),
+      )
       continue
     }
     if (item.kind === 'read') {
-      await markReadUpTo(db, item.channel, item.from, item.watermark)
+      await inSigner(() => markReadUpTo(db, item.channel, item.from, item.watermark))
       continue
     }
     if (item.kind === 'template') {
-      await db
-        .update(messageTemplates)
-        .set({ status: item.status, rejectedReason: item.reason ?? null, updatedAt: new Date() })
-        .where(and(eq(messageTemplates.name, item.name), eq(messageTemplates.language, item.language)))
+      await inSigner(() =>
+        db
+          .update(messageTemplates)
+          .set({ status: item.status, rejectedReason: item.reason ?? null, updatedAt: new Date() })
+          .where(and(eq(messageTemplates.name, item.name), eq(messageTemplates.language, item.language))),
+      )
     }
   }
 

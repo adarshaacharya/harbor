@@ -67,13 +67,13 @@ To rotate the key: put the current one in `ENCRYPTION_KEYS_OLD`, set a new `ENCR
 ## Connect WhatsApp
 
 1. Create a Meta developer app and add the WhatsApp product.
-2. Set `META_APP_SECRET` and `META_VERIFY_TOKEN` in `.env`.
-3. Add the number and its access token in Settings → Channels.
-4. Point the webhook to `https://<your-domain>/webhooks/whatsapp` with the same verify token, and subscribe to `messages`.
+2. In Settings → Channels, click Connect on WhatsApp. The dialog shows your shop's webhook address and verify token.
+3. Paste both into the Meta app's webhook settings and subscribe to `messages`.
+4. Back in the dialog, enter the number's ID, its access token and the Meta app's secret, then Connect.
 5. Choose an AI model and add its key in Settings → AI model.
 6. Send a message to your number; it appears in the inbox and the AI replies.
 
-For local testing, expose port 3000 with a tunnel such as Cloudflare Tunnel.
+Nothing goes in `.env`. Meta needs a public HTTPS address; for local testing, expose port 3000 with a tunnel such as Cloudflare Tunnel.
 
 ## Layout
 

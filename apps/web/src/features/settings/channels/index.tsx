@@ -36,6 +36,7 @@ import {
   createWidgetInbox,
   disconnectInbox,
   inboxesQuery,
+  metaAppQuery,
   updateAiSettings,
   updateInbox,
   updateWidgetInbox,
@@ -263,6 +264,30 @@ const connectSteps: Record<MetaChannel, { idLabel: string; idHelp: string; field
   },
 }
 
+/** The shop's webhook address and verify token, each with a copy button, to paste into the Meta app. */
+function WebhookRows({ url, verifyToken }: { url: string; verifyToken?: string }) {
+  return [
+    { label: 'Callback URL', value: url },
+    { label: 'Verify token', value: verifyToken ?? '' },
+  ].map((row) => (
+    <span key={row.label} className="mt-1.5 flex items-center gap-2">
+      <code title={row.label} className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1.5 font-mono text-xs">
+        {row.value}
+      </code>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={!verifyToken}
+        onClick={() => copy(row.value, row.label)}
+      >
+        <Copy data-icon="inline-start" />
+        Copy
+      </Button>
+    </span>
+  ))
+}
+
 function ConnectDialog({
   target,
   onClose,
@@ -284,6 +309,7 @@ function ConnectDialog({
 const connectForm = z.object({
   accountId: connectMetaBody.shape.accountId,
   accessToken: connectMetaBody.shape.accessToken,
+  appSecret: connectMetaBody.shape.appSecret.unwrap(),
   // Optional: empty, or the server's rule.
   businessAccountId: connectMetaBody.shape.businessAccountId.options[0].unwrap().or(z.literal('')),
 })
@@ -305,30 +331,35 @@ function ConnectForm({
     : undefined
   const savedHint = saved && (saved.config as MetaInboxPublic).tokenHint
   const [editingToken, setEditingToken] = useState(false)
-  const url = `${serverOrigin()}/webhooks/${channel}`
+  // The shop's own webhook address and verify token; its app secret is asked for once, then shared by its channels.
+  const { data: metaApp } = useQuery(metaAppQuery)
+  const [editingSecret, setEditingSecret] = useState(false)
+  const url = `${serverOrigin()}/webhooks/${channel}/${metaApp?.webhookKey ?? ''}`
   const connect = useMutation({
     mutationFn: connectMeta,
     onSuccess: (inbox) => {
       toast.success(`${channelName[inbox.channel]} connected: ${inbox.name}`)
+      // Also refreshes the Meta app, whose secret may just have been saved.
       void queryClient.invalidateQueries({ queryKey: ['inboxes'] })
       onClose()
     },
   })
   const form = useAppForm({
-    defaultValues: { accountId: target.accountId ?? '', accessToken: '', businessAccountId: '' },
+    defaultValues: { accountId: target.accountId ?? '', accessToken: '', appSecret: '', businessAccountId: '' },
     validators: { onChange: connectForm },
     onSubmit: ({ value }) =>
       connect.mutateAsync({
         channel,
         accountId: value.accountId.trim(),
         accessToken: value.accessToken.trim(),
+        appSecret: value.appSecret.trim(),
         businessAccountId: value.businessAccountId.trim(),
       }),
   })
 
   return (
     <form.AppForm>
-      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
+      <form onSubmit={submitWith(form)} noValidate className="flex min-w-0 flex-col gap-5">
         <DialogHeader>
           <DialogTitle>{target.accountId ? 'Update access token' : `Connect ${channelName[channel]}`}</DialogTitle>
           <DialogDescription>
@@ -342,16 +373,9 @@ function ConnectForm({
               <li key={step}>{step}</li>
             ))}
             <li>
-              In Webhooks, use this callback URL with the server’s{' '}
-              <code className="font-mono text-xs">META_VERIFY_TOKEN</code> as the verify token, and subscribe to{' '}
+              In Webhooks, use this callback URL and verify token, and subscribe to{' '}
               <span className="font-medium">{info.fields}</span>:
-              <span className="mt-1.5 flex items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1.5 font-mono text-xs">{url}</code>
-                <Button type="button" size="sm" variant="outline" onClick={() => copy(url, 'Callback URL')}>
-                  <Copy data-icon="inline-start" />
-                  Copy
-                </Button>
-              </span>
+              <WebhookRows url={url} verifyToken={metaApp?.verifyToken} />
               {/localhost|127\.0\.0\.1/.test(url) && (
                 <span className="mt-1.5 block text-xs text-muted-foreground">
                   Meta cannot reach localhost. Use your public address, or a tunnel such as Cloudflare Tunnel.
@@ -359,6 +383,13 @@ function ConnectForm({
               )}
             </li>
           </ol>
+        )}
+        {target.accountId && (
+          <div className="flex min-w-0 flex-col gap-1.5 text-[13px]">
+            <Label>Webhook</Label>
+            <span className="text-muted-foreground">The callback URL and verify token for your Meta app.</span>
+            <WebhookRows url={url} verifyToken={metaApp?.verifyToken} />
+          </div>
         )}
         <FieldGroup>
           <form.AppField name="accountId">
@@ -391,6 +422,27 @@ function ConnectForm({
                   label="Access token"
                   autoComplete="off"
                   description="Checked with Meta before it is saved."
+                />
+              )}
+            </form.AppField>
+          )}
+          {metaApp?.secretHint && !editingSecret ? (
+            <div className="flex flex-col gap-1.5">
+              <Label>App secret</Label>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span className="min-w-0 flex-1 truncate">Saved, ending {metaApp.secretHint}</span>
+                <Button type="button" size="sm" variant="outline" onClick={() => setEditingSecret(true)}>
+                  Change
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <form.AppField name="appSecret">
+              {(field) => (
+                <field.PasswordField
+                  label="App secret"
+                  autoComplete="off"
+                  description="In your Meta app under App settings → Basic. Checks that messages really come from Meta."
                 />
               )}
             </form.AppField>

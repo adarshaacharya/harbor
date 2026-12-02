@@ -11,8 +11,6 @@ export function createWidgetAdapter(): ChannelAdapter {
   return {
     channel: 'widget',
 
-    verifySignature: () => true,
-
     parseWebhook(payload) {
       const p = payload as Partial<WidgetInboundPayload>
       if (!p.inboxKey || !p.visitorId || !p.messageId || typeof p.text !== 'string') return []

@@ -187,6 +187,29 @@ export const inboxes = pgTable(
   (t) => [uniqueIndex('inboxes_channel_account_uq').on(t.channel, t.externalAccountId)],
 )
 
+/**
+ * A shop's Meta app, which its WhatsApp, Messenger and Instagram channels share. Meta signs every webhook with the
+ * app's secret, so each shop has its own webhook address (`webhookKey` is in it) and the signature is checked
+ * against that shop's secret.
+ */
+export const metaApps = pgTable(
+  'meta_apps',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    /** Public and random: the last part of the shop's webhook address. */
+    webhookKey: text('webhook_key').notNull(),
+    /** Made by the app; the owner copies it into the Meta app's webhook settings. */
+    verifyToken: text('verify_token').notNull(),
+    /** Encrypted with encryptSecret(). Empty until the owner pastes it. */
+    appSecretEncrypted: text('app_secret_encrypted'),
+    /** Last 4 characters, so the team can tell which secret is saved. */
+    secretHint: text('secret_hint'),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('meta_apps_shop_uq').on(t.shopId), uniqueIndex('meta_apps_webhook_key_uq').on(t.webhookKey)],
+)
+
 export const contacts = pgTable(
   'contacts',
   {
@@ -447,6 +470,11 @@ export const webhookEvents = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     source: channelEnum('source').notNull(),
     payload: jsonb('payload').notNull(),
+    /**
+     * The shop whose Meta app signed this webhook (WhatsApp, Messenger, Instagram). The event may only touch
+     * that shop: a signature proves which Meta app sent it, not which accounts its payload names.
+     */
+    signedByShopId: text('signed_by_shop_id').references(() => organizations.id, { onDelete: 'cascade' }),
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
     processedAt: timestamp('processed_at', { withTimezone: true }),
     error: text('error'),

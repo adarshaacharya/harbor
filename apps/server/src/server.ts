@@ -4,7 +4,6 @@ import { stripVTControlCharacters } from 'node:util'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { recoverAssistantRuns } from '@omni/ai'
-import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
 import { asActor, type Db, inShop, listShops, sql } from '@omni/db'
 import { emailConfigured, env, publicUrl, storageConfigured } from '@omni/env'
 import { log } from '@omni/log'
@@ -97,8 +96,6 @@ import { wordpressPlugin } from './wordpress-plugin.ts'
  * its migrations applied) and the job queue, so the same process can also run the worker (apps/standalone).
  */
 export async function startServer({ db, boss }: { db: Db; boss: PgBoss }) {
-  const whatsapp = createWhatsAppAdapter({ appSecret: env.META_APP_SECRET })
-
   // New bell items also go to each teammate's devices (push) and their linked Telegram.
   const realtime = createRealtimeHub(env.DATABASE_URL, (event) => {
     if (event.type === 'change' && event.table === 'notifications' && event.op === 'insert') {
@@ -151,18 +148,8 @@ export async function startServer({ db, boss }: { db: Db; boss: PgBoss }) {
   app.route('/webhooks/store', storeWebhookRoutes({ db, boss }))
   app.route(
     '/webhooks',
-    webhookRoutes({
-      db,
-      boss,
-      // Only signatures are checked here; the worker holds the tokens that send.
-      adapters: {
-        whatsapp,
-        messenger: createMetaMessagingAdapter('messenger', { appSecret: env.META_APP_SECRET }),
-        instagram: createMetaMessagingAdapter('instagram', { appSecret: env.META_APP_SECRET }),
-      },
-      verifyToken: env.META_VERIFY_TOKEN ?? '',
-      allowUnsigned: env.NODE_ENV !== 'production' && !env.META_APP_SECRET,
-    }),
+    // Only signatures are checked here; the worker holds the tokens that send.
+    webhookRoutes({ db, boss, allowUnsigned: env.NODE_ENV !== 'production' }),
   )
 
   // OAuth discovery for AI apps connecting to /mcp (RFC 9728 resource metadata, RFC 8414 server metadata).

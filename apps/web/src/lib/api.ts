@@ -135,6 +135,7 @@ import type {
   MarketReportRow,
   MessageItem,
   MessageTemplate,
+  MetaAppPublic,
   ModelPriceBody,
   MoneyOverview,
   MoneyPeriodKey,
@@ -1416,6 +1417,12 @@ export const resetTeammatePassword = (userId: string, password: string) =>
 
 export const connectMeta = (body: ConnectMetaBody) =>
   request<InboxItem>('/inboxes/meta', { method: 'POST', body: JSON.stringify(body) })
+
+/** The shop's Meta app: the webhook address key and verify token to paste into Meta, and whether its secret is saved. */
+export const metaAppQuery = queryOptions({
+  queryKey: ['inboxes', 'meta-app'],
+  queryFn: () => request<MetaAppPublic>('/inboxes/meta-app'),
+})
 
 // --- Routines ------------------------------------------------------------------------------------
 

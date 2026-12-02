@@ -17,6 +17,7 @@ import {
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
+import { publicMetaApp, saveMetaAppSecret, shopMetaApp } from '../meta-app.ts'
 
 type Stats = { chats30d: number; lastMessageAt: Date | string | null }
 
@@ -161,8 +162,13 @@ export function inboxRoutes({ db }: { db: Db }) {
 
   // A shop's own WhatsApp number, Page or Instagram account, with its own token. Meta is asked first, so a
   // wrong ID or token is caught here. An account another shop connected cannot be taken over.
+  // The shop's Meta app: the webhook address and verify token to paste into Meta, and whether its secret is saved.
+  app.get('/meta-app', can('create', 'Inbox'), async (c) => c.json(publicMetaApp(await shopMetaApp(db))))
+
   app.post('/meta', can('create', 'Inbox'), zValidator('json', connectMetaBody), async (c) => {
-    const { channel, accountId, businessAccountId, ...body } = c.req.valid('json')
+    const { channel, accountId, businessAccountId, appSecret, ...body } = c.req.valid('json')
+    // Without the app secret Meta's messages can't be checked, so they would all be turned away.
+    if (!appSecret && !(await shopMetaApp(db)).secretHint) return c.json({ error: 'Paste your Meta app secret' }, 422)
     // Reconnecting without pasting a new token keeps the saved one.
     const [before] = await db
       .select({ config: inboxes.config })
@@ -177,6 +183,7 @@ export function inboxRoutes({ db }: { db: Db }) {
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Meta did not accept this token' }, 422)
     }
+    if (appSecret) await saveMetaAppSecret(db, appSecret)
     const config: MetaInboxConfig = {
       accessTokenEncrypted: encryptSecret(accessToken),
       tokenHint: accessToken.slice(-4),

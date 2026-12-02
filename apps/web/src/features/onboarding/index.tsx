@@ -355,7 +355,7 @@ function ChannelStep({ done, onNext, onBack }: StepProps & { done: boolean }) {
       next={{ onClick: onNext, disabled: !done, hint: done ? undefined : 'Connect at least one' }}
       preview={<ChannelPreview inboxes={inboxes} />}
     >
-      <InstallNote about={['address', 'meta']} />
+      <InstallNote about={['address']} />
       <ChannelList quickFirst />
     </StepLayout>
   )

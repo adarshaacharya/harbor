@@ -1863,6 +1863,20 @@
       "when": 1796101937560,
       "tag": "0265_vengeful_black_panther",
       "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1796145140929,
+      "tag": "0266_nice_queen_noir",
+      "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1796145208806,
+      "tag": "0267_broken_millenium_guard",
+      "breakpoints": true
     }
   ]
 }

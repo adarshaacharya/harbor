@@ -7,7 +7,6 @@ import { systemQuery } from '@/lib/api'
 const NOTES: Partial<Record<SystemCheck['id'], string>> = {
   address:
     'WhatsApp, Instagram and Messenger need a public HTTPS address, which this install doesn’t have yet. Website chat and email work now.',
-  meta: 'WhatsApp, Instagram and Messenger aren’t set up on this install yet. Website chat and email work now.',
   worker: 'The worker isn’t running, so messages won’t arrive or send. Start it before going live.',
 }
 

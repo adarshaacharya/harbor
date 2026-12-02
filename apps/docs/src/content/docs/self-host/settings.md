@@ -57,13 +57,6 @@ This page is generated from `.env.example`. Run `pnpm --filter @omni/docs gen:se
 | `GOOGLE_CLIENT_SECRET` |   | — |
 | `GOOGLE_API_KEY` | An API key from the same project (for the sheet picker). | — |
 
-## Meta: WhatsApp, Messenger, Instagram (optional)
-
-| Setting | What it does | Example or default |
-| --- | --- | --- |
-| `META_APP_SECRET` | Your Meta app's secret, shared by every shop: checks that webhooks really come from Meta. | — |
-| `META_VERIFY_TOKEN` | Any string you choose; enter the same one in the Meta app's webhook settings. | — |
-
 ## Server (optional)
 
 | Setting | What it does | Example or default |

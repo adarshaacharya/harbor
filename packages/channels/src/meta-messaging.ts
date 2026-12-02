@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cleanEmoji } from '@omni/shared'
 import { z } from 'zod'
 import {
@@ -84,7 +83,6 @@ const webhook = z.object({
 })
 
 export type MetaMessagingConfig = {
-  appSecret?: string
   /** A Page access token (Messenger), or the token for the Instagram account. */
   accessToken?: string
   graphVersion?: string
@@ -185,13 +183,6 @@ export function createMetaMessagingAdapter(
 
   return {
     channel,
-
-    verifySignature(rawBody, signatureHeader) {
-      if (!config.appSecret || !signatureHeader?.startsWith('sha256=')) return false
-      const expected = createHmac('sha256', config.appSecret).update(rawBody, 'utf8').digest()
-      const received = Buffer.from(signatureHeader.slice('sha256='.length), 'hex')
-      return received.length === expected.length && timingSafeEqual(received, expected)
-    },
 
     parseWebhook(payload) {
       const parsed = webhook.safeParse(payload)

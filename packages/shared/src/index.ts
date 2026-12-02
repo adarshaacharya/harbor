@@ -3211,8 +3211,22 @@ export const connectMetaBody = z.object({
     .regex(/^\d{5,30}$/)
     .optional()
     .or(z.literal('').transform(() => undefined)),
+  /** The shop's Meta app secret, which checks that webhooks really come from Meta. Left empty once one is saved. */
+  appSecret: z.string().trim().min(16, 'Paste the whole app secret').max(200).or(z.literal('')).default(''),
 })
-export type ConnectMetaBody = z.infer<typeof connectMetaBody>
+export type ConnectMetaBody = z.input<typeof connectMetaBody>
+
+/**
+ * What the connect dialog shows of the shop's Meta app: the address and verify token to paste into Meta, and
+ * whether its secret is saved. The secret itself never leaves the server.
+ */
+export type MetaAppPublic = {
+  /** The last part of the shop's webhook address: /webhooks/<channel>/<webhookKey>. */
+  webhookKey: string
+  verifyToken: string
+  /** Last 4 characters of the saved app secret; null until one is pasted. */
+  secretHint: string | null
+}
 
 /** What a WhatsApp, Messenger or Instagram inbox keeps in `inboxes.config`. The token never leaves the server. */
 /**
@@ -5436,7 +5450,7 @@ export type ImportProductsBody = z.input<typeof importProductsBody>
 
 /** One part of the install on Settings → System. "off" is an optional part that isn't set up. */
 export type SystemCheck = {
-  id: 'database' | 'worker' | 'sandbox' | 'storage' | 'email' | 'google' | 'address' | 'meta'
+  id: 'database' | 'worker' | 'sandbox' | 'storage' | 'email' | 'google' | 'address'
   label: string
   status: 'ok' | 'warn' | 'error' | 'off'
   detail: string

@@ -162,8 +162,6 @@ export type DownloadedMedia = { bytes: Uint8Array; mimeType: string }
 
 export interface ChannelAdapter {
   channel: Channel
-  /** Checks the webhook signature against the raw request body. */
-  verifySignature(rawBody: string, signatureHeader: string | undefined): boolean
   parseWebhook(payload: unknown): InboundEvent[]
   sendText(message: OutboundText): Promise<{ externalId: string }>
   /** Channels that deliver files themselves. Without it, files are stored and read by the client (widget). */

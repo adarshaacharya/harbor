@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cleanEmoji, type ProductCard, type TemplateComponent } from '@omni/shared'
 import { z } from 'zod'
 import {
@@ -194,7 +193,6 @@ export const isUserId = (id: string) => /^[A-Z]{2}\./.test(id)
 const address = (to: string) => (isUserId(to) ? { recipient: to } : { to })
 
 export type WhatsAppConfig = {
-  appSecret?: string
   accessToken?: string
   graphVersion?: string
 }
@@ -204,14 +202,6 @@ export function createWhatsAppAdapter(config: WhatsAppConfig): ChannelAdapter {
 
   return {
     channel: 'whatsapp',
-
-    verifySignature(rawBody, signatureHeader) {
-      if (!config.appSecret) return false
-      if (!signatureHeader?.startsWith('sha256=')) return false
-      const expected = createHmac('sha256', config.appSecret).update(rawBody, 'utf8').digest()
-      const received = Buffer.from(signatureHeader.slice('sha256='.length), 'hex')
-      return received.length === expected.length && timingSafeEqual(received, expected)
-    },
 
     parseWebhook(payload) {
       const parsed = waWebhook.safeParse(payload)

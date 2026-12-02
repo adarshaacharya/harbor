@@ -89,9 +89,7 @@ export const env = createEnv({
       .optional(),
     EMAIL_FROM: z.string().min(3).optional(),
 
-    // Meta (WhatsApp, Messenger, Instagram webhooks)
-    META_APP_SECRET: z.string().min(1).optional(),
-    META_VERIFY_TOKEN: z.string().min(1).optional(),
+    // Meta (WhatsApp, Messenger, Instagram). Each shop's Meta app secret is saved in its Settings, not here.
     META_GRAPH_VERSION: z.string().default('v25.0'),
 
     // Google app (Connect with Google for Sheets). Install-wide; each shop signs in with its own account.
