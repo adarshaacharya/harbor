@@ -1,0 +1,284 @@
+---
+// Product page: Inbox. Facts from the docs (apps/docs/.../sell/inbox.md, bargaining.md, follow-ups.md,
+// channels/overview.md, start/how-it-works.md); the shop is the home page's sample shop, Linden & Thread.
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+import '../styles/pages/inbox.css'
+
+type Ch = 'whatsapp' | 'instagram' | 'messenger' | 'gmail' | 'web'
+const chLabel = { whatsapp: 'WhatsApp', instagram: 'Instagram', messenger: 'Messenger', gmail: 'Email', web: 'Website chat' } as const
+
+const chats: { ch: Ch; name: string; last: string; at: string; state: 'work' | 'wait' | 'ok' | 'draft'; on?: boolean }[] = [
+  { ch: 'web', name: 'Sofia Rossi', last: 'Do you ship to Canada?', at: 'now', state: 'work', on: true },
+  { ch: 'whatsapp', name: 'Daniel', last: 'I want to talk to someone', at: '2m', state: 'wait' },
+  { ch: 'instagram', name: 'Emma Clarke', last: 'Do you have this in M?', at: '6m', state: 'work' },
+  { ch: 'messenger', name: 'Olivia Brown', last: 'Is the linen shirt in stock?', at: '14m', state: 'draft' },
+  { ch: 'gmail', name: 'Lucas Meyer', last: 'Re: Order #4817', at: '1h', state: 'ok' },
+]
+const stateTag = {
+  work: { cls: 'tag--work', label: 'AI replying' },
+  wait: { cls: 'tag--wait', label: 'Handed over' },
+  draft: { cls: '', label: 'Draft' },
+  ok: { cls: 'tag--ok', label: 'Resolved' },
+} as const
+
+const modes = [
+  { ch: 'whatsapp', mode: 'Auto' },
+  { ch: 'instagram', mode: 'Auto' },
+  { ch: 'messenger', mode: 'Drafts' },
+  { ch: 'gmail', mode: 'Drafts' },
+  { ch: 'web', mode: 'Auto' },
+] as const
+
+const followUps = [
+  { icon: 'package', name: 'Back-in-stock alerts', line: 'When a sold-out item returns', on: true },
+  { icon: 'coins', name: 'Price-drop alerts', line: 'When it gets cheaper', on: true },
+  { icon: 'wallet', name: 'Chase unpaid online orders', line: 'After 3 hours, then once more', on: true },
+  { icon: 'truck', name: 'Save a missed delivery', line: 'When the courier couldn’t deliver', on: true },
+  { icon: 'message-circle', name: 'Win back quiet leads', line: 'One message, then 30 days of quiet', on: false },
+]
+---
+<Base title="Inbox · Moss" description="Every chat from WhatsApp, Instagram, Messenger, email and website chat in one inbox, answered by AI that sells, bargains inside your limits and hands over cleanly.">
+  <PageHero label="Inbox" lead="WhatsApp, Instagram, Messenger, email and website chat land in one list. The AI answers and sells; your team steps in when it’s needed." more={{ label: 'See how it works', href: '#selling' }} seed={41}>
+    <span slot="title">Every channel,<br /><em>one inbox</em></span>
+
+    <div class="app inbox-app" data-ui="inbox">
+      <div class="inbox-list">
+        <nav class="inbox-tabs" aria-hidden="true"><span>Handed over <i>1</i></span><span>Mine</span><span class="is-on">All</span></nav>
+        <ul>
+          {chats.map((c) => (
+            <li class:list={{ 'is-on': c.on }}>
+              {c.ch === 'web' ? <span class="inbox-web"><Icon name="globe" size={14} /></span> : <Brand name={c.ch} label={chLabel[c.ch]} size={16} />}
+              <span class="inbox-who"><b>{c.name}</b><small>{c.last}</small></span>
+              <span class="inbox-at">{c.at}</span>
+              <span class:list={['tag', stateTag[c.state].cls]}>{stateTag[c.state].label}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div class="inbox-chat">
+        <div class="chat-top">
+          <span class="inbox-web"><Icon name="globe" size={14} /></span>
+          <b>Sofia Rossi</b><small>Website chat</small>
+          <span class="inbox-hand">Shop assistant <Icon name="chevron-down" size={13} /></span>
+        </div>
+        <div class="msgs" data-play>
+          <div class="msg msg--in" data-step="500">Do you ship to Canada? And how long does it take?</div>
+          <div class="msg msg--out" data-step="1000" data-typing>Yes, we ship to Canada. It usually takes 2 to 4 days.</div>
+          <span class="inbox-why" data-step="300">Why?</span>
+          <div class="msg msg--in" data-step="700">Great. Is the denim jacket true to size?</div>
+        </div>
+        <div class="inbox-box">
+          <span class="inbox-box-tabs"><b>Reply</b><span>Note</span></span>
+          <span class="inbox-box-in">Type / for saved replies</span>
+        </div>
+      </div>
+    </div>
+  </PageHero>
+
+  <Feature id="selling" n={1} label="Selling"
+    points={[
+      { icon: 'shopping-bag', name: 'Sends the product', line: 'Photo, price and stock, straight from your catalogue.' },
+      { icon: 'receipt', name: 'Takes the order', line: 'It checks your conditions, places the order and asks you to confirm.' },
+      { icon: 'eye', name: 'Why?', line: 'See how it got to any reply. Correct it once and it answers that way next time.' },
+    ]}>
+    <span slot="title">It answers, then <em>it sells</em></span>
+    <div class="app inbox-sell" data-ui="selling">
+      <div class="inbox-sell-chat">
+        <div class="chat-top">
+          <Brand name="whatsapp" label="WhatsApp" size={16} />
+          <b>Lucas Meyer</b><small>Regular · 3 orders</small>
+          <span class="ai-tag">Shop assistant</span>
+        </div>
+        <div class="msgs" data-play>
+          <div class="msg msg--in" data-step="400">
+            <img src="/photos/sneakers.jpg" alt="White sneakers" width="132" height="96" />
+            Do you have these in 42?
+          </div>
+          <ol class="work" aria-label="What the Shop assistant did">
+            <li data-step="500">Worked for 3s · 2 steps</li>
+            <li data-step="400">Matched the photo: White sneakers</li>
+            <li data-step="400">Checked stock: 2 left in 42</li>
+          </ol>
+          <div class="msg msg--out" data-step="1000" data-typing>Yes, 2 left in 42.</div>
+          <div class="buy" data-step="400">
+            <img src="/photos/sneakers.jpg" alt="" width="64" height="64" />
+            <div><b>White sneakers</b><small>Size 42 · 2 left</small><b class="price">$95</b></div>
+            <span class="buy-btn">Order</span>
+          </div>
+          <div class="msg msg--in" data-step="800">I’ll take them. Cash on delivery, same address.</div>
+          <div class="msg msg--out" data-step="1000" data-typing>Done, Lucas. Order #4821 is in. We’ll message you when it ships.</div>
+        </div>
+      </div>
+      <aside class="inbox-sell-side">
+        <span class="k">Waiting for your OK</span>
+        <div class="inbox-order">
+          <div class="inbox-order-h"><b>Order #4821</b><span class="tag tag--wait"><i></i>Needs you</span></div>
+          <dl>
+            <div><dt>Customer</dt><dd>Lucas Meyer</dd></div>
+            <div><dt>Item</dt><dd>White sneakers · 42</dd></div>
+            <div><dt>Pay</dt><dd>Cash on delivery</dd></div>
+            <div><dt>Total</dt><dd>$95</dd></div>
+          </dl>
+          <span class="inbox-acts"><button type="button">Confirm</button><button type="button">Cancel</button></span>
+        </div>
+        <span class="k">Checked first</span>
+        <ul class="inbox-checks">
+          <li><Icon name="check" size={14} />Address confirmed</li>
+          <li><Icon name="check" size={14} />Payment chosen</li>
+          <li><Icon name="check" size={14} />In stock</li>
+        </ul>
+      </aside>
+    </div>
+  </Feature>
+
+  <Feature id="ai-modes" n={2} label="AI on or off" layout="split"
+    points={[
+      { icon: 'zap', name: 'Auto', line: 'The AI replies on its own.' },
+      { icon: 'pen-line', name: 'Drafts', line: 'It writes, your team edits and sends. Unsent drafts drop after 24 hours.' },
+      { icon: 'pause', name: 'Pause everywhere', line: 'One switch and your team answers every chat.' },
+    ]}>
+    <span slot="title">Auto, drafts or off, <em>per channel</em></span>
+    <div class="inbox-stack">
+      <div class="app inbox-modes" data-ui="ai-modes">
+        <div class="mem-top"><b>Channels</b><small>How the AI replies</small><span class="inbox-pause is-on">AI on <span class="switch" aria-hidden="true"><i></i></span></span></div>
+        <ul>
+          {modes.map((m) => (
+            <li>
+              {m.ch === 'web' ? <span class="inbox-web"><Icon name="globe" size={14} /></span> : <Brand name={m.ch} label="" size={16} />}
+              <span class="inbox-ch">{chLabel[m.ch]}</span>
+              <span class="inbox-seg" aria-hidden="true">{['Off', 'Drafts', 'Auto'].map((o) => <span class:list={{ 'is-on': o === m.mode }}>{o}</span>)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div class="app inbox-draft" data-ui="draft">
+        <div class="inbox-draft-h"><Brand name="messenger" label="Messenger" size={14} /><b>Olivia Brown</b><span class="tag">Draft</span></div>
+        <p>Yes, the linen shirt is in stock in S, M and L. They run large, so take your usual size.</p>
+        <span class="inbox-acts"><button type="button">Send</button><button type="button">Edit</button><button type="button">Discard</button></span>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="handover" n={3} label="Handover" tone="sunk"
+    points={[
+      { icon: 'users', name: 'Hand to…', line: 'Pick a teammate and the AI stops. Pick the AI and it takes the chat back.' },
+      { icon: 'sticky-note', name: 'A note on top', line: 'What it checked, what the customer wants and what to do next.' },
+      { icon: 'hand', name: 'When it steps back', line: 'They ask for a person, are upset, have a money problem or try to trick it.' },
+    ]}>
+    <span slot="title">A clean handover, <em>no repeats</em></span>
+    <div class="app inbox-app inbox-app--hand" data-ui="handover">
+      <div class="inbox-list">
+        <nav class="inbox-tabs" aria-hidden="true"><span class="is-on">Handed over <i>2</i></span><span>Mine</span><span>All</span></nav>
+        <ul>
+          <li class="is-on">
+            <Brand name="whatsapp" label="WhatsApp" size={16} />
+            <span class="inbox-who"><b>Daniel</b><small>I want to talk to someone</small></span>
+            <span class="inbox-at">2m</span>
+            <span class="tag tag--wait"><i></i>Sam</span>
+          </li>
+          <li>
+            <Brand name="instagram" label="Instagram" size={16} />
+            <span class="inbox-who"><b>Grace Kim</b><small>Where is my refund?</small></span>
+            <span class="inbox-at">18m</span>
+            <span class="tag">Unassigned</span>
+          </li>
+        </ul>
+      </div>
+      <div class="inbox-chat">
+        <div class="chat-top">
+          <Brand name="whatsapp" label="WhatsApp" size={16} />
+          <b>Daniel</b><small>Size L</small>
+          <span class="inbox-hand is-person">Sam <Icon name="chevron-down" size={13} /></span>
+        </div>
+        <div class="msgs">
+          <div class="msg msg--in">The jacket is too small again. I want to talk to someone.</div>
+          <div class="msg msg--out">Sorry about that, Daniel. I’m passing you to Sam now.</div>
+        </div>
+        <dl class="inbox-note">
+          <div><dt>Checked</dt><dd>Order #4809, delivered Monday. The jacket is in stock in L.</dd></div>
+          <div><dt>Wants</dt><dd>A person, and the jacket in L.</dd></div>
+          <div><dt>Next</dt><dd>Offer the swap to L, or a refund.</dd></div>
+        </dl>
+        <div class="inbox-box">
+          <span class="inbox-box-tabs"><b>Reply</b><span>Note</span></span>
+          <span class="inbox-box-in">Reply to Daniel</span>
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="bargaining" n={4} label="Bargaining" layout="split" flip
+    points={[
+      { icon: 'coins', name: 'Your limits', line: 'Largest discount, smallest order, and never below cost plus your margin.' },
+      { icon: 'lock', name: 'Checked every time', line: 'Too low is refused. The AI never learns your lowest.' },
+      { icon: 'book-open', name: 'Your way', line: '“Offer 2 for a better price before cutting again.”' },
+    ]}>
+    <span slot="title">It bargains, <em>inside your limits</em></span>
+    <div class="app inbox-deal" data-ui="bargaining">
+      <div class="chat-top">
+        <Brand name="instagram" label="Instagram" size={16} />
+        <b>Emma Clarke</b><small>Denim jacket · $78</small>
+      </div>
+      <div class="inbox-limits">
+        <span class="chip chip--rule">Largest discount 5%</span><span class="chip">On orders from $50</span><span class="chip">Never below cost + 10%</span>
+      </div>
+      <div class="msgs" data-play>
+        <div class="msg msg--in" data-step="400">Can you do $60 for the denim jacket?</div>
+        <span class="inbox-try is-no" data-step="500">Tried $70 · too low</span>
+        <span class="inbox-try" data-step="400">Offered $76 · OK</span>
+        <div class="msg msg--out" data-step="900" data-typing>That’s too low for me, but I can do $76.</div>
+        <div class="msg msg--in" data-step="700">$70 and I’ll order now.</div>
+        <span class="inbox-try is-no" data-step="500">Tried $72 · too low</span>
+        <span class="inbox-try" data-step="400">Offered $75 · OK</span>
+        <div class="msg msg--out" data-step="900" data-typing>I can do $75. That’s my best price on it.</div>
+        <div class="msg msg--in" data-step="700">OK, deal.</div>
+        <span class="inbox-saved" data-step="500"><Icon name="check" size={14} />$75 saved with the chat · holds 48 hours</span>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="follow-ups" n={5} label="Follow-ups"
+    points={[
+      { icon: 'bell', name: 'Asked once', line: 'Only customers who asked hear when it’s back or cheaper.' },
+      { icon: 'moon', name: 'Good manners', line: 'Nothing at night, at most 3 a week, and STOP means stop.' },
+      { icon: 'check', name: 'Stops by itself', line: 'When they reply, pay or cancel. Paused while your team has the chat.' },
+    ]}>
+    <span slot="title">The follow-ups you <em>never have time for</em></span>
+    <div class="app inbox-fu" data-ui="follow-ups">
+      <div class="inbox-fu-list">
+        <div class="mem-top"><b>When something happens</b></div>
+        <ul>
+          {followUps.map((f) => (
+            <li class:list={{ 'is-on': f.on }}>
+              <span class="ic"><Icon name={f.icon} size={15} /></span>
+              <span class="inbox-who"><b>{f.name}</b><small>{f.line}</small></span>
+              <span class="switch" aria-hidden="true"><i></i></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div class="inbox-fu-chat">
+        <div class="chat-top">
+          <Brand name="whatsapp" label="WhatsApp" size={16} />
+          <b>Daniel</b><small>Back-in-stock alert</small>
+        </div>
+        <div class="msgs" data-play>
+          <div class="msg msg--in" data-step="400">Will the denim jacket be back in L?</div>
+          <div class="msg msg--out" data-step="900" data-typing>It’s sold out in L right now. I’ll message you when it’s back.</div>
+          <span class="inbox-day" data-step="600">Tuesday</span>
+          <div class="msg msg--out" data-step="900" data-typing>Good news, Daniel: the denim jacket is back in L. Want to order it?</div>
+          <div class="buy" data-step="400">
+            <img src="/photos/denim-jacket.jpg" alt="" width="64" height="64" />
+            <div><b>Denim jacket · Washed blue</b><small>Size L · back in stock</small><b class="price">$78</b></div>
+            <span class="buy-btn">Order</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </Feature>
+</Base>

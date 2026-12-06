@@ -1,0 +1,288 @@
+---
+// Product page: Orders and money. Facts from the docs (apps/docs/.../sell/orders, payments, delivery,
+// returns and run/money, run/reports); the shop is the home page's Linden & Thread, so #4830 (Lucas,
+// Court sneaker, $84, DHL) and Emma's $48 refund on #4821 agree across the site.
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+import '../styles/pages/orders.css'
+
+type Pay = 'Paid' | 'Part paid' | 'Unpaid'
+const groups = [
+  {
+    name: 'To confirm',
+    tone: 'wait',
+    orders: [
+      { n: 4836, who: 'Emma Clarke', ch: 'instagram', item: 'Linen shirt · Sand · M', pay: 'Unpaid' as Pay, total: 63 },
+      { n: 4835, who: 'Noah Bennett', ch: 'whatsapp', item: 'Denim jacket · Washed blue · L', pay: 'Unpaid' as Pay, total: 78 },
+    ],
+  },
+  {
+    name: 'To ship',
+    tone: 'work',
+    orders: [
+      { n: 4833, who: 'Sofia Rossi', ch: 'messenger', item: 'Court sneaker · White · 38', pay: 'Paid' as Pay, total: 84 },
+      { n: 4832, who: 'Daniel', ch: 'whatsapp', item: 'Denim jacket · Washed blue · L', pay: 'Paid' as Pay, total: 78 },
+    ],
+  },
+  {
+    name: 'Shipped',
+    tone: 'plain',
+    orders: [
+      { n: 4830, who: 'Lucas Meyer', ch: 'whatsapp', item: 'Court sneaker · White · 42', pay: 'Paid' as Pay, total: 84, on: true },
+      { n: 4829, who: 'Olivia Grant', ch: 'instagram', item: 'Linen shirt · Sand · L', pay: 'Part paid' as Pay, total: 63 },
+    ],
+  },
+]
+const channelName: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', messenger: 'Messenger' }
+const payTone: Record<Pay, string> = { Paid: 'ok', 'Part paid': 'wait', Unpaid: 'none' }
+
+const parcels = [
+  { n: 4830, who: 'Lucas Meyer', note: 'Marked delivered by itself', state: 'Delivered', tone: 'ok' },
+  { n: 4807, who: 'Sofia Rossi', note: 'Arriving today by 6 PM', state: 'Out for delivery', tone: 'work' },
+  { n: 4829, who: 'Olivia Grant', note: 'Running late · Olivia was told', state: 'On its way', tone: 'work' },
+  { n: 4824, who: 'James Carter', note: 'Sent back · your team was told', state: 'Came back', tone: 'bad' },
+]
+---
+<Base title="Orders and money · Moss" description="Orders taken in the chat, payment links, cash on delivery, couriers and tracking, returns, and courier payouts matched to your orders. Money always waits for you.">
+  <PageHero label="Orders and money" lead="The AI takes the order in the chat, sends the payment link and answers “where’s my parcel?”. You confirm, ship and approve anything that moves money." more={{ label: 'See how it works', href: '#orders' }}>
+    <span slot="title">Orders from the chat,<br /><em>money only with your OK</em></span>
+
+    <div class="app ord-app" data-ui="orders-page">
+      <div class="ord-top">
+        <b>Orders</b>
+        <span class="ord-find"><Icon name="search" size={14} />Find an order</span>
+      </div>
+      <div class="ord-body">
+        <div class="ord-list">
+          {groups.map((g) => (
+            <section>
+              <h3 class="ord-gh"><span class:list={['tag', g.tone !== 'plain' && `tag--${g.tone}`]}><i></i>{g.name}</span><small>{g.orders.length}</small></h3>
+              <ul>
+                {g.orders.map((o) => (
+                  <li class:list={['ord-row', { 'is-on': o.on }]}>
+                    <Brand name={o.ch} label={channelName[o.ch]} size={16} />
+                    <span class="ord-n">#{o.n}</span>
+                    <span class="ord-who"><b>{o.who}</b><small>{o.item}</small></span>
+                    <span class:list={['ord-pay', `ord-pay--${payTone[o.pay]}`]}>{o.pay}</span>
+                    <span class="ord-sum">${o.total}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <aside class="ord-detail">
+          <div class="ord-dh"><b>Order #4830</b><span class="tag"><i></i>Shipped</span></div>
+          <dl class="ord-dl">
+            <div><dt>Customer</dt><dd>Lucas Meyer · WhatsApp</dd></div>
+            <div><dt>Item</dt><dd>Court sneaker · White · 42</dd></div>
+            <div><dt>Delivery</dt><dd>Free over $75</dd></div>
+            <div><dt>Total</dt><dd>$84.00 · <span class="ord-ok">Paid by card</span></dd></div>
+            <div><dt>Tracking</dt><dd>DHL · 7316 0429 85</dd></div>
+          </dl>
+          <span class="k">Activity</span>
+          <ol class="ord-log">
+            <li>Placed in the chat by the Shop assistant<small>3:12 PM</small></li>
+            <li>Confirmed by you<small>3:13 PM</small></li>
+            <li>Paid by card<small>3:14 PM</small></li>
+            <li>Shipped with DHL<small>4:52 PM</small></li>
+          </ol>
+          <span class="ord-btn"><Icon name="file-text" size={14} />Invoice</span>
+        </aside>
+      </div>
+    </div>
+  </PageHero>
+
+  <Feature id="orders" n={1} label="Orders"
+    points={[
+      { icon: 'shopping-bag', name: 'Placed in the chat', line: 'Prices come from your catalogue. Delivery comes from your own rule.' },
+      { icon: 'toggle-right', name: 'You choose who confirms', line: 'Ask me for each one, Auto for orders that fit your Orders skill, or Never.' },
+      { icon: 'repeat', name: 'Changes need a yes', line: 'Another size, a new address, cash on delivery. The customer sees the new total first.' },
+    ]}>
+    <span slot="title">The order is placed <em>right in the chat</em></span>
+    <div class="app ord-pair" data-ui="order-confirm">
+      <div class="ord-chat">
+        <div class="chat-top"><Brand name="instagram" label="" size={16} /><b>Emma Clarke</b><small>Instagram</small><span class="ai-tag">Shop assistant</span></div>
+        <div class="msgs" data-play>
+          <div class="msg msg--in" data-step="400">Can I get the linen shirt in sand, size M? Same address as last time.</div>
+          <div class="msg msg--out" data-step="1000" data-typing>Yes. The Linen shirt in Sand, M is $58, and delivery to 12 Elm Street is $5. That’s $63 in all. Shall I place it?</div>
+          <div class="msg msg--in" data-step="700">Yes please</div>
+          <div class="msg msg--out" data-step="900" data-typing>Done. Order #4836 is placed, and we’ll confirm it shortly.</div>
+        </div>
+      </div>
+      <div class="ord-side">
+        <div class="ord-card" data-approve>
+          <div class="ord-ch"><b>Confirm order #4836?</b><span class="tag tag--wait"><i></i>Needs you</span></div>
+          <dl class="ord-dl">
+            <div><dt>Item</dt><dd>Linen shirt · Sand · M · $58</dd></div>
+            <div><dt>Delivery</dt><dd>$5<small>Rule: $5 in the city, $9 elsewhere, free over $75</small></dd></div>
+            <div><dt>Total</dt><dd><b>$63.00</b> · Unpaid</dd></div>
+          </dl>
+          <span class="ord-acts"><button type="button" data-done="Confirmed">Confirm</button><button type="button" data-done="Declined">Decline</button></span>
+        </div>
+        <div class="ord-perm">
+          <span class="k">Confirming and cancelling orders</span>
+          <span class="ord-seg" aria-hidden="true"><span class="is-on">Ask me</span><span>Auto</span><span>Never</span></span>
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="payments" n={2} label="Payments" layout="split"
+    points={[
+      { icon: 'link', name: 'Payment links', line: 'Card, PayPal or a local payment app. Paid online is marked paid by itself.' },
+      { icon: 'shield-check', name: 'Screenshots get checked', line: 'Proof waits until you’ve checked your account. A reused reference or wrong amount is flagged.' },
+      { icon: 'banknote', name: 'Cash on delivery', line: 'Customers confirm before you ship, and you can take an advance first.' },
+    ]}>
+    <span slot="title">Money lands in <em>your own account</em></span>
+    <div class="app ord-pay-app" data-ui="payment-proof">
+      <div class="chat-top"><Brand name="whatsapp" label="" size={16} /><b>Noah Bennett</b><small>Order #4835</small><span class="ai-tag">Shop assistant</span></div>
+      <div class="msgs" data-play>
+        <div class="msg msg--in ord-shot" data-step="400">
+          <span class="ord-proof"><small>Transfer sent</small><b>$70.00</b><small>Ref 55120 · Today 10:41</small></span>
+          Paid! Here’s the screenshot.
+        </div>
+        <div class="msg msg--out" data-step="1000" data-typing>Thanks, Noah. The team will check it and confirm order #4835 shortly.</div>
+        <div class="ord-note" data-step="500"><Icon name="lock" size={13} />Private note: check your account before marking the order paid.</div>
+        <div class="ord-card ord-card--in" data-step="600">
+          <div class="ord-ch"><b>Mark order #4835 paid?</b></div>
+          <span class="ord-warn"><Icon name="circle-alert" size={14} />$70.00 on the screenshot, $78.00 due</span>
+          <span class="ord-acts" aria-hidden="true"><span>Mark paid</span><span>Not yet</span></span>
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="delivery" n={3} label="Delivery" tone="sunk"
+    points={[
+      { icon: 'truck', name: 'One card to book', line: 'Address, phone, cash to collect and price. Approve, and it’s shipped with its tracking number.' },
+      { icon: 'refresh-cw', name: 'Tracked for you', line: 'Delivered is marked by itself. A parcel sent back moves to Came back and your team is told.' },
+      { icon: 'message-circle', name: 'Customers kept posted', line: '“Where’s my order?” gets the tracking number. Late or missed parcels get a message.' },
+    ]}>
+    <span slot="title">Booked in one line, <em>followed to the door</em></span>
+    <div class="app ord-ship" data-ui="delivery">
+      <div class="ord-ask">
+        <div class="mem-top"><b>Ask</b><small>Operations agent</small></div>
+        <div class="ord-ask-body" data-play>
+          <div class="msg msg--out" data-step="300">Book a courier for order 4833.</div>
+          <div class="ord-card ord-card--in" data-step="1100" data-approve>
+            <div class="ord-ch"><b>Book a courier</b><span class="ord-muted">Order #4833</span></div>
+            <dl class="ord-dl">
+              <div><dt>To</dt><dd>Sofia Rossi · 27 Harbour Road</dd></div>
+              <div><dt>Phone</dt><dd>+1 555 0148</dd></div>
+              <div><dt>Collect</dt><dd>$0.00 · paid</dd></div>
+              <div><dt>Parcel</dt><dd>1 box · 1.2 kg</dd></div>
+              <div><dt>Price</dt><dd>$6.40</dd></div>
+            </dl>
+            <span class="ord-acts"><button type="button" data-done="Booked · Shipped">Approve</button><button type="button" data-done="Declined">Decline</button></span>
+          </div>
+        </div>
+      </div>
+      <div class="ord-parcels">
+        <div class="mem-top"><b>Shipped</b><small>Checked 20 min ago</small></div>
+        <ul>
+          {parcels.map((p) => (
+            <li>
+              <span class="ord-n">#{p.n}</span>
+              <span class="ord-who"><b>{p.who}</b><small>{p.note}</small></span>
+              <span class={`tag tag--${p.tone}`}><i></i>{p.state}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="returns" n={4} label="Returns" layout="split" flip
+    points={[
+      { icon: 'book-open', name: 'Your rules, your words', line: 'How many days, what’s final, what swaps are free. No return settings to fill in.' },
+      { icon: 'toggle-right', name: 'You set what it may accept', line: 'Ask me for each one, or Auto for returns that fit your rules after a second check.' },
+      { icon: 'package', name: 'Stock back when it’s back', line: 'Press Got it back once the item is in your hands. Then the refund card comes to you.' },
+    ]}>
+    <span slot="title">Exchanges first. <em>Refunds wait for you.</em></span>
+    <div class="app ord-ret" data-ui="returns">
+      <div class="chat-top"><Brand name="whatsapp" label="" size={16} /><b>Emma Clarke</b><small>Order #4821</small><span class="ai-tag">Returns</span></div>
+      <div class="msgs" data-play>
+        <div class="msg msg--in" data-step="400">The seam on my linen tee came apart after one wash.</div>
+        <div class="msg msg--out" data-step="1000" data-typing>Sorry, Emma. I can send you a new one in the same size, free. Or would you rather have your money back?</div>
+        <div class="msg msg--in" data-step="700">Money back, please.</div>
+        <div class="msg msg--out" data-step="900" data-typing>Of course. Send it back and the team will refund you once it arrives. I’ll tell you when that’s done.</div>
+      </div>
+      <div class="ord-ret-foot">
+        <ol class="ord-steps">
+          <li class="is-done">Accepted · fits your rules</li>
+          <li class="is-done">Got it back</li>
+          <li class="is-now">Refund</li>
+        </ol>
+        <div class="ord-card" data-approve>
+          <div class="ord-ch"><b>Refund $48 to Emma Clarke?</b><span class="tag tag--wait"><i></i>Your OK</span></div>
+          <small class="ord-muted">Order #4821 · Linen tee · Damaged · waits 7 days, then counts as no</small>
+          <span class="ord-acts"><button type="button" data-done="Approved · you send the money">Approve</button><button type="button" data-done="Declined">Decline</button></span>
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="money" n={5} label="Money"
+    points={[
+      { icon: 'wallet', name: 'To collect, by who holds it', line: 'Each courier, orders not sent yet and online payments still waiting. The oldest is marked.' },
+      { icon: 'receipt', name: 'Payouts matched', line: 'Orders whose amount matches are marked paid when you approve. The rest are left for you.' },
+      { icon: 'chart-column', name: 'Reports that pay off', line: 'See which towns send parcels back, so you can ask for an advance there.' },
+    ]}>
+    <span slot="title">Know who paid and <em>who still owes you</em></span>
+    <div class="app ord-money" data-ui="money">
+      <div class="ord-sum-col">
+        <div class="ord-mtop"><b>Money</b><span class="ord-seg" aria-hidden="true"><span class="is-on">This month</span><span>Last month</span><span>3 months</span></span></div>
+        <div class="ord-tile">
+          <span class="k">To collect</span>
+          <b class="ord-big">$1,440</b>
+          <ul class="ord-owe">
+            <li><span>City Couriers</span><span class="ord-old">Oldest 9 days</span><b>$798</b></li>
+            <li><span>Not sent yet</span><span></span><b>$410</b></li>
+            <li><span>Online, waiting</span><span></span><b>$232</b></li>
+          </ul>
+        </div>
+        <div class="ord-tiles">
+          <div class="ord-tile"><span class="k">Received</span><b class="ord-mid">$6,940</b></div>
+          <div class="ord-tile"><span class="k">Fees and refunds</span><b class="ord-mid">$186</b></div>
+        </div>
+        <span class="ord-btn"><Icon name="download" size={14} />For your accountant · CSV</span>
+      </div>
+      <div class="ord-payout">
+        <div class="ord-ch"><span><b>City Couriers payout</b><small>Statement of Nov 28 · 13 lines</small></span><span class="tag tag--wait"><i></i>Needs you</span></div>
+        <div class="ord-match">
+          <div class="ord-mh"><Icon name="check" size={14} /><b>Will mark paid</b><small>9 orders</small></div>
+          <dl class="ord-calc">
+            <div><dt>On the statement</dt><dd>$642.00</dd></div>
+            <div><dt>Courier’s fee</dt><dd>−$19.26</dd></div>
+            <div class="is-total"><dt>Reaches you</dt><dd>$622.74</dd></div>
+          </dl>
+        </div>
+        <ul class="ord-left">
+          <li><span class="ord-mark">Amount differs</span><span>#4812 · $64 on the statement, $68 due</span></li>
+          <li><span class="ord-mark">No matching order</span><span>1 line · $36.00</span></li>
+          <li><span class="ord-mark">Still unpaid</span><span>#4808, #4810 · sent 5 days ago</span></li>
+        </ul>
+        <span class="ord-acts" data-approve><button type="button" data-done="9 orders marked paid">Approve</button><button type="button" data-done="Declined">Decline</button></span>
+      </div>
+    </div>
+  </Feature>
+</Base>
+
+<script>
+  // The approval cards: a tap settles into what the owner chose. Mark paid on the screenshot stays put,
+  // since that one asks the owner to check their account first.
+  document.querySelectorAll<HTMLElement>('[data-approve]').forEach((card) =>
+    card.querySelectorAll<HTMLButtonElement>('button[data-done]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const acts = b.closest('.ord-acts')!
+        const yes = b === acts.querySelector('button')
+        acts.replaceChildren(Object.assign(document.createElement('span'), { className: `tag ${yes ? 'tag--ok' : ''}`, textContent: b.dataset.done }))
+      }),
+    ),
+  )
+</script>

@@ -1,0 +1,211 @@
+---
+// Product page: Catalogue. Facts from the docs (apps/docs/.../sell/products, connect/store-or-sheet and
+// team/checking#discovery); the shop is the home page's Linden & Thread (214 products, the Court
+// sneaker at $84 with two left in 42, the Washed blue denim jacket at $78).
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+import '../styles/pages/catalogue.css'
+
+const products = [
+  { th: 'jacket', name: 'Denim jacket · Washed blue', sizes: 'S to XL · 4 sizes', price: 78, stock: 10, tag: 'Runs out soon', tone: 'wait' },
+  { th: 'sneaker', name: 'Court sneaker · White', sizes: '38 to 44 · 7 sizes', price: 84, stock: 14, tag: 'Low · 42', tone: 'wait' },
+  { th: 'shirt', name: 'Linen shirt · Sand', sizes: 'S to XL · 4 sizes', price: 58, stock: 24, tag: 'In stock', tone: 'ok' },
+  { th: 'beanie', name: 'Wool beanie · Charcoal', sizes: 'One size', price: 24, stock: 0, tag: 'Out of stock', tone: 'bad' },
+  { th: 'tote', name: 'Canvas tote · Natural', sizes: 'One size', price: 32, stock: 40, tag: 'In stock', tone: 'ok' },
+]
+
+const variants = [
+  { label: 'Washed blue / S', sku: 'LT-DJ-S', stock: 4 },
+  { label: 'Washed blue / M', sku: 'LT-DJ-M', stock: 3, note: 'Runs out soon' },
+  { label: 'Washed blue / L', sku: 'LT-DJ-L', stock: 3 },
+  { label: 'Washed blue / XL', sku: 'LT-DJ-XL', stock: 0, note: 'Sold out' },
+]
+
+const drafts = [
+  { th: ['jacket', 'jacket-2', 'jacket-3'], name: 'Denim jacket · Washed blue', what: 'Jackets · S, M, L from the tag', line: 'Light wash, button front, two chest pockets.', price: '78', stock: '10' },
+  { th: ['sneaker', 'sneaker-2'], name: 'Court sneaker · White', what: 'Shoes · 42 from the tag', line: 'Low-top sneaker with a white rubber sole.', check: 'Canvas', price: '84', stock: '' },
+  { th: ['shirt'], name: 'Linen shirt · White', what: 'Shirts', line: 'Relaxed fit, long sleeves, button front.', check: 'Linen', price: '5', stock: '', typing: true },
+]
+
+const feed = [
+  { icon: 'refresh-cw', text: 'Court sneaker · White · 42: stock 3 → 2', when: 'Now' },
+  { icon: 'check', text: 'Stock checked with the store before order #4830', when: '1 min' },
+  { icon: 'arrow-right', text: 'Chat order #4830 added to your store', when: '1 min' },
+  { icon: 'circle-alert', text: '“Wool scarf” left out: it has no price', when: '3 h' },
+]
+
+const funnel = [
+  { name: 'All active', n: 214, w: 100 },
+  { name: 'Matched', n: 12, w: 34 },
+  { name: 'Fit every must-have', n: 3, w: 12 },
+  { name: 'Shown', n: 3, w: 12 },
+]
+---
+<Base title="Catalogue · Moss" description="Products, sizes and stock the AI sells from: add them by hand or from photos, or sync them from Shopify, WooCommerce or a Google Sheet, and see how the AI finds them for customers.">
+  <PageHero label="Catalogue" lead="The AI sells what’s in your products, at those prices, while there’s stock. Nothing else. Add them by hand, from photos or from your store." more={{ label: 'See how it works', href: '#products' }} seed={31}>
+    <span slot="title">One catalogue,<br /><em>the only prices it uses</em></span>
+
+    <div class="app cat-app" data-ui="products-page">
+      <div class="cat-top">
+        <b>Products</b>
+        <nav class="cat-tabs" aria-hidden="true">
+          <span class="is-on">All products <i>214</i></span><span>Low stock <i>6</i></span><span>Out of stock <i>2</i></span><span>Runs out soon <i>4</i></span>
+        </nav>
+        <span class="cat-acts"><span class="cat-btn"><Icon name="images" size={14} />From photos</span><span class="cat-btn cat-btn--dark">Add product</span></span>
+      </div>
+      <div class="cat-head" aria-hidden="true"><span></span><span>Product</span><span>Price</span><span>Stock</span><span></span></div>
+      <ul class="cat-rows">
+        {products.map((p) => (
+          <li>
+            <span class={`cat-th cat-th--${p.th}`}>{['jacket', 'sneaker', 'shirt'].includes(p.th) && <i></i>}</span>
+            <span class="cat-name"><b>{p.name}</b><small>{p.sizes}</small></span>
+            <span class="cat-price">${p.price}</span>
+            <span class:list={['cat-stock', { 'cat-zero': !p.stock }]}>{p.stock}</span>
+            <span class={`tag tag--${p.tone}`}><i></i>{p.tag}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </PageHero>
+
+  <Feature id="products" n={1} label="Products and stock"
+    points={[
+      { icon: 'ruler', name: 'Stock per size', line: 'It comes off when an order is confirmed, and goes back if that order is cancelled.' },
+      { icon: 'clock', name: 'Runs out soon', line: 'Anything with two weeks left or less, at the pace of the last 30 days.' },
+      { icon: 'package', name: 'Sold out, said plainly', line: 'The AI says so and can tell them when it’s back. Or keep selling it as a pre-order.' },
+    ]}>
+    <span slot="title">Sizes, prices and stock, <em>kept size by size</em></span>
+    <div class="app cat-prod" data-ui="product">
+      <div class="cat-gallery">
+        <span class="cat-photo cat-th--jacket"><i></i></span>
+        <span class="cat-thumbs"><span class="cat-th cat-th--jacket"><i></i></span><span class="cat-th cat-th--jacket-2"><i></i></span><span class="cat-th cat-th--jacket-3"><i></i></span></span>
+      </div>
+      <div class="cat-form">
+        <div class="cat-ph"><b>Denim jacket</b><span class="tag tag--ok"><i></i>Selling</span><span class="cat-hist"><Icon name="undo-2" size={13} />History</span></div>
+        <dl class="cat-kv">
+          <div><dt>Category</dt><dd>Jackets</dd></div>
+          <div><dt>Options</dt><dd>Colour, Size</dd></div>
+        </dl>
+        <table class="cat-var">
+          <thead><tr><th>Label</th><th>SKU</th><th>Price</th><th>Stock</th></tr></thead>
+          <tbody>
+            {variants.map((v) => (
+              <tr>
+                <td>{v.label}</td>
+                <td class="cat-sku">{v.sku}</td>
+                <td>$78</td>
+                <td><span class:list={{ 'cat-zero': !v.stock }}>{v.stock}</span>{v.note && <small class:list={['cat-flag', { 'cat-flag--out': !v.stock }]}>{v.note}</small>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div class="cat-offer">
+          <span class="k">How the AI will offer it</span>
+          <p>Denim jacket in Washed blue, $78. In S, M and L; XL is sold out.</p>
+        </div>
+        <div class="cat-goes"><span class="k">Goes well with</span><span class="chip">Linen shirt · Sand</span><span class="chip">Court sneaker · White</span></div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="photos" n={2} label="From photos" layout="split"
+    points={[
+      { icon: 'images', name: 'Sorted for you', line: 'A few photos of each product is fine. They’re grouped into products.' },
+      { icon: 'tag', name: 'Names and sizes filled in', line: 'From what the photos show and any size on the tag. Anything unsure is marked Check.' },
+      { icon: 'lock', name: 'You set the price', line: 'It never guesses a price or stock, and nothing is saved until you press Save.' },
+    ]}>
+    <span slot="title">Drop in photos. <em>Get products.</em></span>
+    <div class="app cat-drop" data-ui="from-photos">
+      <div class="mem-top"><b>From photos</b><small>6 photos · 3 products</small></div>
+      <ul class="cat-drafts">
+        {drafts.map((d) => (
+          <li>
+            <span class="cat-stack">{d.th.map((t) => <span class={`cat-th cat-th--${t}`}><i></i></span>)}</span>
+            <span class="cat-dt">
+              <b>{d.name}</b>
+              <small>{d.what}</small>
+              <span class="cat-line">{d.line}{d.check && <span class="cat-check">{d.check}? · Check</span>}</span>
+            </span>
+            <span class="cat-in">
+              <label><span>Price</span><span class:list={['cat-field', { 'is-empty': !d.price, 'is-typing': d.typing }]}>{d.price ? `$${d.price}` : 'Add'}</span></label>
+              <label><span>Stock</span><span class:list={['cat-field', { 'is-empty': !d.stock }]}>{d.stock || 'Add'}</span></label>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div class="cat-save"><small>Nothing is saved yet</small><span class="cat-btn cat-btn--accent">Save 3 products</span></div>
+    </div>
+  </Feature>
+
+  <Feature id="sync" n={3} label="Your store or sheet" tone="sunk"
+    points={[
+      { icon: 'shopping-bag', name: 'No website, no problem', line: 'Add products by hand, from photos or a spreadsheet, and sell them in your chats.' },
+      { icon: 'refresh-cw', name: 'Your store stays the master', line: 'Store changes arrive within seconds, a sheet’s every 15 minutes. Edit them there.' },
+      { icon: 'check', name: 'Checked before it sells', line: 'Stock is checked with the store right before an order, and the order goes back to it.' },
+    ]}>
+    <span slot="title">Social shop or website, <em>one master copy</em></span>
+    <div class="app cat-sync" data-ui="store">
+      <div class="cat-src">
+        <span class="k">Your products come from</span>
+        <ul>
+          <li><span class="cat-src-ic"><Icon name="layout-grid" size={15} /></span><span class="cat-name"><b>Here</b><small>For shops on social media</small></span></li>
+          <li class="is-on"><span class="cat-src-ic"><Brand name="shopify" label="" size={16} /></span><span class="cat-name"><b>Shopify</b><small>Your store</small></span><span class="tag tag--ok"><i></i>In use</span></li>
+          <li><span class="cat-src-ic"><Brand name="woo" label="" size={16} /></span><span class="cat-name"><b>WooCommerce</b><small>Your store</small></span></li>
+          <li><span class="cat-src-ic"><Brand name="googlesheets" label="" size={16} /></span><span class="cat-name"><b>Google Sheet</b><small>Your sheet</small></span></li>
+        </ul>
+      </div>
+      <div class="cat-store">
+        <div class="mem-top"><b>Shopify</b><small>lindenandthread.myshopify.com</small></div>
+        <dl class="cat-stats">
+          <div><dt>Products</dt><dd>214</dd></div>
+          <div><dt>Sizes</dt><dd>1,036</dd></div>
+          <div><dt>Changes arrive</dt><dd>In seconds</dd></div>
+        </dl>
+        <span class="cat-lock"><Icon name="lock" size={13} />Names, prices and stock are edited in Shopify.</span>
+        <ul class="cat-feed">
+          {feed.map((f) => (
+            <li><Icon name={f.icon} size={14} /><span>{f.text}</span><small>{f.when}</small></li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="discovery" n={4} label="Finding products" layout="split" flip
+    points={[
+      { icon: 'search', name: 'Must-haves first', line: 'Size, budget and colour have to fit. Style and occasion decide the order.' },
+      { icon: 'list-checks', name: 'Picking rules', line: 'Plain lines like “Show in-stock items first.” They apply from the next search.' },
+      { icon: 'circle-alert', name: 'Not found', line: 'What customers asked for that you don’t sell. A free list of what to stock next.' },
+    ]}>
+    <span slot="title">It finds the right one, <em>and shows you how</em></span>
+    <div class="app cat-disc" data-ui="discovery">
+      <div class="cat-dtop">
+        <b>Discovery</b>
+        <span class="cat-seg" aria-hidden="true"><span class="is-on">Searches</span><span>Picking rules</span><span>Not found</span></span>
+      </div>
+      <dl class="cat-dstats">
+        <div><dt>Searches, 7 days</dt><dd>412</dd></div>
+        <div><dt>Found a fit</dt><dd>88%</dd></div>
+        <div><dt>Ordered after</dt><dd>31%</dd></div>
+      </dl>
+      <div class="cat-search">
+        <div class="cat-q"><b>“white sneakers, 42, under $90”</b><small><Brand name="whatsapp" label="" size={13} />Lucas Meyer · 3:11 PM</small></div>
+        <div class="cat-must"><span class="k">Must have</span><span class="chip chip--rule">Size 42</span><span class="chip chip--rule">Under $90</span><span class="chip chip--rule">Shoes</span></div>
+        <ul class="cat-funnel">
+          {funnel.map((f) => (
+            <li><span>{f.name}</span><span class="bar"><i style={`--w: ${f.w}%`}></i></span><b>{f.n}</b></li>
+          ))}
+        </ul>
+        <ul class="cat-shown">
+          <li><span class="cat-th cat-th--sneaker"><i></i></span><span class="cat-name"><b>Court sneaker · White</b><small>Size 42 in stock · $84 · closest to “white”</small></span></li>
+          <li><span class="cat-th cat-th--runner"></span><span class="cat-name"><b>Canvas runner · Off-white</b><small>Size 42 in stock · $72</small></span></li>
+        </ul>
+      </div>
+      <div class="cat-dfoot"><span class="chip chip--rule">Show in-stock items first.</span><small>Not found this week: linen trousers, asked 14 times</small></div>
+    </div>
+  </Feature>
+</Base>

@@ -1,0 +1,48 @@
+---
+import Eyebrow from './Eyebrow.astro'
+import Brand from './Brand.astro'
+
+---
+<section class="sell" id="sell" aria-labelledby="sell-h">
+  <div class="wrap split">
+    <div>
+      <div class="head">
+        <Eyebrow n={1} label="Selling" />
+        <h2 id="sell-h">Every chat can end in <em>an order</em></h2>
+        <p class="lead">Customers ask wherever they like. Moss finds what fits, sends the product, takes the order and the payment, all in the same chat.</p>
+      </div>
+      <div class="order" data-ui="order">
+        <div class="order-h"><b>Order #4830</b><span class="tag tag--ok">Paid</span></div>
+        <dl>
+          <div><dt>Customer</dt><dd>Lucas Meyer · WhatsApp</dd></div>
+          <div><dt>Item</dt><dd>Court sneaker, White, 42</dd></div>
+          <div><dt>Total</dt><dd>$84.00</dd></div>
+        </dl>
+        <ol class="log">
+          <li>Searched “white sneakers, 42, under $90”</li>
+          <li>Sent the product</li>
+          <li>Created the order</li>
+          <li>Payment received 2 min later</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="sell-stage">
+      <div class="phone" data-ui="whatsapp-chat">
+        <div class="phone-top"><Brand name="whatsapp" label="" size={18} />Linden &amp; Thread</div>
+        <div class="phone-body" data-play>
+          <div class="msg msg--in" data-step="300">Do you have white sneakers in 42? Under $90 please</div>
+          <div class="msg msg--out" data-step="1000" data-typing>Yes, the Court sneaker in white is $84 and we have two pairs in 42.</div>
+          <div class="pcard" data-step="450">
+            <img src="/photos/sneakers.jpg" alt="White canvas sneakers" width="48" height="48" />
+            <div><b>Court sneaker · White</b><small>Size 42 · 2 left</small></div>
+            <b class="price">$84</b>
+          </div>
+          <div class="msg msg--in" data-step="900">Perfect, I'll take them</div>
+          <div class="msg msg--out" data-step="900" data-typing>Done. Here's your payment link for order #4830.</div>
+          <div class="paylink" data-step="450">Pay $84 · Linden &amp; Thread</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

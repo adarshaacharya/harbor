@@ -1,0 +1,51 @@
+---
+import Eyebrow from './Eyebrow.astro'
+---
+<section class="rules" id="rules" aria-labelledby="rules-h">
+  <div class="wrap">
+    <div class="head">
+      <Eyebrow n={4} label="Your rules" />
+      <h2 id="rules-h">Your shop’s rules, <em>in plain words</em></h2>
+      <p class="lead">Moss follows them, passes its tests before anything goes live, and asks you before it touches money.</p>
+    </div>
+    <div class="rules-grid" data-visual data-ui="rules">
+      <div class="rule">
+        <div class="rule-h"><b>Returns</b><span class="v">v3</span><span class="tag tag--ok">4 of 4 tests pass</span></div>
+        <ol>
+          <li>Find the order and check it's within 30 days.</li>
+          <li>If it arrived damaged, say sorry and ask for a photo.</li>
+          <li>Offer an exchange first.</li>
+          <li class="hl">Refunds always wait for my OK.</li>
+        </ol>
+      </div>
+      <div class="asks">
+        <span class="k">Waiting for you</span>
+        <div class="ask">
+          <span class="tag tag--wait">Money</span>
+          <div><b>Refund $48 to Emma Clarke</b><small>Order #4821 · arrived torn · Returns, step 4</small></div>
+          <div class="acts" data-ask><button type="button" data-say="Approved">Approve</button><button type="button" data-say="Declined">Decline</button></div>
+        </div>
+        <div class="ask">
+          <span class="tag tag--wait">Stock</span>
+          <div><b>Order 24 denim jackets</b><small>Northside Denim · $744</small></div>
+          <div class="acts" data-ask><button type="button" data-say="Approved">Approve</button><button type="button" data-say="Declined">Decline</button></div>
+        </div>
+        <p class="silence">If you don't answer, the answer is no.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // The two asks answer when clicked, so the owner's side of the deal can be tried here.
+  document.querySelectorAll<HTMLElement>('[data-ask]').forEach((acts) => {
+    acts.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-say]')
+      if (!b) return
+      const done = document.createElement('span')
+      done.className = b.dataset.say === 'Approved' ? 'tag tag--ok' : 'tag'
+      done.textContent = b.dataset.say!
+      acts.replaceChildren(done)
+    })
+  })
+</script>

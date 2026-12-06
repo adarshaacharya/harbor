@@ -1,0 +1,40 @@
+---
+import { site } from '../site'
+import Logo from './Logo.astro'
+
+const columns = [
+  { title: 'Product', links: [['Agents', '/agents'], ['Inbox', '/inbox'], ['Orders and money', '/orders'], ['Catalogue', '/catalogue'], ['Posts', '/posts'], ['Routines', '/routines'], ['Reports', '/reports'], ['Safety and control', '/safety']] },
+  { title: 'Channels', links: [['WhatsApp', '/channels#whatsapp'], ['Instagram', '/channels#instagram'], ['Messenger', '/channels#messenger'], ['Email', '/channels#email'], ['Website chat', '/channels#website-chat'], ['Store connections', '/channels#stores']] },
+  { title: 'Resources', links: [['Pricing', '/pricing'], ['Self-host', '/self-host'], ['Docs', site.docs], ['Changelog', `${site.github}/commits/main`]] },
+  { title: 'Open source', links: [['Open source', '/open-source'], ['GitHub', site.github], ['Licence (AGPL)', site.licence]] },
+]
+---
+<footer class="site-footer closing" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="close-cta" data-fx="bayer-dither" data-fx-seed="47"
+      data-fx-palette='{"bg":"#152117","surface":"#2c4a22","muted":"#46702c","accent":"#8fbf6a","ink":"#cfe6b4","accentInk":"#152117"}'
+      data-fx-params='{"pixel":3,"tones":3,"speed":0.25,"calm":0.6,"calmX":0.22,"calmY":0.5,"spread":0.8}'>
+      <h2 id="close-h">Give your shop <em>an AI team</em> today</h2>
+      <p class="lead">Free and open source. One command to install.</p>
+      <a class="btn btn--primary" href={site.selfHost}>Get started</a>
+    </div>
+    <div class="closing__links">
+    <div class="foot">
+      <div>
+        <a class="logo" href="/" aria-label="Moss home"><Logo />Moss</a>
+        <p>AI agents that sell and run your shop.</p>
+      </div>
+      {columns.map((c) => (
+        <div>
+          <h3>{c.title}</h3>
+          <ul>{c.links.map(([label, href]) => <li><a class="nav-link" href={href}>{label}</a></li>)}</ul>
+        </div>
+      ))}
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 Moss</span>
+      <a class="nav-link" href="/credits">Photo credits</a>
+    </div>
+    </div>
+  </div>
+</footer>

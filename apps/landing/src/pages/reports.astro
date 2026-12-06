@@ -1,0 +1,261 @@
+---
+// Product page: Reports. Facts from the docs (apps/docs/.../run/today.md, reports.md, ask.md, customers.md,
+// on-your-phone.md, connect/claude-and-chatgpt.md); the shop is the same sample shop as the home page
+// (Linden & Thread), so names and numbers agree across the site.
+import Brand from '../components/Brand.astro'
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Icon from '../components/Icon.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+import '../styles/pages/reports.css'
+
+const needs = [
+  { kind: 'Money', title: 'Refund Emma Clarke', detail: 'Order #4821 · arrived torn', amount: '$48', left: '3 hours', act: 'Refund $48', risk: true },
+  { kind: 'Order', title: 'Confirm order #4832', detail: 'Linen shirt · Sand · L', amount: '$78', left: '5 hours', act: 'Confirm' },
+  { kind: 'Post', title: '3 posts for next week', detail: 'Plan next week’s posts', amount: '', left: '1 day', act: 'Approve' },
+  { kind: 'Draft', title: 'Reply to Hana', detail: '“M or L in the denim jacket?”', amount: '', left: '40 min', act: 'Approve' },
+  { kind: 'Question', title: 'Do you ship to Ireland?', detail: 'Lucas Meyer is waiting', amount: '', left: '2 hours', act: 'Answer' },
+]
+const since = [
+  { k: 'Sold', v: '$1,240', s: '18 orders' },
+  { k: 'Chats', v: '64', s: 'AI solved 57' },
+  { k: 'New customers', v: '9', s: '' },
+  { k: 'Paid in', v: '$1,086', s: '' },
+  { k: 'AI cost', v: '$1.92', s: '' },
+]
+
+// 30 days of sales, in hundreds of dollars (deterministic sample data)
+const sales = [6, 8, 7, 9, 12, 14, 9, 7, 8, 10, 9, 13, 15, 11, 8, 9, 11, 10, 14, 16, 12, 9, 10, 12, 11, 15, 17, 13, 11, 12]
+const top = Math.max(...sales)
+const hours = [1, 1, 2, 3, 3, 2, 2, 3, 4, 5, 5, 3, 2]
+const tiles = [
+  { k: 'Conversations', v: '1,284', d: '+8%', s: '6 waiting' },
+  { k: 'First reply', v: '9s', d: '', s: 'Team 12m' },
+  { k: 'AI handled alone', v: '88%', d: '+3 pts', s: '' },
+  { k: 'Sales', v: '$28,460', d: '+11%', s: '520 orders · AI took 384' },
+]
+
+const plan = [
+  { kind: 'Broadcast', line: 'VIP customers who haven’t ordered for 60 days' },
+  { kind: 'Post', line: 'Three ways to wear washed denim' },
+  { kind: 'Code', line: 'WINTER15: 15% off orders over $60' },
+  { kind: 'Routine', line: 'Remind unpaid orders each morning' },
+]
+
+const best = [
+  { name: 'Denim jacket', n: 31, v: '$2,418' },
+  { name: 'Court sneaker', n: 22, v: '$1,848' },
+  { name: 'Linen shirt', n: 19, v: '$912' },
+]
+const prices = [
+  { name: 'Linen shirt', was: '$48', now: '$51' },
+  { name: 'Linen trousers', was: '$64', now: '$68' },
+  { name: 'Linen dress', was: '$72', now: '$76' },
+]
+
+const people = [
+  { name: 'Emma Clarke', ini: 'EC', stage: 'VIP', tone: 'work', spent: '$812', last: '2h', on: true },
+  { name: 'Daniel', ini: 'D', stage: 'Regular', tone: 'ok', spent: '$356', last: '1d' },
+  { name: 'Lucas Meyer', ini: 'LM', stage: 'New', tone: '', spent: '$84', last: '20m' },
+  { name: 'Sofia Rossi', ini: 'SR', stage: 'At risk', tone: 'wait', spent: '$224', last: '74d' },
+  { name: 'Olivia Brown', ini: 'OB', stage: 'Window shopper', tone: '', spent: '$0', last: '3d' },
+]
+---
+<Base title="Reports · Moss" description="One page each morning, honest numbers on what the AI did, targets with a plan, and your shop answering questions in plain words, from the app, Telegram, Claude or ChatGPT.">
+  <PageHero label="Reports" lead="Open Today each morning: what sold, what waits for you, riskiest first. Ask for any other number in plain words." more={{ label: 'See how it works', href: '#reports' }}>
+    <span slot="title">What sold, and<br /><em>what needs you</em></span>
+
+    <div class="app rep-today" data-ui="today">
+      <div class="pa-top">
+        <b>Today</b>
+        <span class="rep-date">Tuesday, December 8</span>
+      </div>
+      <p class="rep-sum"><b>$1,240 sold since yesterday,</b> up 12% on last Tuesday</p>
+      <div class="rep-today-body">
+        <div class="rep-needs">
+          <span class="k">Needs you</span>
+          <ul class="rep-need">
+            {needs.map((n) => (
+              <li>
+                <span class:list={['rep-kind', { 'rep-kind--money': n.risk }]}>{n.kind}</span>
+                <span class="rep-what"><b>{n.title}</b><small>{n.detail}</small></span>
+                <span class="rep-amt">{n.amount}</span>
+                <span class="rep-left"><Icon name="clock" size={12} />{n.left}</span>
+                <span class:list={['rep-btn', { 'rep-btn--go': n.act !== 'Answer' }]}>{n.act}</span>
+              </li>
+            ))}
+          </ul>
+          <small class="rep-more">2 more</small>
+        </div>
+        <div class="rep-since">
+          <span class="k">Since yesterday</span>
+          <dl>{since.map((t) => <div><dt>{t.k}</dt><dd>{t.v}{t.s && <small>{t.s}</small>}</dd></div>)}</dl>
+        </div>
+      </div>
+    </div>
+  </PageHero>
+
+  <Feature id="reports" n={1} label="Reports"
+    points={[
+      { icon: 'chart-column', name: 'Overview', line: 'Chats, first reply, sales, your team, and the busiest hours to have someone at the desk.' },
+      { icon: 'bot', name: 'AI results', line: 'The honest scorecard: solved with no person, orders it took, rated helpful, flagged.' },
+      { icon: 'truck', name: 'Deliveries', line: 'Cash on delivery, parcels that came back, and the towns they come back from.' },
+    ]}>
+    <span slot="title">Every number, <em>AI and team apart</em></span>
+    <div class="app rep-rep" data-ui="reports">
+      <div class="pa-top">
+        <b>Reports</b>
+        <nav class="pa-tabs" aria-hidden="true"><span class="is-on">Overview</span><span>AI results</span></nav>
+        <span class="rep-range">30 days<Icon name="chevron-down" size={13} /></span>
+      </div>
+      <dl class="pa-stats rep-tiles">
+        {tiles.map((t) => <div><dt>{t.k}</dt><dd>{t.v}{t.d && <span class="rep-up">{t.d}</span>}</dd>{t.s && <small>{t.s}</small>}</div>)}
+      </dl>
+      <div class="rep-charts">
+        <figure class="rep-chart">
+          <figcaption><b>Sales</b><small>by day</small></figcaption>
+          <div class="rep-bars" aria-hidden="true">
+            {sales.map((v, i) => <i class:list={{ 'is-now': i >= 23 }} style={`--h: ${(v / top) * 100}%`}></i>)}
+          </div>
+          <span class="rep-axis"><span>Nov 9</span><span>Dec 8</span></span>
+        </figure>
+        <figure class="rep-chart">
+          <figcaption><b>Busiest hours</b><small>chats</small></figcaption>
+          <div class="rep-heat" aria-hidden="true">
+            {hours.map((v) => <i style={`--a: ${v * 20}%`}></i>)}
+          </div>
+          <span class="rep-axis"><span>8 am</span><span>2 pm</span><span>8 pm</span></span>
+        </figure>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="targets" n={2} label="Targets" layout="split"
+    points={[
+      { icon: 'target', name: 'Filled from real orders', line: 'Sales, orders or past buyers back, with a mark for where an even pace puts you today.' },
+      { icon: 'lightbulb', name: 'Draft a plan', line: 'It looks at your last 60 days, customers, stock and codes, then proposes steps.' },
+      { icon: 'check', name: 'Nothing goes out by itself', line: 'Each step opens Ask with the request ready, for you to send.' },
+    ]}>
+    <span slot="title">Set a target. <em>Get a plan to hit it.</em></span>
+    <div class="app rep-tg" data-ui="target">
+      <div class="rep-tg-h">
+        <span class="ic"><Icon name="target" size={16} /></span>
+        <span class="rep-what"><b>December sales</b><small>$20,000 by Dec 31</small></span>
+        <span class="tag tag--wait"><i></i>Behind</span>
+      </div>
+      <div class="rep-tg-bar">
+        <span class="rep-tg-v"><b>$8,240</b><small>of $20,000</small></span>
+        <span class="rep-track"><i style="--w: 41%"></i><span class="rep-pace" style="--p: 48%"><small>Even pace</small></span></span>
+      </div>
+      <div class="rep-plan">
+        <span class="k">Plan · from the last 60 days</span>
+        <ol data-play>
+          {plan.map((p) => <li data-step="350"><span class="chip chip--rule">{p.kind}</span><span>{p.line}</span><Icon name="arrow-right" size={14} /></li>)}
+        </ol>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="ask" n={3} label="Ask" layout="split" flip
+    points={[
+      { icon: 'file-text', name: 'Files on request', line: '“Chart my sales by category.” “Export orders to Excel for my accountant.”' },
+      { icon: 'paperclip', name: 'Bring your files', line: 'Attach a supplier’s Excel, a CSV or a PDF. “Compare these prices with mine.”' },
+      { icon: 'undo-2', name: 'Approve, then undo', line: 'Fifty price changes on one card. Undo puts them all back, for 7 days.' },
+    ]}>
+    <span slot="title">Ask your shop <em>in plain words</em></span>
+    <div class="app rep-ask" data-ui="ask">
+      <div class="mem-top"><b>Ask</b><small>Operations agent</small></div>
+      <div class="msgs" data-play>
+        <div class="msg msg--out" data-step="300">Which products sold best to new customers last month?</div>
+        <div class="msg msg--in rep-ans" data-step="800" data-typing>
+          <span>Denim led, from 41 new customers:</span>
+          <ol class="rep-best">{best.map((b) => <li><span>{b.name}</span><small>{b.n} sold</small><b>{b.v}</b></li>)}</ol>
+        </div>
+        <div class="msg msg--out" data-step="700">Raise linen prices 5%, round up to the dollar</div>
+        <div class="rep-card" data-step="800">
+          <span class="rep-card-h"><b>Change 3 prices</b><span class="tag">Can undo</span></span>
+          <ul>{prices.map((p) => <li><span>{p.name}</span><s>{p.was}</s><b>{p.now}</b></li>)}</ul>
+          <span class="rep-card-acts"><span class="rep-btn">Decline</span><span class="rep-btn rep-btn--go">Approve</span></span>
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="anywhere" n={4} label="Anywhere" tone="sunk"
+    points={[
+      { icon: 'send', name: 'On Telegram', line: 'Chat with the Operations agent. Cards and plans come with Approve buttons.' },
+      { icon: 'plug', name: 'In Claude or ChatGPT', line: 'Connect once through our MCP server, then ask from that app. Gemini works too.' },
+      { icon: 'lock', name: 'Read-only if you like', line: 'Each change is confirmed in that app first. Leave Allow changes off to only ask.' },
+    ]}>
+    <span slot="title">Ask from Telegram, Claude <em>or ChatGPT</em></span>
+    <div class="rep-any" data-ui="anywhere">
+      <div class="app rep-pane">
+        <div class="rep-pane-h"><span class="rep-tg-ic"><Icon name="send" size={13} /></span><b>Telegram</b><small>Operations agent</small></div>
+        <div class="msgs rep-tgm">
+          <div class="msg msg--out">How were sales this week?</div>
+          <div class="msg msg--in">$7,960 from 112 orders, up 9% on last week. Denim jacket sold most.</div>
+          <div class="msg msg--out">Set the linen shirt to $45</div>
+          <div class="rep-tgcard"><p>Linen shirt: <s>$48</s> → <b>$45</b></p><span class="rep-tgbtns"><span>Approve</span><span>Decline</span></span></div>
+        </div>
+      </div>
+      <div class="app rep-pane">
+        <div class="rep-pane-h"><Brand name="claude" label="" size={16} /><b>Claude</b><small>Linden &amp; Thread connected</small></div>
+        <div class="msgs">
+          <div class="msg msg--out">Mark the return on #4821 as received</div>
+          <span class="rep-tool"><Icon name="wrench" size={12} />Linden &amp; Thread · mark return received</span>
+          <div class="msg msg--in">This marks the return on order #4821, Emma Clarke’s denim jacket, as received. Go ahead?</div>
+          <div class="msg msg--out">Yes</div>
+          <span class="rep-done"><Icon name="check" size={12} />Done in your shop</span>
+        </div>
+      </div>
+      <div class="app rep-pane rep-conn">
+        <div class="rep-pane-h"><b>Claude &amp; ChatGPT</b></div>
+        <div class="rep-conn-b">
+          <span class="rep-seg"><span class="is-on">Claude</span><span>ChatGPT</span><span>Gemini</span></span>
+          <span class="rep-btn rep-btn--go rep-wide">Add to Claude</span>
+          <span class="rep-btn rep-wide">Copy address</span>
+          <div class="rep-allow">
+            <span class="k">Allow</span>
+            <span class="rep-row"><span>Shop</span><b>Linden &amp; Thread</b></span>
+            <span class="rep-row"><span class="box is-done"></span><b>Allow changes</b></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="customers" n={5} label="Customers" layout="split"
+    points={[
+      { icon: 'users', name: 'Groups that sort themselves', line: 'VIP, regular, at risk, lapsed and more. The numbers behind them are yours to change.' },
+      { icon: 'user-round', name: 'Profiles the AI fills', line: 'Sizes, preferences and notes from the chat, so a regular never says it twice.' },
+      { icon: 'lock', name: 'Your own fields', line: 'Like “Skin type” or “Pet’s name”. Mark one private and the AI never sees it.' },
+    ]}>
+    <span slot="title">Customers who <em>sort themselves</em></span>
+    <div class="app rep-cus" data-ui="customers">
+      <ul class="rep-people">
+        {people.map((p) => (
+          <li class:list={{ 'is-sel': p.on }}>
+            <span class="rep-av">{p.ini}</span>
+            <span class="rep-what"><b>{p.name}</b><small>{p.spent} · {p.last}</small></span>
+            <span class={`tag ${p.tone ? `tag--${p.tone}` : ''}`}>{p.stage}</span>
+          </li>
+        ))}
+      </ul>
+      <div class="rep-prof">
+        <div class="rep-prof-h"><span class="rep-av rep-av--lg">EC</span><span class="rep-what"><b>Emma Clarke</b><small>Austin · English</small></span></div>
+        <dl class="rep-kv">
+          <div><dt>Orders</dt><dd>9</dd></div>
+          <div><dt>Spent</dt><dd>$812</dd></div>
+          <div><dt>Buys every</dt><dd>6 weeks</dd></div>
+        </dl>
+        <span class="k">Sizes</span>
+        <div class="ins-chips"><span class="chip">Jacket M</span><span class="chip">Shoes 38</span></div>
+        <span class="k">Preferences</span>
+        <div class="ins-chips"><span class="chip">Washed denim</span><span class="chip">Neutral colours</span></div>
+        <span class="k">Fit <span class="rep-priv"><Icon name="lock" size={11} />Private</span></span>
+        <p class="rep-field">Likes a relaxed fit, sizes up in jackets</p>
+      </div>
+    </div>
+  </Feature>
+</Base>

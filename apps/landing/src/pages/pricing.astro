@@ -1,0 +1,134 @@
+---
+// Pricing. Facts from the docs (apps/docs/.../start/what-it-costs.md, team/ai-models.md,
+// start/what-it-is.md); the numbers are the docs' own measurements on a low-cost model.
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Eyebrow from '../components/Eyebrow.astro'
+import Icon from '../components/Icon.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+import '../styles/pages/pricing.css'
+
+// A small shop's month on a low-cost model: about $0.002 a reply.
+const byJob = [
+  { name: 'Replies to customers', v: 4.28 },
+  { name: 'Quality checks', v: 0.52 },
+  { name: 'Routines', v: 0.45 },
+  { name: 'Ask', v: 0.31 },
+  { name: 'Decisions', v: 0.06 },
+]
+const spent = byJob.reduce((a, j) => a + j.v, 0)
+
+const agents = [
+  { name: 'Shop assistant', v: 4.86, cap: 8 },
+  { name: 'Operations agent', v: 0.76, cap: 2 },
+]
+
+const faq = [
+  ['Is it really free?', 'Yes. One edition with every feature, under the AGPL licence. No per-seat, per-chat or per-order price, and no commission on sales.'],
+  ['What will the AI cost me?', 'About a fifth of a cent per reply on a low-cost model. A small shop should expect a single-digit dollar bill a month.'],
+  ['Who do I pay?', 'Your server host and your AI provider, directly. Nothing goes through us.'],
+  ['Can I stop it running up a bill?', 'Yes. Set a monthly limit for the shop and for each agent. One chat can spend at most $1 a day.'],
+  ['Can someone set it up for me?', 'Yes, for a fee: setup, changes for your shop and support. Write to <a href="mailto:hi@adarsha.dev">hi@adarsha.dev</a>. The software stays free either way.'],
+]
+---
+<Base title="Pricing · Moss" description="Moss is free and open source. You pay a small server and your own AI provider directly, and cap what the AI spends.">
+  <PageHero label="Pricing" lead="Moss costs nothing. You pay a small server and your AI provider directly, and set the limit." more={{ label: 'See the two bills', href: '#bills' }}>
+    <span slot="title">Free, <em>with every feature</em></span>
+
+    <div class="app price-use" data-ui="usage">
+      <div class="pa-top">
+        <b>Models, keys &amp; usage</b>
+        <nav class="pa-tabs" aria-hidden="true"><span>Models</span><span>Keys</span><span class="is-on">Usage</span></nav>
+      </div>
+      <dl class="pa-stats">
+        <div><dt>Spent this month</dt><dd>${spent.toFixed(2)}</dd></div>
+        <div><dt>Monthly limit</dt><dd>$10</dd></div>
+        <div><dt>Replies sent</dt><dd>2,140</dd></div>
+        <div><dt>Per reply</dt><dd>$0.002</dd></div>
+      </dl>
+      <div class="price-use-body">
+        <span class="k">By job</span>
+        <ul class="cost-rows price-rows">
+          {byJob.map((j) => (
+            <li><span>{j.name}</span><span class="bar"><i style={`--w: ${(j.v / byJob[0].v) * 100}%`}></i></span><b>${j.v.toFixed(2)}</b></li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </PageHero>
+
+  <section class="price-bills" id="bills" aria-labelledby="bills-h">
+    <div class="wrap">
+      <div class="head">
+        <Eyebrow n={1} label="What you pay" />
+        <h2 id="bills-h">Two small bills, <em>paid directly</em></h2>
+        <p class="lead">No licence, subscription or per-seat price. No charge per chat and no commission on sales.</p>
+      </div>
+      <ul class="price-cards" data-visual>
+        <li>
+          <span class="tile"><Icon name="code" size={22} /></span>
+          <span class="k">Moss</span>
+          <b class="price-amt">$0</b>
+          <p>Every feature, for your whole team.</p>
+        </li>
+        <li>
+          <span class="tile"><Icon name="server" size={22} /></span>
+          <span class="k">A server</span>
+          <b class="price-amt">$5–12<small>a month</small></b>
+          <p>A small rented server with 2 GB of memory.</p>
+        </li>
+        <li>
+          <span class="tile"><Icon name="bot" size={22} /></span>
+          <span class="k">AI, by use</span>
+          <b class="price-amt">$0.002<small>a reply</small></b>
+          <p>Paid to your AI provider. Measured on a low-cost model.</p>
+        </li>
+      </ul>
+      <div class="price-example" data-visual>
+        <p><b>An example.</b> A boutique selling on Instagram and WhatsApp, a few hundred chats a month.</p>
+        <dl>
+          <div><dt>Server</dt><dd>about $6</dd></div>
+          <div><dt>AI</dt><dd>about $2–8</dd></div>
+          <div><dt>Moss</dt><dd>$0</dd></div>
+          <div class="is-total"><dt>A month</dt><dd>about $8–14</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <Feature id="limits" n={2} label="AI" layout="split" flip tone="sunk"
+    points={[
+      { icon: 'gauge', name: 'Cheap or the newest', line: 'One key for everything, or a key per job. Many shops use a cheap model for customers.' },
+      { icon: 'coins', name: 'A limit per agent', line: 'And one for the shop. You’re told at 50%, 80% and 100%.' },
+      { icon: 'message-circle', name: '$1 a chat a day', line: 'Then the chat goes to a person, so one chat can’t run up the bill.' },
+    ]}>
+    <span slot="title">Any model, <em>your limit</em></span>
+    <div class="app price-lim" data-ui="limits">
+      <div class="mem-top"><b>Usage limits</b><small>Linden &amp; Thread</small></div>
+      <div class="cost-total"><b>${spent.toFixed(2)}</b><small>of $10 this month</small><span class="bar"><i style={`--w: ${spent * 10}%`}></i></span></div>
+      <dl class="price-kv">
+        <div><dt>When it’s reached</dt><dd>Pause the extras</dd></div>
+        <div><dt>Customer chats</dt><dd>The AI keeps answering</dd></div>
+      </dl>
+      <span class="k">Each agent</span>
+      <ul class="price-agents">
+        {agents.map((a) => (
+          <li><span>{a.name}</span><span class="bar"><i style={`--w: ${(a.v / a.cap) * 100}%`}></i></span><b>${a.v.toFixed(2)} of ${a.cap}</b></li>
+        ))}
+      </ul>
+    </div>
+  </Feature>
+
+  <section class="price-faq" id="faq" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="head">
+        <Eyebrow n={3} label="Questions" />
+        <h2 id="faq-h">Questions, <em>answered</em></h2>
+      </div>
+      <div class="faq">
+        {faq.map(([q, a]) => <details><summary>{q}<Icon name="arrow-right" size={16} /></summary><p set:html={a} /></details>)}
+      </div>
+    </div>
+  </section>
+</Base>

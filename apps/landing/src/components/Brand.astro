@@ -1,0 +1,10 @@
+---
+// A real product's own icon in its own colours (Simple Icons, CC0).
+interface Props {
+  name: string
+  label: string
+  size?: number
+}
+const { name, label, size = 20 } = Astro.props
+---
+<img class="brand" src={`/icons/brand-${name}.svg`} alt={label} width={size} height={size} loading="lazy" />

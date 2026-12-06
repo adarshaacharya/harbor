@@ -1,0 +1,242 @@
+---
+// Product page: Channels. Facts from the docs (apps/docs/.../channels/*.md, connect/store-or-sheet.md,
+// grow/posts.md for comments); the shop is the home page's sample shop, Linden & Thread.
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+import '../styles/pages/channels.css'
+
+const channels = [
+  { brand: 'whatsapp', name: 'WhatsApp', line: 'Connected · quality High · 1,000 new chats a day', chats: '1,284', mode: 'Auto' },
+  { brand: 'instagram', name: 'Instagram', line: 'Connected · messages and comments', chats: '856', mode: 'Auto' },
+  { brand: 'messenger', name: 'Messenger', line: 'Connected · Linden & Thread Page', chats: '203', mode: 'Drafts' },
+  { brand: 'gmail', name: 'Email', line: 'Connected · checks every minute', chats: '97', mode: 'Drafts' },
+  { brand: '', name: 'Website chat', line: 'On your site · no approval needed', chats: '412', mode: 'Auto' },
+]
+
+const comments = [
+  { who: 'emma.clarke', text: 'Price?', reply: 'Sent you a message!', tag: 'Messaged', tone: 'tag--ok' },
+  { who: 'lucas.meyer', text: 'Do you have it in black?', reply: 'Only washed blue for now, in S to XL.', tag: 'Replied', tone: 'tag--ok' },
+  { who: 'free.followers.now', text: 'Get 10k followers free, link in bio', tag: 'Hidden', tone: '' },
+]
+
+const mails = [
+  { from: 'Lucas Meyer', subject: 'Order #4817: wrong size', at: '9:41', on: true, file: true },
+  { from: 'Grace Kim', subject: 'Wholesale enquiry', at: '8:12' },
+  { from: 'Olivia Brown', subject: 'Gift wrapping?', at: 'Mon' },
+]
+
+const activity = [
+  { icon: 'receipt', text: 'Order #4821 created in Shopify', at: '2m' },
+  { icon: 'package', text: 'White sneakers · 42: stock 2 → 1', at: '2m' },
+  { icon: 'check', text: 'Stock checked again before order #4822', at: '14m' },
+  { icon: 'refresh-cw', text: 'Denim jacket: new price $78', at: '1h' },
+]
+---
+<Base title="Channels · Moss" description="WhatsApp, Instagram, Messenger, email and website chat in one inbox, with products from your Shopify, WooCommerce or Google Sheet.">
+  <PageHero label="Channels" lead="WhatsApp, Instagram, Messenger, email and a chat box on your website. Every message lands in one inbox, and the AI answers on each." more={{ label: 'See each channel', href: '#whatsapp' }} seed={57}>
+    <span slot="title">Sell where your customers <em>already are</em></span>
+
+    <div class="app ch-app" data-ui="channels">
+      <div class="ch-top">
+        <b>Channels</b>
+        <span class="ch-pause is-on">AI on everywhere <span class="switch" aria-hidden="true"><i></i></span></span>
+        <span class="ch-add">Add channel</span>
+      </div>
+      <ul class="ch-rows">
+        {channels.map((c) => (
+          <li>
+            <span class="ic">{c.brand ? <Brand name={c.brand} label="" size={18} /> : <Icon name="globe" size={17} />}</span>
+            <span class="ch-name"><b>{c.name}</b><small>{c.line}</small></span>
+            <span class="ch-count">{c.chats} chats</span>
+            <span class="ch-seg" aria-hidden="true">{['Off', 'Drafts', 'Auto'].map((o) => <span class:list={{ 'is-on': o === c.mode }}>{o}</span>)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </PageHero>
+
+  <Feature id="whatsapp" n={1} label="WhatsApp"
+    points={[
+      { icon: 'layout-grid', name: 'Product cards', line: 'A photo with a button, or a row of up to 10 to swipe.' },
+      { icon: 'list-checks', name: 'Buttons and lists', line: 'Up to 3 reply buttons, or a list of 10 to choose from.' },
+      { icon: 'clock', name: 'After 24 hours', line: 'Only an approved template can be sent. Follow-ups use the one you pick.' },
+    ]}>
+    <span slot="title">Product cards and buttons, <em>right in the chat</em></span>
+    <div class="ch-wa">
+      <div class="phone" data-ui="whatsapp">
+        <div class="phone-top"><Brand name="whatsapp" label="WhatsApp" size={18} />Linden &amp; Thread</div>
+        <div class="phone-body" data-play>
+          <div class="msg msg--in" data-step="400">What’s new this week?</div>
+          <div class="msg msg--out" data-step="900" data-typing>Here’s what just came in:</div>
+          <div class="ch-cards" data-step="400">
+            <div class="ch-card"><img src="/photos/denim-jacket.jpg" alt="" width="160" height="120" /><b>Denim jacket</b><small>$78</small><span>Order</span></div>
+            <div class="ch-card"><img src="/photos/sneakers.jpg" alt="" width="160" height="120" /><b>White sneakers</b><small>$95</small><span>Order</span></div>
+          </div>
+          <div class="msg msg--in" data-step="700">The jacket please</div>
+          <div class="msg msg--out" data-step="900" data-typing>Great choice. Which size?</div>
+          <div class="ch-btns" data-step="300"><span>S</span><span>M</span><span>L</span></div>
+        </div>
+      </div>
+      <div class="app ch-wa-side" data-ui="whatsapp-settings">
+        <div class="mem-top"><b>WhatsApp</b><small>+1 555 0148</small><span class="tag tag--ok">Connected</span></div>
+        <dl class="ch-kv">
+          <div><dt>Quality</dt><dd>High</dd></div>
+          <div><dt>New chats a day</dt><dd>1,000</dd></div>
+        </dl>
+        <span class="k">Templates</span>
+        <ul class="ch-tpl">
+          <li><b>Order shipped</b><span class="tag tag--ok">Approved</span></li>
+          <li><b>Back in stock</b><span class="tag tag--ok">Approved</span></li>
+          <li><b>Payment reminder</b><span class="tag tag--ok">Approved</span></li>
+        </ul>
+        <div class="ch-window"><Icon name="clock" size={14} /><span>Daniel last wrote 26 hours ago</span><b>Send a template</b></div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="instagram" n={2} label="Instagram" layout="split"
+    points={[
+      { icon: 'message-circle', name: 'Messages and comments', line: 'Both land in the inbox, ready to answer.' },
+      { icon: 'image', name: 'Reads what they share', line: 'Send a post or reel and the AI reads it.' },
+      { icon: 'reply', name: 'Reply, hide or message', line: 'Answer a comment, hide it, or message the person privately.' },
+    ]}>
+    <span slot="title">Messages and comments, <em>both answered</em></span>
+    <div class="app ch-ig" data-ui="instagram">
+      <div class="ch-ig-post">
+        <img src="/photos/denim-jacket.jpg" alt="" width="48" height="48" />
+        <span class="ch-name"><b>New in: the denim jacket</b><small>Posted today · 3 comments</small></span>
+        <Brand name="instagram" label="Instagram" size={16} />
+      </div>
+      <ul class="ch-ig-rows">
+        {comments.map((c) => (
+          <li class:list={{ 'is-hidden': c.tag === 'Hidden' }}>
+            <span class="ch-av">{c.who[0].toUpperCase()}</span>
+            <span class="ch-ig-t">
+              <b>{c.who}</b>
+              <p>{c.text}</p>
+              {c.reply && <p class="ch-ig-reply"><Icon name="reply" size={13} />{c.reply}</p>}
+            </span>
+            <span class:list={['tag', c.tone]}>{c.tag}</span>
+          </li>
+        ))}
+      </ul>
+      <div class="ch-ig-acts"><span>Reply</span><span>Hide</span><span>Open chat</span></div>
+    </div>
+  </Feature>
+
+  <Feature id="messenger" n={3} label="Messenger" layout="split" flip
+    points={[
+      { icon: 'message-square', name: 'Page messages and comments', line: 'Both arrive in the inbox.' },
+      { icon: 'mouse-pointer-click', name: 'Quick replies', line: 'Up to 13 buttons customers can tap.' },
+      { icon: 'clock', name: 'The 24-hour rule', line: 'The AI knows the window. A follow-up due after it goes just before.' },
+    ]}>
+    <span slot="title">Your Facebook Page, <em>answered too</em></span>
+    <div class="app ch-ms" data-ui="messenger">
+      <div class="chat-top">
+        <Brand name="messenger" label="Messenger" size={16} />
+        <b>Olivia Brown</b><small>Linden &amp; Thread Page</small>
+        <span class="ai-tag">Shop assistant</span>
+      </div>
+      <div class="msgs" data-play>
+        <div class="msg msg--in" data-step="400">Hi! Do you ship to Canada?</div>
+        <div class="msg msg--out" data-step="900" data-typing>Yes, usually in 2 to 4 days. What are you looking for?</div>
+        <div class="ch-qr" data-step="400"><span>Jackets</span><span>Shirts</span><span>Sneakers</span><span>Talk to a person</span></div>
+        <div class="msg msg--in" data-step="700">Shirts</div>
+        <div class="msg msg--out" data-step="900" data-typing>We have linen shirts in S to L. They run large, so take your usual size.</div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="email" n={4} label="Email" tone="sunk"
+    points={[
+      { icon: 'mail', name: 'Any mailbox', line: 'Gmail, Zoho, Yahoo, iCloud or one on your own domain.' },
+      { icon: 'message-square', name: 'Normal threads', line: 'Replies go out as one “Re:” thread, like any email.' },
+      { icon: 'paperclip', name: 'Files, any time', line: 'Up to 10 attachments per email, and no 24-hour limit.' },
+    ]}>
+    <span slot="title">Email that reads like <em>a normal thread</em></span>
+    <div class="app ch-mail" data-ui="email">
+      <ul class="ch-mail-list">
+        {mails.map((m) => (
+          <li class:list={{ 'is-on': m.on }}>
+            <span class="ch-name"><b>{m.from}</b><small>{m.subject}</small></span>
+            <span class="ch-at">{m.at}</span>
+          </li>
+        ))}
+      </ul>
+      <div class="ch-mail-read">
+        <div class="ch-mail-h"><b>Order #4817: wrong size</b><Brand name="gmail" label="Email" size={14} /></div>
+        <article class="ch-mail-msg">
+          <span class="ch-mail-from"><b>Lucas Meyer</b><small>9:41</small></span>
+          <p>Hi, the sneakers came in 41 but I ordered 42. Photo attached. Can I swap them?</p>
+          <span class="ch-file"><Icon name="paperclip" size={13} />box-label.jpg</span>
+        </article>
+        <article class="ch-mail-msg is-out">
+          <span class="ch-mail-from"><b>Re: Order #4817: wrong size</b><small>Linden &amp; Thread · 9:42</small></span>
+          <p>Sorry about that, Lucas. Your 42 is in stock, so we can swap them. Shall I set that up?</p>
+        </article>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="website-chat" n={5} label="Website chat" layout="split"
+    points={[
+      { icon: 'zap', name: 'Ready in a minute', line: 'Paste one line on your site, or add the WordPress plugin.' },
+      { icon: 'palette', name: 'Looks like you', line: 'Your name, colour and greeting. Ask for a phone or email first if you like.' },
+      { icon: 'link', name: 'No website?', line: 'Your shop page is one link for your bio, and every button opens a chat.' },
+    ]}>
+    <span slot="title">A chat box on your site, <em>ready in a minute</em></span>
+    <div class="ch-site" data-ui="website-chat">
+      <div class="app-bar"><i></i><i></i><i></i><span>Linden &amp; Thread</span></div>
+      <div class="ch-site-body">
+        <div class="ch-site-page" aria-hidden="true">
+          <img src="/photos/denim-jacket.jpg" alt="" width="240" height="240" />
+          <span class="ch-line ch-line--h"></span><span class="ch-line"></span><span class="ch-line ch-line--s"></span>
+        </div>
+        <div class="ch-widget">
+          <div class="ch-widget-top"><b>Linden &amp; Thread</b><small>Replies in seconds</small></div>
+          <div class="msgs" data-play>
+            <div class="msg msg--in" data-step="300">Hi! How can we help you today?</div>
+            <div class="msg msg--out ch-me" data-step="700">Is this jacket true to size?</div>
+            <div class="msg msg--in" data-step="900" data-typing>Yes, take your usual size. We have M and L in stock.</div>
+          </div>
+          <span class="ch-widget-in">Type a message…</span>
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="stores" n={6} label="Stores"
+    points={[
+      { icon: 'package', name: 'Sells what you stock', line: 'Products, sizes, prices, stock and photos come from your store or sheet.' },
+      { icon: 'refresh-cw', name: 'Always in step', line: 'Store changes arrive in seconds; a sheet every 15 minutes.' },
+      { icon: 'receipt', name: 'Orders go back', line: 'Confirmed chat orders are created in your store and take the stock off.' },
+    ]}>
+    <span slot="title">Sell from your store, <em>or a sheet</em></span>
+    <div class="app ch-store" data-ui="stores">
+      <ul class="ch-store-list">
+        <li class="is-on"><span class="ic"><Brand name="shopify" label="" size={18} /></span><span class="ch-name"><b>Shopify</b><small>In use</small></span><span class="tag tag--ok">Connected</span></li>
+        <li><span class="ic"><Brand name="woo" label="" size={18} /></span><span class="ch-name"><b>WooCommerce</b><small>Saved</small></span><span class="ch-use">Use again</span></li>
+        <li><span class="ic"><Brand name="googlesheets" label="" size={18} /></span><span class="ch-name"><b>Google Sheets</b><small>Paste a link</small></span><span class="ch-use">Connect</span></li>
+      </ul>
+      <div class="ch-store-read">
+        <div class="mem-top"><b>Shopify</b><small>Changes arrive within seconds</small></div>
+        <div class="ch-store-can">
+          <span class="chip chip--rule">Checks discount codes</span>
+          <span class="chip chip--rule">Sends your checkout</span>
+          <span class="chip chip--rule">Quotes delivery fees</span>
+          <span class="chip chip--rule">Finds website orders</span>
+        </div>
+        <span class="k">Activity</span>
+        <ul class="ch-feed">
+          {activity.map((a) => (
+            <li><Icon name={a.icon} size={14} /><span>{a.text}</span><small>{a.at}</small></li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </Feature>
+</Base>

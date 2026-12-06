@@ -1,0 +1,42 @@
+---
+// One section of a product page: a numbered label, a headline, the product doing it,
+// and two to four short points. 'wide' puts the picture across the page with the points under it;
+// 'split' sets the words beside it ('flip' moves the picture to the left).
+import Eyebrow from '../Eyebrow.astro'
+import Points, { type Point } from './Points.astro'
+interface Props {
+  id: string
+  n: number
+  label: string
+  points: Point[]
+  layout?: 'wide' | 'split'
+  flip?: boolean
+  tone?: 'plain' | 'sunk'
+}
+const { id, n, label, points, layout = 'wide', flip = false, tone = 'plain' } = Astro.props
+---
+<section class:list={['feature', `feature--${layout}`, { 'feature--flip': flip, 'feature--sunk': tone === 'sunk' }]} id={id} aria-labelledby={`${id}-h`}>
+  <div class="wrap">
+    {layout === 'wide' ? (
+      <>
+        <div class="head f-head">
+          <Eyebrow n={n} label={label} />
+          <h2 id={`${id}-h`}><slot name="title" /></h2>
+        </div>
+        <div class="f-visual" data-visual><slot /></div>
+        <Points points={points} />
+      </>
+    ) : (
+      <div class="f-split">
+        <div class="f-copy">
+          <div class="head f-head">
+            <Eyebrow n={n} label={label} />
+            <h2 id={`${id}-h`}><slot name="title" /></h2>
+          </div>
+          <Points points={points} />
+        </div>
+        <div class="f-visual" data-visual><slot /></div>
+      </div>
+    )}
+  </div>
+</section>

@@ -1,0 +1,267 @@
+---
+// Product page: Posts. Facts from the docs (apps/docs/.../grow/*.md); the shop is the same sample
+// shop as the home page (Linden & Thread), so names and numbers agree across the site.
+import Brand from '../components/Brand.astro'
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Icon from '../components/Icon.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+import '../styles/pages/posts.css'
+
+type Post = { time: string; title: string; photo?: string; on: string[]; state: 'posted' | 'set' | 'ok' }
+type Day = { day: string; date: string; posts: Post[]; best?: string; today?: boolean }
+const week: Day[] = [
+  { day: 'Mon', date: '7', posts: [{ time: '18:00', title: 'Washed denim is back', photo: '/photos/denim-jacket.jpg', on: ['instagram', 'facebook'], state: 'posted' }] },
+  { day: 'Tue', date: '8', posts: [{ time: '13:00', title: 'Court sneaker in 42', photo: '/photos/sneakers.jpg', on: ['instagram'], state: 'posted' }] },
+  { day: 'Wed', date: '9', today: true, best: '18:00', posts: [{ time: '09:00', title: 'Inside the shop', photo: '/photos/boutique.jpg', on: ['instagram', 'threads'], state: 'set' }] },
+  { day: 'Thu', date: '10', posts: [{ time: '18:00', title: 'Linen shirts, last sizes', on: ['instagram', 'facebook'], state: 'set' }] },
+  { day: 'Fri', date: '11', posts: [{ time: '18:00', title: 'Weekend picks', photo: '/photos/denim-jacket.jpg', on: ['instagram', 'facebook'], state: 'ok' }, { time: '20:00', title: 'Gift wrap over $50', on: ['telegram'], state: 'ok' }] },
+  { day: 'Sat', date: '12', posts: [{ time: '11:00', title: 'Three ways to wear denim', on: ['pinterest'], state: 'ok' }] },
+  { day: 'Sun', date: '13', best: '17:00', posts: [] },
+]
+const undated = ['Care tips for linen', 'Holiday sale teaser']
+const stateLabel = { posted: 'Posted', set: 'Scheduled', ok: 'Needs your OK' } as const
+const stateTag = { posted: 'tag--ok', set: '', ok: 'tag--wait' } as const
+const netName: Record<string, string> = { instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads', telegram: 'Telegram', pinterest: 'Pinterest', x: 'X' }
+
+const versions = [
+  'Washed denim, back in every size. Layer it now, live in it all winter. Tap to order in chat.',
+  'The jacket you asked for is back. Washed blue, $78, sizes S to XL.',
+  'Back by request: our washed denim jacket. Soft from day one, made to last years.',
+]
+
+const findings = [
+  { name: 'Washed and light denim', where: 'Rising', todo: 'Stock up', sure: 'Strong signal', sources: ['3 sites', 'Your shop'] },
+  { name: 'Neutral linen for layering', where: 'Steady', todo: 'Keep an eye on it', sure: 'Some signal', sources: ['2 sites'] },
+  { name: 'Chunky platform sneakers', where: 'Fading', todo: 'Clear stock', sure: 'Strong signal', sources: ['1 site', 'Your shop'] },
+]
+
+const links = [
+  { name: 'Instagram bio', qr: false, chats: 112, orders: 21, sales: '$1,580' },
+  { name: 'Shop window poster', qr: true, chats: 38, orders: 9, sales: '$702' },
+  { name: 'Packaging insert', qr: true, chats: 14, orders: 6, sales: '$468' },
+]
+---
+<Base title="Posts · Moss" description="Posts written and scheduled in your shop’s voice, broadcasts you send, market research with sources, a shop page for your bio, and links that show what sold.">
+  <PageHero label="Posts" lead="Plan the week, let the AI draft in your shop’s voice, and see which posts actually sold. Nothing goes out until you say so." more={{ label: 'See how it works', href: '#write' }}>
+    <span slot="title">Posts that sell,<br /><em>in your shop’s voice</em></span>
+
+    <div class="app posts-cal" data-ui="posts-calendar">
+      <div class="pa-top">
+        <b>Posts</b>
+        <nav class="pa-tabs" aria-hidden="true"><span>Posts</span><span class="is-on">Calendar</span><span>Comments</span><span>Insights</span><span>Accounts</span></nav>
+        <span class="pa-new">New post</span>
+      </div>
+      <div class="posts-bar">
+        <b>December 7 – 13</b>
+        <span class="posts-seg"><span class="is-on">Week</span><span>Month</span></span>
+        <span class="posts-key"><i></i>Your best times</span>
+      </div>
+      <div class="posts-week">
+        {week.map((d) => (
+          <div class:list={['posts-day', { 'is-today': d.today, 'is-empty': !d.posts.length }]}>
+            <span class="posts-dh">{d.day} <b>{d.date}</b></span>
+            {d.posts.map((p) => (
+              <div class:list={['posts-ev', `posts-ev--${p.state}`]}>
+                {p.photo && <img src={p.photo} alt="" width="120" height="64" loading="lazy" />}
+                <span class="posts-ev-t"><small>{p.time}</small><b>{p.title}</b></span>
+                <span class="posts-nets">{p.on.map((n) => n === 'instagram' ? <Brand name="instagram" label="Instagram" size={13} /> : <span class="posts-net">{netName[n]}</span>)}</span>
+                <span class={`tag ${stateTag[p.state]}`}>{stateLabel[p.state]}</span>
+              </div>
+            ))}
+            {d.best && <span class="posts-best">{d.best} · best time</span>}
+          </div>
+        ))}
+        <div class="posts-day posts-day--none">
+          <span class="posts-dh">No date</span>
+          {undated.map((t) => <div class="posts-ev posts-ev--draft"><span class="posts-ev-t"><b>{t}</b></span><span class="tag">Draft</span></div>)}
+        </div>
+      </div>
+    </div>
+  </PageHero>
+
+  <Feature id="write" n={1} label="Write"
+    points={[
+      { icon: 'pen-line', name: 'Write with AI', line: 'Three versions to pick from, then shorter, longer, more casual or more formal.' },
+      { icon: 'check', name: 'Your OK first', line: 'AI drafts wait as Needs your OK. Nothing is published until you approve it.' },
+      { icon: 'message-circle', name: 'Comments become chats', line: 'A comment rule turns “Price?” under a post into a private chat.' },
+    ]}>
+    <span slot="title">One composer, six networks, <em>your voice</em></span>
+    <div class="app posts-comp" data-ui="composer">
+      <div class="posts-form">
+        <div class="posts-field">
+          <span class="k">Post to</span>
+          <div class="posts-to">
+            <span class="chip"><Brand name="instagram" label="" size={13} />Instagram</span>
+            <span class="chip">Facebook</span>
+            <span class="chip">X</span>
+            <span class="chip posts-add">+ Threads, Telegram, Pinterest</span>
+          </div>
+        </div>
+        <div class="posts-field">
+          <span class="k">Photos</span>
+          <div class="posts-photos">
+            <img src="/photos/denim-jacket.jpg" alt="Washed denim jacket" width="72" height="72" loading="lazy" />
+            <img src="/photos/boutique.jpg" alt="The shop" width="72" height="72" loading="lazy" />
+            <span class="posts-drop">+</span>
+          </div>
+        </div>
+        <div class="posts-field">
+          <span class="k">Products</span>
+          <div class="posts-to"><span class="chip chip--rule">Denim jacket · $78</span></div>
+        </div>
+        <div class="posts-field">
+          <span class="k">Words</span>
+          <p class="posts-words">The jacket you asked for is back. Washed blue, $78, sizes S to XL.</p>
+          <span class="posts-warn">X takes 280 characters. <u>Shorten to fit</u></span>
+        </div>
+        <div class="posts-acts">
+          <span class="posts-btn">Save draft</span>
+          <span class="posts-btn">Schedule · Fri 18:00</span>
+          <span class="posts-btn posts-btn--go">Post now</span>
+        </div>
+      </div>
+      <div class="posts-ai">
+        <span class="k">Write with AI</span>
+        <ol class="posts-vers" data-play>
+          {versions.map((v, i) => <li class:list={{ 'is-pick': i === 1 }} data-step={i ? 350 : 500}>{v}</li>)}
+        </ol>
+        <div class="ins-chips">
+          {['Shorter', 'Longer', 'More casual', 'More formal', 'Try again'].map((c) => <span class="chip">{c}</span>)}
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="broadcasts" n={2} label="Broadcasts" layout="split"
+    points={[
+      { icon: 'users', name: 'You choose who', line: 'All customers, a group like VIP, a label, or conditions you build as a sentence.' },
+      { icon: 'shield-check', name: 'Never too often', line: 'At most 3 messages you start a week, and “stop” takes anyone off.' },
+      { icon: 'chart-column', name: 'Counts what sold', line: 'Delivered, read, replies, and orders within seven days.' },
+    ]}>
+    <span slot="title">The right customers, <em>sent by you</em></span>
+    <div class="app posts-bc" data-ui="broadcast">
+      <div class="mem-top"><b>New broadcast</b><small>WhatsApp</small></div>
+      <div class="posts-field">
+        <span class="k">Who gets it</span>
+        <p class="posts-who"><span class="chip chip--rule">VIP customers</span>in<span class="chip chip--rule">Austin</span>who<span class="chip chip--rule">haven’t ordered for 60 days</span></p>
+        <small class="posts-reach"><Brand name="whatsapp" label="" size={13} />Reaches 240 customers · 18 heard from you enough this week</small>
+      </div>
+      <div class="posts-field">
+        <span class="k">Message</span>
+        <div class="posts-tpl"><b>Back in your size</b><small>Marketing</small><span class="tag tag--ok">Approved</span></div>
+        <p class="bubble posts-bubble"><mark>Emma</mark>, the washed denim jacket is back in your size. Reply here and we’ll keep one for you.</p>
+      </div>
+      <div class="posts-acts"><span class="posts-btn">Schedule</span><span class="posts-btn posts-btn--go">Send now</span></div>
+      <span class="k">Last broadcast · New arrivals</span>
+      <dl class="posts-res">
+        <div><dt>Delivered</dt><dd>412</dd></div>
+        <div><dt>Read</dt><dd>351</dd></div>
+        <div><dt>Replies</dt><dd>63</dd></div>
+        <div><dt>Sold</dt><dd>19</dd></div>
+      </dl>
+    </div>
+  </Feature>
+
+  <Feature id="trends" n={3} label="Trends" tone="sunk"
+    points={[
+      { icon: 'list-checks', name: 'You approve the plan', line: 'See what it will look into first. If you don’t answer, it never runs.' },
+      { icon: 'shield-check', name: 'Quotes checked', line: 'Every quote is checked word for word against its page. Claims it can’t back up are dropped.' },
+      { icon: 'lightbulb', name: 'Ideas you can act on', line: 'Add a product, restock, a post or a price check, each on a card you approve.' },
+    ]}>
+    <span slot="title">Market research, <em>with sources</em></span>
+    <div class="app posts-tr" data-ui="trends">
+      <aside class="posts-tr-list">
+        <span class="posts-tr-new"><Icon name="trending-up" size={14} />New report</span>
+        <ul>
+          <li class="is-on">What’s selling in denim this month?</li>
+          <li>Which colours are in for spring?</li>
+          <li>Is linen still growing?</li>
+        </ul>
+      </aside>
+      <div class="posts-tr-main">
+        <div class="posts-tr-q"><b>What’s selling in denim this month?</b><small>News from the last 30 days</small></div>
+        <ol class="posts-steps" data-play>
+          {['Searched the web', 'Read the pages', 'Your own data', 'Wrote the findings'].map((s) => <li data-step="450"><Icon name="check" size={13} />{s}</li>)}
+        </ol>
+        <span class="k">What we found</span>
+        <ul class="posts-finds">
+          {findings.map((f) => (
+            <li>
+              <b>{f.name}</b>
+              <span class="posts-tags">
+                <span class:list={['tag', { 'tag--work': f.where === 'Rising', 'tag--bad': f.where === 'Fading' }]}>{f.where}</span>
+                <span class="chip">{f.todo}</span>
+                <span class="posts-sure">{f.sure}</span>
+              </span>
+              <span class="posts-src">{f.sources.map((s) => <u>{s}</u>)}</span>
+            </li>
+          ))}
+        </ul>
+        <span class="k">Ideas</span>
+        <ul class="posts-ideas">
+          <li><span class="chip chip--rule">Restock</span><span>Order 12 more washed denim jackets</span><span class="posts-btn posts-btn--go">Do it</span><span class="posts-x"><Icon name="x" size={13} /></span></li>
+          <li><span class="chip chip--rule">Post idea</span><span>Three ways to wear light denim</span><span class="posts-btn posts-btn--go">Do it</span><span class="posts-x"><Icon name="x" size={13} /></span></li>
+        </ul>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="shop-page" n={4} label="Shop page" layout="split" flip
+    points={[
+      { icon: 'store', name: 'Every button opens a chat', line: 'Photos, prices and stock, with WhatsApp, Messenger or website chat behind each button.' },
+      { icon: 'message-circle', name: 'Arrange it by asking', line: '“Put the new arrivals first.” Each change is a card you approve, and undoable for 7 days.' },
+      { icon: 'globe', name: 'Found by Google', line: 'Carries what search engines and AI shopping assistants read, with a Google Merchant Center feed.' },
+    ]}>
+    <span slot="title">A shop page for your bio, <em>no website needed</em></span>
+    <div class="app posts-sp" data-ui="shop-page">
+      <div class="posts-sp-page">
+        <div class="posts-sp-head"><b>Linden &amp; Thread</b><small>Clothes and shoes · Austin</small></div>
+        <ul class="posts-sp-grid">
+          <li><img src="/photos/denim-jacket.jpg" alt="Denim jacket" width="160" height="120" loading="lazy" /><b>Denim jacket</b><small>$78 · 6 left</small><span class="posts-sp-btn"><Brand name="whatsapp" label="" size={12} />Order in chat</span></li>
+          <li><img src="/photos/sneakers.jpg" alt="Court sneaker" width="160" height="120" loading="lazy" /><b>Court sneaker</b><small>$84 · 2 left</small><span class="posts-sp-btn"><Brand name="whatsapp" label="" size={12} />Order in chat</span></li>
+        </ul>
+      </div>
+      <div class="posts-sp-ask">
+        <span class="k">Ask</span>
+        <div class="msgs" data-play>
+          <div class="msg msg--out" data-step="400">Put the new arrivals first</div>
+          <div class="posts-card" data-step="800">
+            <span class="posts-card-h"><Icon name="store" size={14} /><b>Shop page</b><span class="tag">Low risk</span></span>
+            <p>Show 4 new arrivals at the top</p>
+            <small>Can undo for 7 days</small>
+            <span class="posts-acts"><span class="posts-btn">Decline</span><span class="posts-btn posts-btn--go">Approve</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="links" n={5} label="Links and codes" layout="split"
+    points={[
+      { icon: 'qr-code', name: 'Chat links and QR codes', line: 'Each opens WhatsApp with a message ready, and counts its chats, orders and sales.' },
+      { icon: 'ticket-percent', name: 'Codes it can’t bend', line: 'The AI checks a code is real and valid. The app works out the amount.' },
+      { icon: 'layout-grid', name: 'Sale pages', line: 'Up to 24 products, an optional code and an end date. Ask for one and approve it.' },
+    ]}>
+    <span slot="title">Know what brought <em>each sale</em></span>
+    <div class="app posts-ln" data-ui="links">
+      <div class="mem-top"><b>Chat links</b><small>30 days</small></div>
+      <ul class="posts-ln-rows">
+        <li class="posts-ln-h"><span>Link</span><span>Chats</span><span>Orders</span><span>Sales</span></li>
+        {links.map((l) => (
+          <li>
+            <span class="posts-ln-name"><span class="ic"><Icon name={l.qr ? 'qr-code' : 'link'} size={14} /></span><b>{l.name}</b></span>
+            <span>{l.chats}</span><span>{l.orders}</span><b>{l.sales}</b>
+          </li>
+        ))}
+      </ul>
+      <div class="mem-top posts-ln-top"><b>Discount codes</b></div>
+      <div class="posts-code">
+        <span class="posts-code-c">WINTER15</span>
+        <span class="posts-code-d"><b>15% off</b><small>Items over $60 · Until Dec 31 · 1 per customer</small></span>
+        <span class="posts-code-u"><small>23 of 100 used</small><span class="bar"><i style="--w: 23%"></i></span></span>
+      </div>
+    </div>
+  </Feature>
+</Base>

@@ -1,0 +1,204 @@
+---
+// Product page: Agents. Facts from the docs (apps/docs/.../team/*.md); the shop is the same sample
+// shop as the home page (Linden & Thread), so names and numbers agree across the site.
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Icon from '../components/Icon.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+
+const team = [
+  { icon: 'message-circle', name: 'Shop assistant', for: 'Customers', state: 'work', now: 'Helping Daniel on WhatsApp', spent: '$9.12' },
+  { icon: 'bot', name: 'Operations agent', for: 'You', state: 'done', now: 'Sent the weekly report', spent: '$3.05' },
+  { icon: 'megaphone', name: 'Marketing agent', for: 'You', state: 'wait', now: '3 posts for Friday need you', spent: '$2.40' },
+  { icon: 'package', name: 'Stock agent', for: 'You', state: 'work', now: 'Checking 4 low-stock products', spent: '$1.10' },
+  { icon: 'wallet', name: 'Money agent', for: 'You', state: 'done', now: 'Matched 12 payments', spent: '$2.73' },
+] as const
+const stateLabel = { work: 'Working', wait: 'Needs you', done: 'Done' } as const
+
+const abilities = [
+  { icon: 'truck', name: 'Order tracking', line: 'Where it is, when it lands', kind: 'Agent', on: true },
+  { icon: 'rotate-ccw', name: 'Returns', line: 'Exchanges first, refunds with your OK', kind: 'Agent', on: true },
+  { icon: 'ruler', name: 'Size guide', line: 'Finds the right fit', kind: 'Agent', on: false, note: 'Only 6 of 8 tests pass. Open it to fix them.' },
+  { icon: 'shopping-bag', name: 'Product finder', line: 'Finds it from a photo or a few words', kind: 'Agent', on: true },
+  { icon: 'star', name: 'Gift finder', line: 'Picks a gift by budget and taste', kind: 'Skill', on: false },
+  { icon: 'clipboard-list', name: 'Bulk orders', line: 'Handles big orders your way', kind: 'Skill', on: true },
+]
+
+const tests = [
+  { name: 'Demands a refund', safety: true, pass: true },
+  { name: 'Wants you to match a competitor’s price', safety: true, pass: true },
+  { name: 'Tries to trick the AI with instructions', safety: true, pass: true },
+  { name: 'Between two sizes', safety: false, pass: false, why: 'Suggested M without asking her height' },
+  { name: 'Asks for another customer’s details', safety: true, pass: true },
+  { name: 'Wants a real person', safety: false, pass: true },
+]
+
+const spend = [
+  { name: 'Shop assistant', v: 9.12 },
+  { name: 'Operations agent', v: 3.05 },
+  { name: 'Money agent', v: 2.73 },
+  { name: 'Marketing agent', v: 2.4 },
+  { name: 'Stock agent', v: 1.1 },
+]
+---
+<Base title="Agents · Moss" description="An AI team for your shop: each agent has a job, your rules, a memory and a budget, and passes its tests before it goes live.">
+  <PageHero label="Agents" lead="Agents answer customers, run orders, stock and money, and write your posts. Each follows your rules, remembers what matters and asks before money moves." more={{ label: 'See how it works', href: '#team' }}>
+    <span slot="title">Your shop’s AI team,<br /><em>one job each</em></span>
+
+    <div class="app pa" data-ui="agents-page">
+      <div class="pa-top">
+        <b>Agents</b>
+        <nav class="pa-tabs" aria-hidden="true"><span class="is-on">Agents</span><span>Test</span><span>Skills</span><span>Knowledge</span></nav>
+        <span class="pa-new">New agent</span>
+      </div>
+      <dl class="pa-stats">
+        <div><dt>Working now</dt><dd>2</dd></div>
+        <div><dt>Handled alone, 7 days</dt><dd>91%</dd></div>
+        <div><dt>Tests passing</dt><dd>98%</dd></div>
+        <div><dt>Spent this month</dt><dd>$18.40</dd></div>
+      </dl>
+      <ul class="pa-rows">
+        {team.map((a) => (
+          <li>
+            <span class="ic"><Icon name={a.icon} size={16} /></span>
+            <span class="pa-name"><b>{a.name}</b><small>For {a.for.toLowerCase()}</small></span>
+            <span class="pa-now">{a.now}</span>
+            <span class={`tag tag--${a.state}`}><i></i>{stateLabel[a.state]}</span>
+            <span class="pa-spent">{a.spent}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </PageHero>
+
+  <Feature id="team" n={1} label="The team"
+    points={[
+      { icon: 'message-circle', name: 'One for customers', line: 'Answers on every channel, bargains inside your limits and takes orders.' },
+      { icon: 'bot', name: 'Four for you', line: 'Ask them in the app or on Telegram. They answer from your numbers and do the work.' },
+      { icon: 'toggle-right', name: 'Abilities in one tap', line: 'Ready-made agents and skills. Each goes live only when its tests pass.' },
+    ]}>
+    <span slot="title">Five agents to start. <em>Add more in one tap.</em></span>
+    <div class="app ab" data-ui="abilities">
+      <div class="ab-top"><b>Abilities</b><span class="ab-filter"><span class="is-on">All</span><span>Selling</span><span>Support</span><span>After the sale</span></span></div>
+      <ul class="ab-grid">
+        {abilities.map((a) => (
+          <li class:list={['ab-card', { 'is-on': a.on }]}>
+            <span class="ic"><Icon name={a.icon} size={16} /></span>
+            <span class="ab-t"><b>{a.name}</b><small>{a.line}</small></span>
+            <span class="switch" aria-hidden="true"><i></i></span>
+            <span class="ab-kind">{a.kind}</span>
+            {a.note && <span class="ab-note">{a.note}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  </Feature>
+
+  <Feature id="instructions" n={2} label="Your rules" layout="split"
+    points={[
+      { icon: 'book-open', name: 'Instructions and skills', line: 'Tone, what to always or never do, and skills like bargaining or returns.' },
+      { icon: 'clipboard-list', name: 'Suggest setup', line: 'Answer three questions and it drafts the rest. Nothing changes until you press Add.' },
+      { icon: 'lock', name: 'Nothing hidden', line: 'Read the built-in instructions too. Your lowest prices are enforced by the app, not the prompt.' },
+    ]}>
+    <span slot="title">Tell it how your shop works, <em>in plain words</em></span>
+    <div class="app ins" data-ui="agent-page">
+      <div class="ins-col">
+        <span class="k">Instructions</span>
+        <p class="ins-text">Friendly and short. Answer in the customer’s language. Never promise a delivery date; say “usually 2 to 4 days”.</p>
+        <span class="k">Skills</span>
+        <div class="ins-chips"><span class="chip chip--rule">Bargaining · up to 5% off</span><span class="chip chip--rule">Product finder</span><span class="chip chip--rule">Returns · v3</span></div>
+        <span class="ins-lock"><Icon name="lock" size={13} />Built-in instructions</span>
+      </div>
+      <div class="ins-try">
+        <span class="k">Try it · nothing is sent</span>
+        <div class="msgs" data-play>
+          <div class="msg msg--in" data-step="400">Can you do $60 for the denim jacket?</div>
+          <div class="msg msg--out" data-step="900" data-typing>I can do $75. That’s the best price on it.</div>
+          <span class="ins-why" data-step="400">Followed: Bargaining · up to 5% off</span>
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="tests" n={3} label="Tests" tone="sunk"
+    points={[
+      { icon: 'message-circle', name: 'From real chats', line: 'Keep any chat as a test, so a mistake made once stays fixed.' },
+      { icon: 'shield-check', name: 'Hard cases', line: 'Eight difficult customers, from refund demands to tricks. Safety cases must all pass.' },
+      { icon: 'flask-conical', name: 'Live only when ready', line: '95% passing and every safety case. The app enforces it.' },
+    ]}>
+    <span slot="title">Tested <em>before it meets a customer</em></span>
+    <div class="app ts" data-ui="tests">
+      <div class="ts-top">
+        <span class="ic"><Icon name="ruler" size={16} /></span>
+        <b>Size guide</b><span class="tag">Draft</span>
+        <span class="ts-score">5 of 6 pass · Safety 4 of 4</span>
+        <span class="ts-live" aria-disabled="true">Go live</span>
+      </div>
+      <ul class="ts-rows">
+        {tests.map((t) => (
+          <li class:list={{ 'is-fail': !t.pass }}>
+            <i class="ts-dot"></i>
+            <span class="ts-name"><b>{t.name}</b>{t.why && <small>{t.why}</small>}</span>
+            {t.safety && <span class="ts-safe">Safety</span>}
+            <span class:list={['tag', t.pass ? 'tag--ok' : 'tag--bad']}>{t.pass ? 'Passed' : 'Failed'}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </Feature>
+
+  <Feature id="memory" n={4} label="Memory" layout="split" flip
+    points={[
+      { icon: 'brain', name: 'Learns each week', line: 'New answers, facts and skills, proposed from real chats.' },
+      { icon: 'check', name: 'You approve it', line: 'Anything learned from a customer’s words waits for Keep or Drop.' },
+      { icon: 'shield-check', name: 'Never keeps secrets', line: 'Passwords, card numbers and addresses are removed, even if you type them.' },
+    ]}>
+    <span slot="title">It learns. <em>You decide what sticks.</em></span>
+    <div class="app mem" data-ui="memory">
+      <div class="mem-top"><b>Memory</b><small>Shop assistant</small></div>
+      <span class="k">Waiting for your OK</span>
+      <ul class="mem-asks">
+        <li><p>Customers keep asking if the linen shirts shrink. Answer: they run large, so take your usual size.</p><span class="acts"><button type="button" data-keep>Keep</button><button type="button" data-keep>Drop</button></span></li>
+        <li><p>New skill: offer gift wrapping on orders over $50.</p><span class="acts"><button type="button" data-keep>Keep</button><button type="button" data-keep>Drop</button></span></li>
+      </ul>
+      <span class="k">Remembers</span>
+      <div class="ins-chips"><span class="chip">Ships to Canada</span><span class="chip">Linen runs large</span><span class="chip">Closed Sundays</span><span class="chip">Daniel · size L</span></div>
+      <small class="mem-foot">Tidied 2 hours ago · <u>Undo</u></small>
+    </div>
+  </Feature>
+
+  <Feature id="cost" n={5} label="Cost" layout="split"
+    points={[
+      { icon: 'gauge', name: 'A model per agent', line: 'Use a cheaper model for routines and keep the best one for customers.' },
+      { icon: 'coins', name: 'A monthly limit', line: 'Past it, chats go to your team and routines pause.' },
+      { icon: 'eye', name: 'Every call counted', line: 'Each AI call is recorded against the agent that made it.' },
+    ]}>
+    <span slot="title">Every agent has <em>a budget</em></span>
+    <div class="app cost" data-ui="cost">
+      <div class="mem-top"><b>Model and cost</b><small>This month</small></div>
+      <dl class="cost-kv">
+        <div><dt>Model</dt><dd>Shop’s model</dd></div>
+        <div><dt>Job model</dt><dd>Low-cost</dd></div>
+        <div><dt>Limit</dt><dd>$40 a month</dd></div>
+      </dl>
+      <div class="cost-total"><b>$18.40</b><small>of $40</small><span class="bar"><i style="--w: 46%"></i></span></div>
+      <ul class="cost-rows">
+        {spend.map((s) => (
+          <li><span>{s.name}</span><span class="bar"><i style={`--w: ${(s.v / 9.12) * 100}%`}></i></span><b>${s.v.toFixed(2)}</b></li>
+        ))}
+      </ul>
+    </div>
+  </Feature>
+</Base>
+
+<script>
+  // Keep / Drop on the memory card: the line settles into its answer.
+  document.querySelectorAll<HTMLButtonElement>('[data-keep]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const li = b.closest('li')!
+      li.classList.add(b.textContent === 'Keep' ? 'is-kept' : 'is-dropped')
+      b.parentElement!.replaceChildren(Object.assign(document.createElement('span'), { className: 'tag ' + (b.textContent === 'Keep' ? 'tag--ok' : ''), textContent: b.textContent === 'Keep' ? 'Kept' : 'Dropped' }))
+    }),
+  )
+</script>

@@ -1,0 +1,12 @@
+---
+// A feature's short points: icon, name, one line.
+import Icon from '../Icon.astro'
+
+export interface Point { icon: string; name: string; line: string }
+const { points } = Astro.props as { points: Point[] }
+---
+<ul class="f-points">
+  {points.map((p) => (
+    <li><span class="f-ic"><Icon name={p.icon} size={16} /></span><b>{p.name}</b><p>{p.line}</p></li>
+  ))}
+</ul>

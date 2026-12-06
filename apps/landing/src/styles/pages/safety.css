@@ -1,0 +1,106 @@
+/* Safety and control page (src/pages/safety.astro). Every class starts with safe-. */
+
+/* hero: the Shop assistant's AI permissions */
+.safe-perm-rows li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 11px 24px; border-bottom: 1px solid var(--line); }
+.safe-perm-rows li:last-child { border-bottom: 0; }
+.safe-perm-name { color: var(--ink); font-weight: 500; font-size: 14.5px; }
+.safe-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--sunk); font-size: 13px; color: var(--muted); }
+.safe-seg span { padding: 4px 11px; border-radius: 7px; white-space: nowrap; }
+.safe-seg .is-on { background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(20, 30, 20, .08); }
+.safe-perm-fixed { background: var(--bg); }
+.safe-lock { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--accent); background: var(--accent-soft); padding: 5px 11px; border-radius: 8px; white-space: nowrap; }
+
+/* approvals */
+.safe-asks { width: 100%; box-shadow: var(--shadow); }
+.safe-asks .ask .acts { flex-wrap: wrap; }
+
+/* money: a payment screenshot next to the order */
+.safe-pay { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.safe-pay-chat { border-right: 1px solid var(--line); }
+.safe-shot { display: grid; gap: 5px; width: 128px; padding: 10px; margin-bottom: 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); }
+.safe-shot i { display: block; height: 5px; border-radius: 3px; background: var(--line); }
+.safe-shot i:nth-child(2) { width: 70%; }
+.safe-shot i:nth-child(3) { width: 45%; }
+.safe-shot b { font: 500 13px var(--mono); color: var(--ink); margin-top: 2px; }
+.safe-pay-order { display: grid; gap: 14px; align-content: start; padding: 22px; background: var(--bg); }
+.safe-pay-order .order-h b { color: var(--ink); font-weight: 600; font-size: 15px; }
+.safe-pay-order dl { display: grid; gap: 8px; font-size: 14px; }
+.safe-pay-order dl div { display: grid; grid-template-columns: 80px minmax(0, 1fr); }
+.safe-pay-order dt { color: var(--faint); }
+.safe-pay-order dd { color: var(--ink); }
+.safe-pay-order .log li:last-child { color: var(--muted); }
+.safe-pay-order .log li:last-child::before { background: var(--wait-dot); }
+.safe-paid { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px dashed var(--line-2); border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+
+/* reply checks */
+.safe-check, .safe-wall { display: grid; gap: 12px; padding: 20px 22px 22px; }
+.safe-draft { font-size: 14.5px; line-height: 1.5; color: var(--muted); padding: 11px 14px; border: 1px dashed var(--line-2); border-radius: 10px; text-decoration: line-through; text-decoration-color: #c2412b; }
+.safe-checks { display: grid; gap: 8px; }
+.safe-checks li { display: grid; grid-template-columns: 20px auto minmax(0, 1fr); gap: 10px; align-items: center; font-size: 14px; }
+.safe-checks b { color: var(--ink); font-weight: 500; }
+.safe-checks small { color: var(--muted); font-size: 13px; }
+.safe-mark { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-soft); color: var(--ok); }
+.safe-checks .is-bad .safe-mark { background: #fbe9e7; color: #a3321f; }
+.safe-checks .is-bad small { color: #a3321f; }
+.safe-sent { padding: 0; }
+
+/* customers: a trick, and what the assistant can and can't use */
+.safe-trick { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.safe-trick-chat { border-right: 1px solid var(--line); }
+.safe-event { align-self: center; display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12.5px; color: var(--wait); background: var(--wait-soft); padding: 5px 11px; border-radius: 999px; }
+.safe-tools { display: grid; gap: 10px; align-content: start; padding: 22px; background: var(--bg); }
+.safe-tools ul { display: grid; gap: 8px; margin-bottom: 8px; }
+.safe-tools li { display: flex; gap: 10px; align-items: baseline; font-size: 14px; line-height: 1.45; color: var(--ink); }
+.safe-tools li svg { flex: none; color: var(--accent); transform: translateY(2px); }
+.safe-tools .is-no li { color: var(--muted); }
+.safe-tools .is-no li svg { color: #a3321f; }
+
+/* your data: keys, memory and the wall between shops */
+.safe-key { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.safe-key-t b { display: block; color: var(--ink); font-weight: 500; font-size: 14.5px; }
+.safe-key-t small { color: var(--muted); font-size: 13px; }
+.safe-key code { font: 13px var(--mono); color: var(--muted); }
+.safe-shops { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; margin-top: 6px; }
+.safe-shop { display: grid; gap: 2px; padding: 12px 14px; border: 1px dashed var(--line-2); border-radius: 10px; color: var(--muted); }
+.safe-shop b { color: var(--ink); font-weight: 500; font-size: 14px; }
+.safe-shop small { font-size: 12.5px; }
+.safe-shop:not(.is-here) { opacity: .65; }
+.safe-shop.is-here { background: var(--accent-soft); border: 1px solid transparent; }
+.safe-wall-line { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--sunk); color: var(--ink); }
+
+/* check its work: Why?, a quality flag and versions */
+.safe-why { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.safe-why-main { display: grid; gap: 12px; align-content: start; padding: 20px 22px 22px; border-right: 1px solid var(--line); }
+.safe-why-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.safe-why-kv div { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.safe-why-kv dt { font-size: 12px; color: var(--muted); }
+.safe-why-kv dd { font-size: 14px; font-weight: 500; color: var(--ink); }
+.safe-steps { counter-reset: s; display: grid; gap: 6px; }
+.safe-steps li { counter-increment: s; display: grid; grid-template-columns: 22px minmax(0, 1fr); font-size: 13.5px; line-height: 1.5; color: var(--text); }
+.safe-steps li::before { content: counter(s); font: 12.5px/1.65 var(--mono); color: var(--faint); }
+.safe-why-side { display: grid; gap: 12px; align-content: start; padding: 20px 22px 22px; background: var(--bg); }
+.safe-flag { display: grid; gap: 6px; justify-items: start; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.safe-flag b { color: var(--ink); font-weight: 500; font-size: 14.5px; }
+.safe-flag small { color: var(--muted); font-size: 13px; }
+.safe-flag-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.safe-flag-acts span { font-size: 12.5px; font-weight: 500; padding: 5px 10px; border: 1px solid var(--line-2); border-radius: 8px; color: var(--ink); }
+.safe-flag-acts span:first-child { background: var(--accent); border-color: transparent; color: #fff; }
+.safe-vers { display: grid; gap: 8px; }
+.safe-vers li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13.5px; }
+.safe-vers b { font: 500 13px var(--mono); color: var(--ink); }
+.safe-restore { font-size: 13px; font-weight: 500; color: var(--accent); }
+
+@media (max-width: 860px) {
+  .safe-pay, .safe-trick, .safe-why { grid-template-columns: minmax(0, 1fr); }
+  .safe-pay-chat, .safe-trick-chat, .safe-why-main { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 560px) {
+  .safe-perm-rows li { grid-template-columns: 28px minmax(0, 1fr); row-gap: 8px; padding: 12px 16px; }
+  .safe-perm-rows .ic { width: 28px; height: 28px; }
+  .safe-seg, .safe-lock { grid-column: 2; justify-self: start; }
+  .safe-checks li { grid-template-columns: 20px minmax(0, 1fr); row-gap: 2px; }
+  .safe-checks small { grid-column: 2; }
+  .safe-check, .safe-wall, .safe-pay-order, .safe-tools, .safe-why-main, .safe-why-side { padding: 16px; }
+  .safe-shops { grid-template-columns: minmax(0, 1fr); }
+  .safe-wall-line { justify-self: center; }
+}

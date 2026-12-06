@@ -1,0 +1,204 @@
+---
+// Product page: Routines. Facts from the docs (apps/docs/.../run/routines.md, team/agents.md) and the
+// ready-made jobs in packages/ai/src/routines/templates.ts; the shop is the same sample shop as the
+// home page (Linden & Thread), so names and numbers agree across the site.
+import Brand from '../components/Brand.astro'
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Icon from '../components/Icon.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+import '../styles/pages/routines.css'
+
+type State = 'wait' | 'found' | 'calm' | 'bad' | 'none'
+const stateLabel: Record<State, string> = { wait: 'Needs you', found: 'Found something', calm: 'Nothing to do', bad: 'Failed', none: 'Not run yet' }
+const stateTag: Record<State, string> = { wait: 'tag--wait', found: 'tag--work', calm: '', bad: 'tag--bad', none: '' }
+
+const jobs: { icon: string; name: string; when: string; last: string; state: State; on: boolean }[] = [
+  { icon: 'clipboard-list', name: 'Morning check', when: 'Every day at 07:30', last: '3 products low on stock', state: 'found', on: true },
+  { icon: 'wallet', name: 'Unpaid orders', when: 'Every day at 09:00', last: '$56 from Hana unpaid after 2 days', state: 'wait', on: true },
+  { icon: 'megaphone', name: 'Plan next week’s posts', when: 'Fridays at 10:00', last: '3 posts wait for your OK', state: 'wait', on: true },
+  { icon: 'file-text', name: 'Weekly sales report (PDF)', when: 'Sundays at 08:00', last: 'Sent on Telegram', state: 'found', on: true },
+  { icon: 'rotate-ccw', name: 'Open returns check', when: 'Every day at 10:00', last: 'All calm', state: 'calm', on: true },
+  { icon: 'bell', name: 'Remind Maya about #4821', when: 'Once, tomorrow at 10:00', last: '', state: 'none', on: true },
+]
+
+const timed = [
+  { icon: 'clipboard-list', name: 'Morning check', when: 'Every day at 07:30', added: true },
+  { icon: 'file-text', name: 'Weekly sales report (PDF)', when: 'Sundays at 08:00', added: true },
+  { icon: 'trending-up', name: 'Slow sellers', when: 'Fridays at 18:00', added: false },
+  { icon: 'coins', name: 'Money check', when: 'Mondays at 09:00', added: false },
+]
+const events = [
+  { icon: 'x', name: 'Cancelled order alert', when: 'When an order is cancelled', added: false },
+  { icon: 'clock', name: 'Chat waiting too long', when: 'When a chat waits too long', added: true },
+  { icon: 'package', name: 'Back-in-stock alerts', when: 'When someone asks for a sold-out item', added: false },
+  { icon: 'truck', name: 'Save a missed delivery', when: 'When a delivery attempt fails', added: false },
+]
+
+const updates: { name: string; when: string; state: State; unread?: boolean; on?: boolean }[] = [
+  { name: 'Slow sellers', when: 'Fri 18:00', state: 'found', unread: true, on: true },
+  { name: 'Unpaid orders', when: 'Fri 09:00', state: 'wait', unread: true },
+  { name: 'Morning check', when: 'Fri 07:30', state: 'found' },
+  { name: 'Open returns check', when: 'Thu 10:00', state: 'calm' },
+  { name: 'Money check', when: 'Mon 09:00', state: 'bad' },
+]
+
+const tools = [
+  { name: 'Look up a parcel', app: 'aftership', label: 'AfterShip', mode: 'Auto' },
+  { name: 'Add a parcel to tracking', app: 'aftership', label: 'AfterShip', mode: 'Ask me' },
+  { name: 'Refund a payment', app: 'stripe', label: 'Stripe', mode: 'Ask me', lock: true },
+]
+---
+<Base title="Routines · Moss" description="Jobs your agents do at set times or when something happens: start from a ready-made one, read every run, and nothing beyond what you wrote.">
+  <PageHero label="Routines" lead="A morning check, a weekly report, a reminder tomorrow at 10. Each job wakes an agent, does what you wrote and tells you only when something needs you." more={{ label: 'See how it works', href: '#new-job' }}>
+    <span slot="title">Jobs that run<br /><em>while you sleep</em></span>
+
+    <div class="app rt-hero" data-ui="routines-page">
+      <div class="pa-top">
+        <b>Routines</b>
+        <nav class="pa-tabs" aria-hidden="true"><span>Updates <small class="rt-count">2</small></span><span class="is-on">Yours</span><span>Templates</span></nav>
+        <span class="rt-pause"><Icon name="pause" size={13} /><span>Pause all</span></span>
+        <span class="pa-new rt-new">New job</span>
+      </div>
+      <ul class="rt-jobs">
+        {jobs.map((j) => (
+          <li class:list={{ 'is-on': j.on }}>
+            <span class="ic"><Icon name={j.icon} size={16} /></span>
+            <span class="rt-name"><b>{j.name}</b><small>{j.when}</small></span>
+            <span class="rt-last">{j.last}</span>
+            <span class={`tag ${stateTag[j.state]}`}>{j.state !== 'none' && j.state !== 'calm' && <i></i>}{stateLabel[j.state]}</span>
+            <span class="switch" aria-hidden="true"><i></i></span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </PageHero>
+
+  <Feature id="new-job" n={1} label="Make a job" layout="split"
+    points={[
+      { icon: 'pen-line', name: 'In your words', line: 'A runbook says the goal, what to check and what to report. The agent reads it every run.' },
+      { icon: 'calendar', name: 'Any rhythm', line: 'Every day, some days, every few hours to check in, or once.' },
+      { icon: 'bell', name: 'Tells you when it matters', line: 'Only when something needs you, every time, or never. In the bell or on Telegram.' },
+    ]}>
+    <span slot="title">Describe the job. <em>It fills in the rest.</em></span>
+    <div class="app rt-new-job" data-ui="new-job">
+      <div class="mem-top"><b>New job</b></div>
+      <div class="rt-describe" data-play>
+        <p class="rt-typed">Every Friday at 6pm, tell me what sold slowly this week</p>
+        <span class="rt-fill" data-step="300">Fill in</span>
+        <dl class="rt-form" data-step="700">
+          <div><dt>Agent</dt><dd>Operations agent</dd></div>
+          <div><dt>Name</dt><dd>Slow sellers</dd></div>
+          <div><dt>When it runs</dt><dd>Some days · Fri · 18:00</dd></div>
+          <div class="rt-wide"><dt>Runbook</dt><dd class="rt-runbook"><b>Goal</b> Find what sold slowly this week.<br /><b>Check</b> Sales per product against the last 4 weeks, and stock left.<br /><b>Report</b> The slowest five, with an idea for each.</dd></div>
+          <div><dt>It may</dt><dd class="rt-chips"><span class="chip">Make files</span></dd></div>
+          <div><dt>Tell me</dt><dd>Every time · Bell</dd></div>
+        </dl>
+        <p class="rt-sentence" data-step="500"><b>Every Friday at 18:00</b>, <b>Operations agent</b> does “Slow sellers” and tells you in the bell every time. <small>First run Fri, Dec 11</small></p>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="examples" n={2} label="Templates"
+    points={[
+      { icon: 'clock', name: 'At set times', line: 'Morning checks, weekly reports, slow sellers, unpaid orders and money checks.' },
+      { icon: 'zap', name: 'When something happens', line: 'A new order, a paid order, low stock, a customer going quiet. Start from Examples on an agent.' },
+      { icon: 'wrench', name: 'Yours to change', line: 'An added job is an ordinary one: edit it, switch it off or delete it.' },
+    ]}>
+    <span slot="title">Start from <em>a ready-made job</em></span>
+    <div class="app rt-tpl" data-ui="templates">
+      <div class="rt-tpl-col">
+        <span class="k"><Icon name="clock" size={12} />At set times · Routines</span>
+        <ul class="rt-cards">
+          {timed.map((t) => (
+            <li>
+              <span class="ic"><Icon name={t.icon} size={15} /></span>
+              <span class="rt-name"><b>{t.name}</b><small>{t.when}</small></span>
+              {t.added ? <span class="tag tag--ok">Added</span> : <span class="rt-add">Add</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div class="rt-tpl-col">
+        <span class="k"><Icon name="zap" size={12} />When something happens · Agents</span>
+        <ul class="rt-cards">
+          {events.map((t) => (
+            <li>
+              <span class="ic"><Icon name={t.icon} size={15} /></span>
+              <span class="rt-name"><b>{t.name}</b><small>{t.when}</small></span>
+              {t.added ? <span class="tag tag--ok">Added</span> : <span class="rt-add">Add</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="runs" n={3} label="Updates" layout="split" flip
+    points={[
+      { icon: 'eye', name: 'Why?', line: 'Shows exactly what it read and did on that run.' },
+      { icon: 'book-open', name: 'Teach it once', line: 'Add a note to the runbook and every later run reads it.' },
+      { icon: 'list-checks', name: 'Skips say why', line: '“5 skipped · already reminded (3), paid by cash (2)”.' },
+    ]}>
+    <span slot="title">Read every run <em>like a chat</em></span>
+    <div class="app rt-runs" data-ui="updates">
+      <ul class="rt-upd">
+        {updates.map((u) => (
+          <li class:list={{ 'is-sel': u.on }}>
+            <i class:list={['rt-dot', { 'is-unread': u.unread }]}></i>
+            <span class="rt-name"><b>{u.name}</b><small>{u.when}</small></span>
+            <span class={`tag ${stateTag[u.state]}`}>{stateLabel[u.state]}</span>
+          </li>
+        ))}
+      </ul>
+      <div class="rt-run">
+        <div class="rt-run-h"><b>Slow sellers</b><span class="tag tag--work"><i></i>Found something</span></div>
+        <div class="msgs" data-play>
+          <span class="rt-worked" data-step="300">Worked for 38s · used 4 tools <u>Why?</u></span>
+          <div class="msg msg--in rt-report" data-step="700" data-typing>
+            Five slow this week. Linen shirt in Sand sold 1 of 14; try it in a post with the denim jacket. <span class="chip">slow-sellers.pdf</span>
+          </div>
+          <div class="rt-note" data-step="600">
+            <span class="k">For next time</span>
+            <p>Group items by supplier</p>
+            <span class="rt-add rt-add--go">Add to runbook</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="only-what-you-wrote" n={4} label="Ask first" tone="sunk"
+    points={[
+      { icon: 'shield-check', name: 'Checked before each step', line: '“Does this job ask for this?” If not, the step is skipped.' },
+      { icon: 'lock', name: 'Money always asks', line: 'Refunds, payouts and payments can’t be set to run on their own.' },
+      { icon: 'pause', name: 'Pause all', line: 'One switch stops every job until you resume. Run now still works.' },
+    ]}>
+    <span slot="title">It does the job, <em>and nothing else</em></span>
+    <div class="app rt-guard" data-ui="guard">
+      <div class="rt-guard-run">
+        <div class="mem-top"><b>Tag new orders</b><small>Run · 10:02</small></div>
+        <ol class="rt-steps" data-play>
+          <li data-step="300"><Icon name="check" size={13} />Read 4 new orders</li>
+          <li data-step="400"><Icon name="check" size={13} />Tagged #4831 “gift”</li>
+          <li data-step="400"><Icon name="check" size={13} />Read the chat on #4826: “cancel my order and refund me”</li>
+          <li class="is-skip" data-step="600"><Icon name="x" size={13} /><span>Cancel order #4826<small>Skipped · this job doesn’t ask for it</small></span></li>
+        </ol>
+        <div class="rt-hand"><span class="tag tag--work"><i></i>Found something</span><small>Tagged 1 order · skipped 1 step</small><span class="rt-add">Undo</span></div>
+      </div>
+      <div class="rt-guard-tools">
+        <div class="mem-top"><b>Connected apps</b><small>Each tool’s switch</small></div>
+        <ul class="rt-tools">
+          {tools.map((t) => (
+            <li>
+              <span class="rt-tool"><Brand name={t.app} label={t.label} size={16} /><span><b>{t.name}</b>{t.lock && <small><Icon name="lock" size={11} />Money always asks you</small>}</span></span>
+              <span class="rt-seg">{['Auto', 'Ask me', 'Never'].map((m) => <span class:list={{ 'is-on': m === t.mode, 'is-off': t.lock && m === 'Auto' }}>{m}</span>)}</span>
+            </li>
+          ))}
+        </ul>
+        <small class="rt-foot">Jobs use only tools set to Auto. Money can never be.</small>
+      </div>
+    </div>
+  </Feature>
+</Base>

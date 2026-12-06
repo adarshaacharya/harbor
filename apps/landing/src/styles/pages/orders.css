@@ -1,0 +1,150 @@
+/* Orders and money page (src/pages/orders.astro). Every class starts with ord-. */
+
+/* shared small pieces */
+.ord-n { font: 500 12.5px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ord-who { min-width: 0; }
+.ord-who b { display: block; color: var(--ink); font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ord-who small { display: block; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ord-muted { font-size: 12.5px; color: var(--muted); }
+.ord-ok { color: var(--ok); }
+.ord-btn { display: inline-flex; align-items: center; gap: 7px; justify-self: start; height: 32px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--ink); background: var(--surface); }
+.ord-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--sunk); font-size: 12.5px; color: var(--muted); }
+.ord-seg span { padding: 4px 10px; border-radius: 6px; white-space: nowrap; }
+.ord-seg .is-on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(20, 30, 20, .08); }
+.ord-dl { display: grid; gap: 8px; font-size: 13.5px; }
+.ord-dl div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
+.ord-dl dt { color: var(--faint); }
+.ord-dl dd { color: var(--ink); min-width: 0; }
+.ord-dl dd small { display: block; color: var(--muted); font-size: 12.5px; }
+.ord-dl dd b { font-weight: 600; }
+
+/* an approval card */
+.ord-card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: 0 10px 30px -22px rgba(20, 30, 20, .35); }
+.ord-card--in { width: min(380px, 100%); }
+.ord-ch { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ord-ch b { color: var(--ink); font-weight: 600; font-size: 14.5px; }
+.ord-ch small { display: block; color: var(--muted); font-size: 12.5px; }
+.ord-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ord-acts > button, .ord-acts > span:not(.tag) { height: 32px; padding: 0 12px; border-radius: 8px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 500; border: 1px solid var(--line-2); background: transparent; color: var(--ink); }
+.ord-acts > button { cursor: pointer; }
+.ord-acts > :first-child:not(.tag) { background: var(--accent); border-color: transparent; color: #fff; }
+.ord-acts > .tag { height: 32px; padding: 0 12px; }
+
+/* hero: the Orders page, a list grouped by status beside the open order */
+.ord-top { display: flex; align-items: center; gap: 20px; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+.ord-top > b { color: var(--ink); font-weight: 600; font-size: 15px; }
+.ord-find { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; color: var(--faint); white-space: nowrap; }
+.ord-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.ord-list { border-right: 1px solid var(--line); }
+.ord-gh { display: flex; align-items: center; gap: 8px; padding: 10px 24px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 400; }
+.ord-gh small { font: 12px var(--mono); color: var(--faint); }
+.ord-row { display: grid; grid-template-columns: 16px 52px minmax(0, 1fr) 72px 44px; gap: 14px; align-items: center; padding: 11px 24px; border-bottom: 1px solid var(--line); }
+.ord-row.is-on { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.ord-row .brand { width: 16px; height: 16px; }
+.ord-pay { font-size: 12.5px; color: var(--faint); white-space: nowrap; }
+.ord-pay--ok { color: var(--ok); }
+.ord-pay--wait { color: var(--wait); }
+.ord-sum { font: 500 13px var(--mono); color: var(--ink); text-align: right; }
+.ord-list section:last-child li:last-child { border-bottom: 0; }
+.ord-detail { display: grid; gap: 14px; align-content: start; padding: 20px 22px 24px; }
+.ord-dh { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.ord-dh b { color: var(--ink); font-weight: 600; font-size: 15px; }
+.ord-log { display: grid; gap: 9px; font-size: 13px; color: var(--text); }
+.ord-log li { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; }
+.ord-log li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); transform: translateY(-1px); }
+.ord-log small { font: 12px var(--mono); color: var(--faint); }
+
+/* 1: the chat beside the card it makes */
+.ord-pair { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.ord-chat { border-right: 1px solid var(--line); }
+.ord-chat .msg { font-size: 14px; }
+.ord-side { display: grid; gap: 14px; align-content: center; padding: 24px; background: var(--bg); }
+.ord-perm { display: grid; gap: 8px; justify-items: start; padding: 0 2px; }
+
+/* 2: a payment screenshot */
+.ord-pay-app .msgs { padding-bottom: 22px; }
+.ord-pay-app .msg { font-size: 14px; }
+.ord-shot { display: grid; gap: 8px; }
+.ord-proof { display: grid; gap: 1px; width: 168px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.ord-proof b { font: 600 17px var(--sans); color: var(--ink); letter-spacing: -.01em; }
+.ord-proof small { font-size: 11.5px; color: var(--muted); }
+.ord-note { align-self: stretch; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 9px; background: var(--wait-soft); color: var(--wait); font-size: 13px; }
+.ord-pay-app .ord-card { align-self: flex-end; }
+.ord-warn { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #a3321f; background: #fbe9e7; padding: 7px 10px; border-radius: 8px; }
+
+/* 3: book a courier, and the parcels it follows */
+.ord-ship { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.ord-ask, .ord-parcels { display: grid; gap: 14px; align-content: start; padding: 20px 22px 22px; }
+.ord-ask { border-right: 1px solid var(--line); background: var(--bg); }
+.ord-ask-body { display: flex; flex-direction: column; gap: 12px; }
+.ord-ask-body .msg { font-size: 14px; }
+.ord-ask-body .ord-card { align-self: flex-start; }
+.ord-parcels li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.ord-parcels li:last-child { border-bottom: 0; }
+:is(.ord-app, .ord-parcels) .tag--bad i { background: #c2412b; }
+:is(.ord-app, .ord-parcels, .ord-acts) .tag--ok i { background: var(--ok); }
+
+/* 4: a return, its steps and the refund card */
+.ord-ret .msg { font-size: 14px; }
+.ord-ret-foot { display: grid; gap: 14px; padding: 18px 20px 20px; border-top: 1px solid var(--line); background: var(--bg); }
+.ord-steps { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--muted); }
+.ord-steps li { display: inline-flex; align-items: center; gap: 7px; }
+.ord-steps li::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line-2); box-sizing: border-box; }
+.ord-steps .is-done::before { border: 0; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat; }
+.ord-steps .is-now { color: var(--wait); }
+.ord-steps .is-now::before { border-color: var(--wait-dot); }
+
+/* 5: money, and a payout matched to orders */
+.ord-money { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.ord-sum-col { display: grid; gap: 12px; align-content: start; padding: 20px 22px 22px; border-right: 1px solid var(--line); }
+.ord-mtop { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.ord-mtop b { color: var(--ink); font-weight: 600; font-size: 15px; }
+.ord-tile { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.ord-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ord-big { font: 600 26px/1.2 var(--sans); letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ord-mid { font: 600 19px/1.3 var(--sans); letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ord-owe { display: grid; gap: 6px; margin-top: 6px; font-size: 13px; }
+.ord-owe li { display: grid; grid-template-columns: minmax(0, 1fr) auto 52px; gap: 10px; align-items: center; }
+.ord-owe b { font: 500 13px var(--mono); color: var(--ink); text-align: right; }
+.ord-old { font-size: 11.5px; color: var(--wait); background: var(--wait-soft); padding: 1px 7px; border-radius: 999px; }
+.ord-payout { display: grid; gap: 14px; align-content: start; padding: 20px 22px 22px; }
+.ord-payout > .ord-ch { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.ord-match { display: grid; gap: 10px; padding: 14px; border-radius: 10px; background: var(--ok-soft); }
+.ord-mh { display: flex; align-items: center; gap: 8px; color: var(--ok); font-size: 14px; }
+.ord-mh b { font-weight: 600; }
+.ord-mh small { margin-left: auto; font-size: 12.5px; }
+.ord-calc { display: grid; gap: 6px; font-size: 13.5px; }
+.ord-calc div { display: flex; justify-content: space-between; gap: 12px; }
+.ord-calc dt { color: var(--text); }
+.ord-calc dd { font: 500 13px var(--mono); color: var(--ink); }
+.ord-calc .is-total { padding-top: 6px; border-top: 1px solid color-mix(in oklab, var(--ok) 22%, transparent); }
+.ord-calc .is-total dt, .ord-calc .is-total dd { color: var(--ink); font-weight: 600; }
+.ord-left { display: grid; gap: 8px; }
+.ord-left li { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: 12px; align-items: baseline; font-size: 13px; color: var(--text); padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; }
+.ord-mark { color: var(--wait); font-weight: 500; }
+
+@media (max-width: 1080px) {
+  .ord-body { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+@media (max-width: 860px) {
+  .ord-body { grid-template-columns: minmax(0, 1fr); }
+  .ord-list { border-right: 0; }
+  .ord-detail { display: none; }
+  .ord-pair, .ord-ship, .ord-money { grid-template-columns: minmax(0, 1fr); }
+  .ord-chat, .ord-ask, .ord-sum-col { border-right: 0; border-bottom: 1px solid var(--line); }
+  .ord-side { padding: 20px; }
+}
+@media (max-width: 560px) {
+  .ord-top { padding: 12px 16px; gap: 12px; }
+  .ord-gh { padding: 9px 16px; }
+  .ord-row { grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; padding: 10px 16px; }
+  .ord-row .ord-n, .ord-row .ord-pay { display: none; }
+  .ord-side, .ord-ask, .ord-parcels, .ord-sum-col, .ord-payout { padding: 16px; }
+  .ord-ret-foot { padding: 16px; }
+  .ord-parcels li { grid-template-columns: minmax(0, 1fr) auto; }
+  .ord-parcels .ord-n { display: none; }
+  .ord-left li { grid-template-columns: 1fr; gap: 2px; }
+  .ord-dl div { grid-template-columns: 64px minmax(0, 1fr); }
+  .ord-mtop { flex-wrap: wrap; }
+  .ord-ch { flex-wrap: wrap; }
+}

@@ -1,0 +1,110 @@
+---
+import { channels, product, resources, stores } from '../data/nav'
+import { site } from '../site'
+import Icon from './Icon.astro'
+import Logo from './Logo.astro'
+import NavLink from './NavLink.astro'
+
+// The star count, read once at build time; left out when GitHub can't be reached or the repo is private.
+async function stars(): Promise<number | null> {
+  try {
+    const res = await fetch(site.github.replace('https://github.com/', 'https://api.github.com/repos/'), { signal: AbortSignal.timeout(4000) })
+    if (!res.ok) return null
+    const { stargazers_count } = (await res.json()) as { stargazers_count: number }
+    return stargazers_count
+  } catch {
+    return null
+  }
+}
+const count = await stars()
+const shown = count === null ? null : count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count)
+const menus = [
+  { id: 'product', label: 'Product' },
+  { id: 'channels', label: 'Channels' },
+] as const
+---
+<header class="site-header nav" data-header>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="wrap bar">
+    <a class="logo" href="/" aria-label="Moss home"><Logo />Moss</a>
+
+    <nav class="menu" aria-label="Main">
+      {menus.map((m) => (
+        <button class="menu-top" type="button" data-trigger={m.id} aria-expanded="false" aria-controls={`mm-${m.id}`}>
+          {m.label}<Icon name="chevron-down" size={14} />
+        </button>
+      ))}
+      <a class="menu-top" href="/pricing">Pricing</a>
+      <a class="menu-top" href={site.docs}>Docs</a>
+      <button class="menu-top" type="button" data-trigger="resources" aria-expanded="false" aria-controls="mm-resources">
+        Resources<Icon name="chevron-down" size={14} />
+      </button>
+    </nav>
+
+    <div class="header-end">
+      <a class="gh" href={site.github}>
+        <img src="/icons/brand-github.svg" alt="" width="17" height="17" />GitHub
+        {shown && <span class="stars"><Icon name="star" size={13} />{shown}</span>}
+      </a>
+      <a class="signin" href={site.app}>Sign in</a>
+      <a class="btn btn--primary btn--sm" href={site.selfHost}>Get started</a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Open menu" data-menu>
+        <Icon name="menu" size={22} />
+      </button>
+    </div>
+  </div>
+
+  <!-- One dropdown whose box moves and resizes between the menus (src/scripts/menu.ts). -->
+  <div class="mm" data-mm>
+    <div class="mm-box" data-box>
+      <div class="mm-panel mm-panel--product" id="mm-product" data-panel="product" role="menu" aria-label="Product">
+        {product.groups.map((g) => (
+          <div class="mm-group">
+            <span class="mm-k">{g.title}</span>
+            {g.items.map((item) => <NavLink item={item} />)}
+          </div>
+        ))}
+        <div class="mm-rail">
+          <span class="mm-k">Stay in control</span>
+          <NavLink item={product.control} />
+          <a class="mm-feature" href="/agents" role="menuitem">
+            <span class="mm-feature-art" aria-hidden="true"></span>
+            <b>Watch the agents work</b>
+            <small>Eight agents, one live desk</small>
+          </a>
+        </div>
+      </div>
+      <div class="mm-panel mm-panel--channels" id="mm-channels" data-panel="channels" role="menu" aria-label="Channels">
+        <div class="mm-group">
+          <span class="mm-k">Where customers write</span>
+          {channels.map((item) => <NavLink item={item} />)}
+        </div>
+        <div class="mm-group">
+          <span class="mm-k">Where products live</span>
+          <NavLink item={stores} />
+        </div>
+      </div>
+      <div class="mm-panel mm-panel--resources" id="mm-resources" data-panel="resources" role="menu" aria-label="Resources">
+        <div class="mm-group">
+          {resources.map((item) => <NavLink item={item} />)}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="sheet" id="sheet" aria-label="Menu">
+    <span class="mm-k">Product</span>
+    {[...product.groups.flatMap((g) => g.items), product.control].map((i) => <a href={i.href} data-close>{i.name}</a>)}
+    <span class="mm-k">Channels</span>
+    {channels.map((i) => <a href={i.href} data-close>{i.name}</a>)}
+    <span class="mm-k">More</span>
+    <a href="/pricing" data-close>Pricing</a>
+    {resources.map((i) => <a href={i.href} data-close>{i.name}</a>)}
+    <a href={site.app} data-close>Sign in</a>
+    <a class="btn btn--primary" href={site.selfHost} data-close>Get started</a>
+  </nav>
+</header>
+
+<script>
+  import '../scripts/menu'
+</script>

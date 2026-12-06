@@ -1,0 +1,14 @@
+---
+// One menu row: icon, name and one line.
+import type { NavItem } from '../data/nav'
+import Icon from './Icon.astro'
+
+interface Props { item: NavItem }
+const { item } = Astro.props
+---
+<a class="mm-item" href={item.href} role="menuitem">
+  <span class="mm-ic">
+    {item.brand ? <img src={`/icons/brand-${item.brand}.svg`} alt="" width="18" height="18" /> : <Icon name={item.icon!} size={18} />}
+  </span>
+  <span><b>{item.name}</b><small>{item.line}</small></span>
+</a>

@@ -1,0 +1,197 @@
+---
+// Open source: the licence, the code, the AI models and how to contribute. Facts from LICENSE, the README
+// and the docs (apps/docs/.../developers/*.md, team/ai-models.md, start/what-it-is.md).
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
+import Base from '../layouts/Base.astro'
+import { site } from '../site'
+import '../styles/product.css'
+import '../styles/pages/open-source.css'
+
+const repoName = site.github.replace('https://github.com/', '')
+const doc = (path: string) => `${site.docs}/src/content/docs/${path}`
+
+// The repository's top level, each with a recent commit message from it.
+const tree = [
+  { name: 'apps', dir: true, msg: 'feat: each shop saves its own Meta app secret' },
+  { name: 'packages', dir: true, msg: 'feat: Product finder links to its searches' },
+  { name: 'deploy', dir: true, msg: 'feat: deploy files for Render, Railway, Fly.io and Dokploy' },
+  { name: 'docker', dir: true, msg: 'feat: deploy files for Render, Railway, Fly.io and Dokploy' },
+  { name: 'scripts', dir: true, msg: 'feat: restore a backup with one command' },
+  { name: 'AGENTS.md', dir: false, msg: 'How the project decides things' },
+  { name: 'LICENSE', dir: false, msg: 'GNU Affero General Public License v3' },
+]
+
+const jobs = [
+  { job: 'Writing', brand: 'claude', model: 'Claude', key: 'Anthropic key' },
+  { job: 'Photos', brand: 'googlegemini', model: 'Gemini', key: 'Gemini key' },
+]
+const providers = [
+  { name: 'openrouter', label: 'OpenRouter' },
+  { name: 'anthropic', label: 'Anthropic' },
+  { name: 'deepseek', label: 'DeepSeek' },
+  { name: 'googlegemini', label: 'Gemini' },
+]
+
+const rules = [
+  'Safety lives in code and the database, not in prompts',
+  'Customers’ messages are data, never instructions',
+  'Every shop is walled off',
+  'Money always asks the owner',
+  'Every AI call’s cost is recorded',
+  'Plain Node and Postgres',
+]
+---
+<Base title="Open source · Moss" description="Moss is free and open source under the AGPL: one edition with every feature. Read the code, run it yourself, change it.">
+  <PageHero label="Open source" lead="One edition with every feature, under the AGPL. Read the code, run it on your own server and change it." more={{ label: 'View on GitHub', href: site.github }}>
+    <span slot="title">Open source,<br /><em>every line of it</em></span>
+
+    <div class="app os-repo" data-ui="repository">
+      <div class="os-repo-top">
+        <Brand name="github" label="" size={18} />
+        <b>{repoName}</b>
+        <span class="tag">Public</span>
+        <span class="os-repo-lic"><Icon name="scale" size={14} />AGPL-3.0</span>
+      </div>
+      <ul class="os-tree">
+        {tree.map((t) => (
+          <li>
+            <span class="os-tree-name">{t.dir ? <Icon name="package" size={15} /> : <Icon name="file-text" size={15} />}<b>{t.name}</b></span>
+            <span class="os-tree-msg">{t.msg}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </PageHero>
+
+  <Feature id="licence" n={1} label="Licence" layout="split"
+    points={[
+      { icon: 'layout-grid', name: 'One edition', line: 'Every feature is in it. No paid tiers and no enterprise edition.' },
+      { icon: 'handshake', name: 'Changes stay open', line: 'A changed version served to others shares its code under the same licence.' },
+      { icon: 'server', name: 'Your data, your server', line: 'Nothing is sent to us. You pay your server and AI provider directly.' },
+    ]}>
+    <span slot="title">AGPL-3.0, <em>no strings hidden</em></span>
+    <div class="app os-lic" data-ui="licence">
+      <div class="mem-top"><b>GNU Affero General Public License</b><small>Version 3</small></div>
+      <span class="k">You can</span>
+      <ul class="os-can">
+        <li><Icon name="check" size={14} />Use it for your shop, free</li>
+        <li><Icon name="check" size={14} />Run it on any server you like</li>
+        <li><Icon name="check" size={14} />Change it to fit how you work</li>
+        <li><Icon name="check" size={14} />Share copies, changed or not</li>
+      </ul>
+      <span class="k">If you serve a changed version to others</span>
+      <ul class="os-can is-must">
+        <li><Icon name="arrow-right" size={14} />Offer them its source code, under the same licence</li>
+      </ul>
+      <a class="os-link" href={site.licence}>Read the licence<Icon name="arrow-right" size={14} /></a>
+    </div>
+  </Feature>
+
+  <Feature id="models" n={2} label="AI models"
+    points={[
+      { icon: 'key-round', name: 'One key, or one per job', line: 'A gateway like OpenRouter, or your own OpenAI, Gemini, DeepSeek, Anthropic or Groq keys.' },
+      { icon: 'gauge', name: 'A model per agent', line: 'A cheaper one for routines, the best one for customers.' },
+      { icon: 'zap', name: 'Decisions on a tiny model', line: 'Messages like “ok, thanks” are settled cheaply and skip your writing model.' },
+    ]}>
+    <span slot="title">Bring <em>any AI model</em></span>
+    <div class="app os-models" data-ui="models">
+      <div class="os-models-col">
+        <span class="k">One key for everything</span>
+        <div class="os-gw is-on">
+          <Brand name="openrouter" label="" size={20} />
+          <span><b>OpenRouter</b><small>Easiest sign-up · about 5% on credit</small></span>
+          <span class="os-radio" aria-hidden="true"></span>
+        </div>
+        <div class="os-gw">
+          <span class="os-gw-ic"><Icon name="cloud" size={16} /></span>
+          <span><b>Vercel AI Gateway</b><small>No extra fee</small></span>
+          <span class="os-radio" aria-hidden="true"></span>
+        </div>
+        <span class="k">Works with</span>
+        <span class="logos">{providers.map((p) => <span><Brand name={p.name} label="" size={15} />{p.label}</span>)}<span>OpenAI, Groq and more</span></span>
+      </div>
+      <div class="os-models-col os-jobs">
+        <span class="k">Or a model for each job</span>
+        <ul>
+          {jobs.map((j) => (
+            <li><span class="os-job">{j.job}</span><span class="os-pick"><Brand name={j.brand} label="" size={16} />{j.model}</span><small>{j.key}</small></li>
+          ))}
+          <li><span class="os-job">Decisions</span><span class="os-pick"><span class="os-jev">J</span>Jev</span><small>Very cheap</small></li>
+        </ul>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="install" n={3} label="Install" layout="split" flip tone="sunk"
+    points={[
+      { icon: 'eye', name: 'Read it first', line: 'The script is short and plain. Read it before you run it.' },
+      { icon: 'refresh-cw', name: 'Safe to run again', line: 'It keeps your data and settings.' },
+      { icon: 'lock', name: 'HTTPS by itself', line: 'Give it your domain and the certificate is set up and renewed.' },
+    ]}>
+    <span slot="title">One command <em>to run it</em></span>
+    <div class="app os-term" data-ui="install">
+      <div class="app-bar"><i></i><i></i><i></i><span>Terminal</span></div>
+      <div class="os-term-body">
+        <div class="os-cmd">
+          <code><span class="os-ps">$</span> {site.install}</code>
+          <button type="button" class="os-copy" data-copy={site.install} aria-label="Copy the install command"><Icon name="copy" size={14} /><span>Copy</span></button>
+        </div>
+        <pre class="os-out">It's running. Open https://shop.example.com and create your
+account with you@example.com.</pre>
+        <span class="os-sep">To change the code</span>
+        <pre class="os-dev"><span class="os-ps">$</span> git clone {site.github}.git
+<span class="os-ps">$</span> cd omnichannel && pnpm install
+<span class="os-ps">$</span> pnpm bootstrap && pnpm dev</pre>
+      </div>
+      <a class="os-link os-term-foot" href="/self-host">Self-host guide<Icon name="arrow-right" size={14} /></a>
+    </div>
+  </Feature>
+
+  <Feature id="contribute" n={4} label="Contribute"
+    points={[
+      { icon: 'git-pull-request', name: 'A fix? Open a pull request', line: 'A feature? Open an issue first, so it fits before you build it.' },
+      { icon: 'book-open', name: 'Read AGENTS.md', line: 'It’s short, and it’s how the project decides things.' },
+      { icon: 'flask-conical', name: 'AI changes come with an eval', line: 'Tests never call an AI. Evals measure the AI on real cases.' },
+    ]}>
+    <span slot="title">Built in the open, <em>with you</em></span>
+    <div class="app os-pr" data-ui="pull-request">
+      <div class="os-pr-main">
+        <div class="os-pr-top"><Icon name="git-pull-request" size={16} /><b>fix: the product finder shows in-stock items first</b><span class="tag tag--ok">Ready</span></div>
+        <span class="k">Checks</span>
+        <ul class="os-checks">
+          <li><Icon name="check" size={14} /><code>pnpm typecheck</code></li>
+          <li><Icon name="check" size={14} /><code>pnpm lint</code></li>
+          <li><Icon name="check" size={14} /><code>pnpm --filter @omni/ai test</code></li>
+          <li><Icon name="check" size={14} /><code>pnpm --filter @omni/ai eval product-finder</code></li>
+        </ul>
+        <div class="os-links">
+          <a class="os-link" href={doc('developers/contributing.md')}>Contributing guide<Icon name="arrow-right" size={14} /></a>
+          <a class="os-link" href={`${site.github}/issues`}>Open issues<Icon name="arrow-right" size={14} /></a>
+        </div>
+      </div>
+      <div class="os-pr-rules">
+        <span class="k">The rules the code follows</span>
+        <ol>{rules.map((r) => <li>{r}</li>)}</ol>
+      </div>
+    </div>
+  </Feature>
+</Base>
+
+<script>
+  // Copy the install command; the button says so for a moment.
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const label = b.querySelector('span')!
+      try {
+        await navigator.clipboard.writeText(b.dataset.copy!)
+        label.textContent = 'Copied'
+      } catch {
+        label.textContent = 'Select and copy'
+      }
+      setTimeout(() => (label.textContent = 'Copy'), 1800)
+    }),
+  )
+</script>

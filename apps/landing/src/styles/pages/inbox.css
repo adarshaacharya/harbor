@@ -1,0 +1,108 @@
+/* Inbox page (src/pages/inbox.astro): its own mocks of the inbox, the AI switch, handover,
+   bargaining and follow-ups. Shared pieces (.app, .tag, .msgs, .buy, .switch) come from site.css. */
+
+/* the inbox: a list of chats beside the open one */
+.inbox-app { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr); min-height: 440px; }
+.inbox-list { border-right: 1px solid var(--line); background: var(--bg); min-width: 0; }
+.inbox-tabs { display: flex; gap: 4px; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.inbox-tabs span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 7px; }
+.inbox-tabs .is-on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.inbox-tabs i { font: 500 11px var(--mono); font-style: normal; color: var(--wait); background: var(--wait-soft); padding: 0 6px; border-radius: 999px; }
+.inbox-list li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+.inbox-list li.is-on { background: var(--surface); box-shadow: inset 2px 0 0 var(--accent); }
+.inbox-list li > .tag { grid-column: 2 / -1; justify-self: start; font-size: 11.5px; padding: 1px 8px; }
+.inbox-list .brand { width: 16px; height: 16px; }
+.inbox-web { width: 16px; height: 16px; display: grid; place-items: center; color: var(--accent); flex: none; }
+.inbox-who { min-width: 0; }
+.inbox-who b { display: block; font-size: 14px; font-weight: 500; color: var(--ink); }
+.inbox-who small { display: block; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inbox-at { align-self: start; font: 12px var(--mono); color: var(--faint); }
+
+.inbox-chat { display: flex; flex-direction: column; min-width: 0; }
+.inbox-chat .msgs { flex: 1; }
+.inbox-hand { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--accent); background: var(--accent-soft); padding: 3px 8px 3px 10px; border-radius: 999px; white-space: nowrap; }
+.inbox-hand.is-person { color: var(--ink); background: var(--sunk); }
+.inbox-why { align-self: flex-end; margin-top: -4px; font-size: 12px; color: var(--faint); text-decoration: underline; text-underline-offset: 3px; }
+.inbox-box { margin: 0 16px 16px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
+.inbox-box-tabs { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.inbox-box-tabs b { color: var(--ink); font-weight: 500; }
+.inbox-box-in { font-size: 13.5px; color: var(--faint); }
+
+/* selling: the chat, and the order waiting for the owner */
+.inbox-sell { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.inbox-sell-chat { border-right: 1px solid var(--line); min-width: 0; }
+.inbox-sell-side { display: grid; gap: 10px; align-content: start; padding: 20px; background: var(--bg); }
+.inbox-order { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); margin-bottom: 8px; }
+.inbox-order-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.inbox-order-h b { color: var(--ink); font-weight: 600; font-size: 15px; }
+.inbox-order dl { display: grid; gap: 6px; font-size: 13.5px; }
+.inbox-order dl div { display: grid; grid-template-columns: 76px minmax(0, 1fr); }
+.inbox-order dt { color: var(--faint); }
+.inbox-order dd { color: var(--ink); }
+.inbox-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.inbox-acts button { height: 30px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500; border: 1px solid var(--line-2); background: transparent; color: var(--ink); cursor: default; }
+.inbox-acts button:first-child { background: var(--accent); border-color: transparent; color: #fff; }
+.inbox-checks { display: grid; gap: 6px; font-size: 13.5px; color: var(--text); }
+.inbox-checks li { display: flex; align-items: center; gap: 8px; }
+.inbox-checks svg { color: var(--accent); }
+
+/* the AI switch per channel, and a draft waiting to be sent */
+.inbox-stack { width: 100%; display: grid; gap: 14px; }
+.inbox-modes { padding: 18px 20px 8px; }
+.inbox-modes .mem-top { align-items: center; }
+.inbox-pause { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); }
+.inbox-modes li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.inbox-modes li:last-child { border-bottom: 0; }
+.inbox-modes .brand { width: 16px; height: 16px; }
+.inbox-ch { font-size: 14px; color: var(--ink); }
+.inbox-seg { display: flex; padding: 2px; border-radius: 8px; background: var(--sunk); font-size: 12px; font-weight: 500; color: var(--muted); }
+.inbox-seg span { padding: 3px 10px; border-radius: 6px; }
+.inbox-seg .is-on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(20, 30, 20, .12); }
+.inbox-draft { padding: 14px 16px; display: grid; gap: 10px; }
+.inbox-draft-h { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.inbox-draft-h b { color: var(--ink); font-weight: 500; }
+.inbox-draft-h .tag { margin-left: auto; }
+.inbox-draft p { font-size: 14px; line-height: 1.5; color: var(--ink); padding: 10px 12px; border: 1px dashed var(--accent-line); border-radius: 10px; background: var(--accent-soft); }
+
+/* handover: the AI's note above the reply box */
+.inbox-app--hand { min-height: 0; }
+.inbox-note { margin: 0 16px 10px; display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--wait-soft); font-size: 13.5px; }
+.inbox-note div { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 8px; }
+.inbox-note dt { font: 500 11px/1.9 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--wait); }
+.inbox-note dd { color: var(--ink); line-height: 1.45; }
+
+/* bargaining: the owner's limits and each price the app checked */
+.inbox-limits { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.inbox-try { align-self: flex-end; font: 12px var(--mono); color: var(--accent); }
+.inbox-try.is-no { color: #a3321f; }
+.inbox-saved { align-self: stretch; display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 9px 12px; border-radius: 10px; background: var(--ok-soft); color: var(--ok); font-size: 13.5px; }
+
+/* follow-ups: the list of switches beside a chat they started */
+.inbox-fu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.inbox-fu-list { padding: 18px 20px 8px; border-right: 1px solid var(--line); }
+.inbox-fu-list li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.inbox-fu-list li:last-child { border-bottom: 0; }
+.inbox-fu-list .ic { width: 30px; height: 30px; border-radius: 8px; }
+.inbox-fu-chat { min-width: 0; }
+.inbox-day { align-self: center; font: 11.5px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--faint); padding: 4px 0; }
+
+@media (max-width: 860px) {
+  .inbox-app, .inbox-sell, .inbox-fu { grid-template-columns: minmax(0, 1fr); }
+  .inbox-list, .inbox-sell-chat, .inbox-fu-list { border-right: 0; border-bottom: 1px solid var(--line); }
+  .inbox-app .inbox-list li:nth-child(n+4) { display: none; }
+  .inbox-app { min-height: 0; }
+}
+@media (max-width: 560px) {
+  .inbox-tabs { padding: 10px 12px; }
+  .inbox-list li { padding: 10px 12px; }
+  .inbox-modes, .inbox-fu-list { padding: 14px 14px 4px; }
+  .inbox-seg span { padding: 3px 7px; }
+  .inbox-modes .mem-top small { display: none; }
+  .inbox-limits { padding: 10px 14px; }
+  .inbox-note { margin: 0 12px 10px; }
+  .inbox-note div { grid-template-columns: 1fr; gap: 0; }
+  .inbox-box { margin: 0 12px 12px; }
+  .inbox-sell-side { padding: 16px; }
+  .inbox-hand { font-size: 12px; }
+  .inbox-fu-list small { white-space: normal; }
+}

@@ -1,0 +1,35 @@
+---
+import Eyebrow from './Eyebrow.astro'
+// Small shops and big brands: the same agents, two ways of working.
+const sides = [
+  {
+    photo: '/photos/boutique.jpg',
+    alt: 'A shop owner checking a white shirt on the rail',
+    title: 'One shop, one phone',
+    points: ['Instagram, WhatsApp and Messenger in one inbox', 'Cash on delivery, payment links and QR codes', 'Answers in the language your customer writes in'],
+  },
+  {
+    photo: '/photos/warehouse.jpg',
+    alt: 'Warehouse shelves stacked with boxed stock',
+    title: 'Many shops, one team',
+    points: ['Every shop under one login, each walled off', 'Owners, admins and staff, each with their own access', 'Your Shopify or WooCommerce store kept in sync'],
+  },
+]
+---
+<section class="scale" id="every-shop" aria-labelledby="scale-h">
+  <div class="wrap">
+    <div class="head">
+      <Eyebrow n={5} label="Every shop" />
+      <h2 id="scale-h">From a corner shop in Kathmandu <em>to a brand in New York</em></h2>
+    </div>
+    <div class="scale-grid" data-visual>
+      {sides.map((s) => (
+        <article class="side">
+          <div class="side-photo"><img src={s.photo} alt={s.alt} width="1200" height="800" loading="lazy" /></div>
+          <h3>{s.title}</h3>
+          <ul>{s.points.map((p) => <li>{p}</li>)}</ul>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
