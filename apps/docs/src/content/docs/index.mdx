@@ -1,23 +1,80 @@
 ---
 title: Omnichannel
-description: An open-source shop inbox where an AI sells and supports, run on your own server.
+description: A team of AI agents that sells, supports and runs the work behind each order, day and night.
 template: splash
 hero:
-  tagline: Every customer chat in one inbox, with an AI team that answers, takes orders and follows up. You approve what matters. Free, open source, on your own server.
+  title: Agentic commerce, for every shop.
+  tagline: A team of AI agents that sells, supports and runs the work behind each order, day and night.
   actions:
-    - text: Install it
+    - text: Install in two minutes
       link: /self-host/install/
       icon: right-arrow
-    - text: Set up your shop
-      link: /owners/getting-started/
+    - text: See how it works
+      link: /start/how-it-works/
       variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components'
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh
+```
+
+## Where do you want to start?
 
 <CardGrid>
-  <Card title="One inbox" icon="comment">WhatsApp, Instagram, Messenger, email and website chat, with your team and the AI side by side.</Card>
-  <Card title="An AI that sells" icon="rocket">Answers from your products and policies, reads photos and voice notes, takes orders that wait for your OK.</Card>
-  <Card title="An assistant for you" icon="star">Ask about your numbers, get charts, Excel and PDFs, change many prices on one approval.</Card>
-  <Card title="Yours" icon="setting">Self-hosted, any AI model with your own key, your data in your own database.</Card>
+  <LinkCard title="I run a shop" description="Set up, connect your chats and put the AI to work." href="/start/quick-start/" />
+  <LinkCard title="I'm installing it" description="A $5 server, a hosted platform or your own computer." href="/self-host/install/" />
+  <LinkCard title="I'm a developer" description="Run it locally and send a change." href="/developers/run-locally/" />
+</CardGrid>
+
+## At the front counter
+
+<CardGrid>
+  <Card title="Sells from your products" icon="comment">
+    Answers on WhatsApp, Instagram, Messenger, email and your website at your prices, in the customer's language. Reads photos and voice notes.
+  </Card>
+  <Card title="Bargains like you would" icon="approve-check">
+    Gives ground in its own words and stops at the lowest price you set. That floor is enforced by the app, so no clever customer talks it lower.
+  </Card>
+  <Card title="Takes the order to the door" icon="rocket">
+    Places the order, sends the payment link, books the courier and tracks the parcel until it arrives.
+  </Card>
+  <Card title="Follows up" icon="heart">
+    Unpaid orders, unfinished checkouts, missed deliveries, "tell me when it's back". Nobody is forgotten.
+  </Card>
+</CardGrid>
+
+## In the back office
+
+<CardGrid>
+  <Card title="Answers from your numbers" icon="magnifier">
+    "What sold best this week?" gets a real answer, a chart, an Excel file or a PDF. Numbers are counted from your data.
+  </Card>
+  <Card title="Changes fifty prices on one approval" icon="pencil">
+    Ask in a sentence and get one card listing every change. Undo it for seven days.
+  </Card>
+  <Card title="Works while you're closed" icon="moon">
+    Routines send the morning brief, watch stock and flag what's selling slowly.
+  </Card>
+  <Card title="Keeps the books moving" icon="document">
+    Money to collect, money received, fees, expenses and what you owe suppliers, ready for your accountant.
+  </Card>
+</CardGrid>
+
+## You train it, test it and stay in charge
+
+<CardGrid>
+  <Card title="Your rules, in plain words" icon="open-book">
+    Write how your shop handles returns, wholesale or late deliveries. The AI follows it.
+  </Card>
+  <Card title="Tested before it meets a customer" icon="seti:checkbox">
+    Practice chats play a bargainer, an upset buyer and a trickster against your AI and score each one.
+  </Card>
+  <Card title="Money always asks you" icon="warning">
+    Refunds and anything that moves money wait for your tap, on the web, your phone or Telegram.
+  </Card>
+  <Card title="Yours" icon="setting">
+    Free and open source. Your server, your database, any AI model with your own key.
+  </Card>
 </CardGrid>

@@ -2,12 +2,12 @@
 title: Routines
 description: Jobs your agents do at set times, from a morning check to a one-time reminder.
 sidebar:
-  order: 4
+  order: 3
 ---
 
 **Routines** is the list of jobs your agents do at set times: a morning check, a weekly sales report, a reminder tomorrow at 10. Each job wakes the agent you pick, which does what the job says and tells you if something needs you.
 
-Reacting when something happens (a new order, low stock, a customer going quiet) is set on each agent instead: **Agents → (agent) → Triggers → When something happens**. See [Agents](/owners/agents/#triggers).
+Reacting when something happens (a new order, low stock, a customer going quiet) is set on each agent instead: **Agents → (agent) → Triggers → When something happens**. See [Agents](/team/agents/#what-wakes-an-agent).
 
 ## Updates
 
@@ -59,7 +59,7 @@ If a run is still going when the next time comes, that time is skipped. A job th
 
 ## Why did it do nothing?
 
-- **Skipped runs say why**, like "Sita: already followed up with them in the last 7 days", "All routines are paused" or "The last run was still going". Several in a row fold into one line, like **5 skipped · already reminded (3), paid by cash (2)**; click it to see each one. On a follow-up, **N skipped in the last 7 days** under Customers lists them by why. Skips are kept 30 days.
+- **Skipped runs say why**, like "Maya: already followed up with them in the last 7 days", "All routines are paused" or "The last run was still going". Several in a row fold into one line, like **5 skipped · already reminded (3), paid by cash (2)**; click it to see each one. On a follow-up, **N skipped in the last 7 days** under Customers lists them by why. Skips are kept 30 days.
 - **At the top of its page**, a job that starts on an event says what it waits for and when that last happened ("Waiting for: a customer stops replying · last 3 days ago"). If it needs setup first, like a Shopify store for left checkouts, a warning says what to do.
 - **Nothing for two weeks:** a job that's on but hasn't had anything to do in 14 days rings the bell once, saying why. At most once a month.
 

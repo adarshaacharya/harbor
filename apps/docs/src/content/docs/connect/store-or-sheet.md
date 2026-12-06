@@ -2,7 +2,7 @@
 title: Products from your store or sheet
 description: Sell what's in your WooCommerce or Shopify store, or a Google Sheet, kept in sync.
 sidebar:
-  order: 6
+  order: 1
 ---
 
 Keep products where you already keep them. The AI sells from them, at their prices and stock. One is in use at a time: a WooCommerce store, a Shopify store or a Google Sheet.
@@ -69,7 +69,7 @@ When you confirm a chat order, it's created in the store as **Processing**, so t
 - **Coupons**: the AI checks a code before saying anything about it (whether it works, how much off, minimum spend, expiry). Make coupons in **Marketing → Coupons**.
 
   ![WooCommerce coupons](../../../assets/woocommerce/4-coupons.png)
-- **Store checkout**: the AI creates the order in your store (with the coupon), and sends your store's own payment page; your store works out the total. Only when the AI may send payment links without asking (**Agents → Sales agent → Tools**).
+- **Store checkout**: the AI creates the order in your store (with the coupon), and sends your store's own payment page; your store works out the total. Only when the AI may send payment links without asking (**Agents → Shop assistant → Tools**).
 - **Delivery fees**: quoted from your shipping zones (**WooCommerce → Settings → Shipping**): flat rates, free delivery over an amount, and pickup. These win over the general delivery details in your shop profile. A zone covers regions (a country, state or postcodes) and lists its methods; set each method's cost or minimum with **Edit**.
 
   ![Shipping zones](../../../assets/woocommerce/5-shipping-zones.png)
@@ -189,7 +189,7 @@ A confirmed chat order is created in Shopify, tagged `chat-order`, and takes the
 
 Add **Finish your order** from the routines gallery. When a customer who has chatted with you starts a checkout on your store and leaves without paying, they get one friendly message in that chat about an hour later, with what was in their cart and Shopify's link to finish:
 
-> "Hi Sita! Your Red kurta (M) is still waiting. Need help with size or delivery? Finish here: …"
+> "Hi Maya! Your Red shirt (M) is still waiting. Need help with size or delivery? Finish here: …"
 
 - Only customers who have written to you before, matched by the phone or email on the checkout. Nobody else is ever messaged; Shopify's own abandoned checkout email covers them.
 - One message per checkout, and never more than one in 7 days per customer. Customers who asked not to be messaged are skipped.

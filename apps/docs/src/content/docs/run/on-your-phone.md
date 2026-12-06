@@ -2,7 +2,7 @@
 title: Approve from your phone
 description: "Approve the AI's drafts and changes from your phone: push notifications, Telegram and reminders from Ask."
 sidebar:
-  order: 6
+  order: 5
 ---
 
 You don't need to sit at the computer to keep the AI moving. When it holds something for your OK, it reaches your phone.
@@ -25,6 +25,6 @@ Pick one or both:
 
 ## Good to know
 
-- If someone else on your team already handled it, the screen says so ("Approved by Sita"), and tapping **Approve** again does nothing twice.
+- If someone else on your team already handled it, the screen says so ("Approved by Maya"), and tapping **Approve** again does nothing twice.
 - Cards and plans in Ask can only be answered by the person who asked. Teammates see their own.
 - If you're signed out, tapping **Approve** opens the sign-in page; nothing is sent until you're back in and tap it again.

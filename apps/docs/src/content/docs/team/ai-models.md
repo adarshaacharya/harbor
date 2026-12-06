@@ -1,8 +1,8 @@
 ---
-title: AI models and keys
+title: AI models and costs
 description: One key for everything, or a key per job, and what Decisions are.
 sidebar:
-  order: 2
+  order: 8
 ---
 
 The AI does five jobs: **Writing** replies, reading **Photos**, **Search** by meaning, **Voice notes** and **Decisions**. You pay your AI provider directly; nothing goes through us.
@@ -29,3 +29,17 @@ On every customer message the AI decides: does it need a reply, a person, a labe
 ## What it costs
 
 **Usage** on the same page shows what the AI costs this shop, by job and by model, and lets you set a monthly limit.
+
+## Limits
+
+Still in **Usage**: **Spent this month** against your limit, the pace you're on, and spend by day, by job and by model.
+
+| Limit | Does |
+| --- | --- |
+| **Monthly AI limit** | None until you set one. You're told at 50%, 80% and 100%. |
+| **When it's reached** | **Pause the extras** (routines, follow-ups, background jobs, photo reading) or **Only tell me** |
+| **Customer chats at the limit** | **The AI keeps answering**, or **Hand chats to the team** |
+| **Per chat** | $1 a day, then the chat goes to a person |
+| **Per task** | $0.50 |
+
+Each agent can also have its own monthly limit, on its page. See [What it costs](/start/what-it-costs/) for real numbers.

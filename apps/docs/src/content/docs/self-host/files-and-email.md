@@ -23,7 +23,7 @@ With `SMTP_URL` and `EMAIL_FROM` set, the app sends password resets, teammate in
 
 ```
 SMTP_URL=smtps://resend:<your API key>@smtp.resend.com:465
-EMAIL_FROM=Kurta House <inbox@your-domain.com>
+EMAIL_FROM=Your Shop <inbox@your-domain.com>
 ```
 
 Resend needs your sending domain verified. Without email, admins share temporary passwords instead, and teammates choose their own at first sign-in.

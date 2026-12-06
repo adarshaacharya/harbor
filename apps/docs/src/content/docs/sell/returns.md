@@ -1,11 +1,11 @@
 ---
 title: Returns and exchanges
-description: The Sales agent runs returns from your own rules; you decide what it may accept, and every refund waits for you.
+description: The Shop assistant runs returns from your own rules; you decide what it may accept, and every refund waits for you.
 sidebar:
-  order: 8
+  order: 7
 ---
 
-The Sales agent handles returns and exchanges in the chat, using **your rules in your own words**. There are no return settings to fill in: change how returns work by editing your Returns skill.
+The Shop assistant handles returns and exchanges in the chat, using **your rules in your own words**. There are no return settings to fill in: change how returns work by editing your Returns skill.
 
 ## Your rules: the Returns skill
 
@@ -31,7 +31,7 @@ New shops get one written for them in setup (**Tailor**), from the returns line 
 
 ## What it may decide
 
-**Agents → Sales agent → Tools → AI permissions → Returns and exchanges**:
+**Agents → Shop assistant → Tools → AI permissions → Returns and exchanges**:
 
 | | |
 | --- | --- |
@@ -51,10 +51,10 @@ Press **Got it back** on the return in the chat's details panel, or tell the Ope
 
 ## Keeping an eye on returns
 
-- Each chat's returns show in its details panel, and every step in **Agents → Sales agent → Activity**.
+- Each chat's returns show in its details panel, and every step in **Agents → Shop assistant → Activity**.
 - Ask the Operations agent: "which returns are open?"
 - The **Open returns check** routine tells you each morning about returns waiting for you, items that haven't come back after a week, and returns not settled yet.
 
 ## Shopify
 
-Accepted returns are recorded in Shopify too, and restocked there when you press **Got it back**. This needs the `read_returns` and `write_returns` access; a store connected earlier needs them added (see [Products from your store](/owners/products-from-your-store/)).
+Accepted returns are recorded in Shopify too, and restocked there when you press **Got it back**. This needs the `read_returns` and `write_returns` access; a store connected earlier needs them added (see [Products from your store](/connect/store-or-sheet/)).

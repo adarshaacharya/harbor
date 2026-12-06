@@ -2,14 +2,14 @@
 title: Bargaining and discounts
 description: Let the AI bargain in its own words, following your rules, never below your lowest price.
 sidebar:
-  order: 7
+  order: 6
 ---
 
 The AI can bargain when a customer asks for a lower price. You tell it how in your own words; the app guards a lowest price no message can talk it past. An order placed in the same chat uses the price the AI agreed.
 
 ## Turn it on
 
-In **Agents → Sales agent → Tools** (AI permissions):
+In **Agents → Shop assistant → Tools** (AI permissions):
 
 | Setting | What it does |
 | --- | --- |
@@ -32,7 +32,7 @@ Your lowest for one item is the higher of: the price less your largest discount,
 
 ## Tell it how to bargain
 
-In **Agents → Sales agent → Skills**, start from the **Bargaining** example and change it to how you sell, for example: "Come down 5% at a time. Offer 2 for a better price before cutting again. After two steps, say it's my best price. Never go lower for rude customers." The AI follows it; the app still guards your lowest.
+In **Agents → Shop assistant → Skills**, start from the **Bargaining** example and change it to how you sell, for example: "Come down 5% at a time. Offer 2 for a better price before cutting again. After two steps, say it's my best price. Never go lower for rude customers." The AI follows it; the app still guards your lowest.
 
 ## What you see
 

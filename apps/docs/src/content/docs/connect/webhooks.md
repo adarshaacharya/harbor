@@ -2,7 +2,7 @@
 title: Send events to other apps
 description: "Webhooks: send new orders, stock alerts and waiting chats to Zapier, n8n, Make or your own system."
 sidebar:
-  order: 10
+  order: 3
 ---
 
 A webhook sends something that happens in your shop, like a new order, to another app as it happens. Tools like **Zapier**, **n8n** and **Make** give you an address to send it to, and then do whatever you like with it: add a row to a Google Sheet, post in Slack, create an invoice.
@@ -37,11 +37,11 @@ Each event has the details you'd need: for an order, its number, status, total, 
   "timestamp": "2026-11-06T10:00:00Z",
   "version": 1,
   "data": {
-    "summary": "Order #1042 (Rs 2,500) placed",
+    "summary": "Order #1042 ($25.00) placed",
     "order": {
-      "number": 1042, "status": "pending", "paymentStatus": "unpaid", "currency": "NPR", "total": 2500,
-      "items": [{ "name": "Red kurta", "option": "M", "quantity": 1, "price": 2400 }],
-      "customer": { "name": "Sita", "phone": "+9779800000000", "email": null },
+      "number": 1042, "status": "pending", "paymentStatus": "unpaid", "currency": "USD", "total": 25,
+      "items": [{ "name": "Red shirt", "option": "M", "quantity": 1, "price": 24 }],
+      "customer": { "name": "Maya", "phone": "+15550100000", "email": null },
       "link": "https://your-shop.example/orders?order=1042"
     }
   }

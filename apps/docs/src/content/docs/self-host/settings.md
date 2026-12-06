@@ -41,7 +41,7 @@ This page is generated from `.env.example`. Run `pnpm --filter @omni/docs gen:se
 | Setting | What it does | Example or default |
 | --- | --- | --- |
 | `SMTP_URL` | Password resets and teammate invites. Any SMTP server. Resend: smtps://resend:<api key>@smtp.resend.com:465 | — |
-| `EMAIL_FROM` | e.g. Kurta House <inbox@kurtahouse.com> | — |
+| `EMAIL_FROM` | e.g. Your Shop <inbox@yourshop.com> | — |
 
 ## Owner (optional)
 
