@@ -9,7 +9,9 @@
   },
   "scripts": {
     "bootstrap": "sh scripts/setup.sh --db",
-    "dev": "turbo run dev",
+    "dev": "node scripts/dev.mjs",
+    "docs": "pnpm --filter @omni/docs docs:dev",
+    "landing": "pnpm --filter @omni/landing dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "biome check .",
