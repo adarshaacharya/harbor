@@ -86,4 +86,4 @@ Website chat works straight away. WhatsApp, Instagram, Messenger and store webho
 - **Port in use:** another copy is running. Stop it, or free ports 3000 and 5173.
 - **Charts and files fail in Ask:** the sandbox needs Python 3. The rest of the app works without it.
 
-Next: [Contributing](/developers/contributing/).
+Next: [Architecture](/developers/architecture/).

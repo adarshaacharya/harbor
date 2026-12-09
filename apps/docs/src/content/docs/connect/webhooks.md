@@ -18,14 +18,16 @@ A webhook sends something that happens in your shop, like a new order, to anothe
 
 ## Events
 
-| Event | Sent when |
-| --- | --- |
-| New order | An order is placed in a chat or in the app |
-| Order confirmed, paid, cancelled, sent | Its status changes |
-| Running low on stock | An option has 2 or fewer left (once a week per option) |
-| Back in stock | Something sold out has stock again |
-| Chat waiting over an hour | A customer's message got no reply for an hour |
-| Chat handed to a person | The AI passes a chat to your team |
+| Event | Type | Sent when |
+| --- | --- | --- |
+| New order | `order.placed` | An order is placed in a chat or in the app |
+| Order confirmed, paid, cancelled, sent | `order.confirmed`, `order.paid`, `order.cancelled`, `order.fulfilled` | Its status changes |
+| Order came back | `order.returned` | A return is received |
+| Running low on stock | `stock.low` | An option has 2 or fewer left (once a week per option) |
+| Back in stock | `stock.back` | Something sold out has stock again |
+| Chat waiting over an hour | `chat.waiting` | A customer's message got no reply for an hour |
+| Chat handed to a person | `chat.handover` | The AI passes a chat to your team |
+| Post scheduled, went out, couldn't go out | `post.scheduled`, `post.published`, `post.failed` | A post is scheduled, published or fails |
 
 Orders placed on your own website come from your store's own webhooks (Shopify or WooCommerce), not from here.
 

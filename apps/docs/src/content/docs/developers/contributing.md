@@ -2,7 +2,7 @@
 title: Contributing
 description: How to send a change, what it needs to pass, and the rules the code follows.
 sidebar:
-  order: 2
+  order: 7
 ---
 
 Fixes, features, docs and translations are all welcome. Start with [Run it locally](/developers/run-locally/).
