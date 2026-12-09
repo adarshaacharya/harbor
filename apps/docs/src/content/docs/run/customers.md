@@ -45,7 +45,7 @@ Mark a field **Private** and only your team sees it. The AI never does.
 
 ## Bring customers in, take them out
 
-**Import CSV** takes up to 5,000 rows. **Export CSV** gives you everything. **Add customer** adds one by hand.
+**Import CSV** takes up to 5,000 rows. **Export CSV** gives you names, contact details, labels, orders and spend. **Add customer** adds one by hand.
 
 ## Duplicates
 

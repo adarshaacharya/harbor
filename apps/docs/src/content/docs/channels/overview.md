@@ -60,7 +60,7 @@ Tokens expire and permissions get removed. When a send fails because of the acco
 | Row says | Do |
 | --- | --- |
 | **No access token: replies cannot be sent** | **Add access token** |
-| **Low quality: WhatsApp may limit or block this number** | Send fewer broadcasts for a while |
+| **Low quality: WhatsApp may limit or block this number. Send fewer broadcasts.** | Send fewer broadcasts for a while |
 | **Disconnected · not checking mail** | **Reconnect** the mailbox |
 
 **Disconnect** removes a channel and keeps its conversations.
