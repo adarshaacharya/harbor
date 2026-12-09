@@ -2,13 +2,6 @@
 import { site } from '../site'
 import Logo from './Logo.astro'
 
-// What came in while the owner slept: the closing call's small proof, from the home page's sample shop.
-const night = [
-  ['11:42 PM', 'Order #4830 · $84 · paid'],
-  ['2:16 AM', 'Order #4833 · $48 · paid'],
-  ['6:05 AM', 'Order #4835 · $78 · paid'],
-]
-
 const columns = [
   { title: 'Product', links: [['Agents', '/agents'], ['Build and train', '/train'], ['Ask your shop', '/ask'], ['Claude & ChatGPT', '/claude-and-chatgpt'], ['Inbox', '/inbox'], ['Orders and money', '/orders'], ['Bookings', '/bookings'], ['Catalogue', '/catalogue'], ['Posts', '/posts'], ['Routines', '/routines'], ['Reports', '/reports'], ['Safety and control', '/safety']] },
   { title: 'Channels', links: [['WhatsApp', '/channels/whatsapp'], ['Instagram', '/channels/instagram'], ['Messenger', '/channels/messenger'], ['Email', '/channels/email'], ['Website chat', '/channels/website-chat'], ['Shop page', '/shop-page'], ['Store connections', '/channels#stores']] },
@@ -20,13 +13,6 @@ const columns = [
   <div class="close-cta">
     <div class="wrap">
       <h2 id="close-h">Every chat answered. <em>Every sale closed.</em></h2>
-      <ul class="night flex flex-wrap justify-center gap-2" aria-label="Orders taken overnight">
-        {night.map(([at, what]) => (
-          <li class="inline-flex h-[30px] items-center gap-2 rounded-full border border-line bg-surface px-3 text-[13px] text-ink">
-            <span class="size-1.5 rounded-full bg-ok"></span><span class="font-mono text-xs text-muted">{at}</span>{what}
-          </li>
-        ))}
-      </ul>
       <div class="ctas">
         <a class="btn btn--primary" href={site.selfHost}>Get started</a>
         <a class="btn btn--secondary" href="/#flow">See how it sells</a>

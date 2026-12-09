@@ -5,9 +5,9 @@ const repo = 'https://github.com/adarshaacharya/harbor'
 export const site = {
   name: 'Harbor',
   url: 'https://getharbor.fyi',
-  tagline: 'Sell while you sleep.',
+  tagline: 'Your shop. On autopilot.',
   description:
-    'Sell while you sleep. Harbor answers, sells, takes payment and follows up on WhatsApp, Instagram, Messenger, email and your website. You approve what matters.',
+    'Your shop. On autopilot. AI agents that sell, support customers and run your shop. You set the rules. Harbor handles the work.',
   github: repo,
   docs: `${repo}/tree/main/apps/docs`,
   selfHost: `${repo}/blob/main/apps/docs/src/content/docs/self-host/install.md`,

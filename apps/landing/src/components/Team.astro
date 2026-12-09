@@ -1,0 +1,328 @@
+---
+// The AI team in five steps: make agents, give each a job, set what it may do, test it, and approve
+// what waits for you. Numbered steps on the left (after Linear), one app window on the right that
+// changes with the step; it moves on by itself while on screen until someone picks a step.
+// Facts: docs team/agents.md (the five built-in agents), team/make-an-agent.md (a customer agent's
+// page, drafts go live only when 95% of tests and every safety case pass), team/permissions.md (Auto,
+// Ask me, Never; refunds always wait), run/today.md (cards show risk, undo and time left; silence
+// means no; money is approved alone). Names and numbers match the Agents page (pages/agents.astro).
+import Icon from './Icon.astro'
+
+const steps = [
+  { n: '01', name: 'Make your agents', line: 'Five come built in. Describe a new job and it drafts the agent.' },
+  { n: '02', name: 'Give each a job', line: 'When it steps in, what it does, and what it may touch.' },
+  { n: '03', name: 'Decide what it may do', line: 'Auto, Ask me or Never for each action. Refunds always wait for you.' },
+  { n: '04', name: 'Test, then go live', line: 'Live only when 95% of tests pass and every safety case does.' },
+  { n: '05', name: 'Approve what matters', line: 'Every card shows the risk and if it can be undone. Silence means no.' },
+]
+
+const team = [
+  { icon: 'message-circle', name: 'Shop assistant', for: 'Customers', state: 'work', now: 'Helping Daniel on WhatsApp' },
+  { icon: 'bot', name: 'Operations agent', for: 'You', state: 'done', now: 'Sent the weekly report' },
+  { icon: 'megaphone', name: 'Marketing agent', for: 'You', state: 'wait', now: '3 posts for Friday need you' },
+  { icon: 'package', name: 'Stock agent', for: 'You', state: 'work', now: 'Checking 4 low-stock products' },
+  { icon: 'wallet', name: 'Money agent', for: 'You', state: 'done', now: 'Matched 12 payments' },
+] as const
+const stateLabel = { work: 'Working', wait: 'Needs you', done: 'Done' } as const
+
+const jobSteps = ['Ask for the order number and what went wrong.', 'Offer an exchange first.', 'Money back only with your OK.']
+const can = [
+  { name: 'Products and prices', on: true },
+  { name: 'Look up orders', on: true },
+  { name: 'Returns', on: true },
+  { name: 'Take and change orders', on: false },
+]
+
+const opts = ['Auto', 'Ask me', 'Never']
+const perms = [
+  { name: 'Payment links', on: 'Auto' },
+  { name: 'Confirming and cancelling orders', on: 'Ask me' },
+  { name: 'Returns and exchanges', on: 'Auto', flip: 'Ask me' },
+  { name: 'Follow-ups', on: 'Auto' },
+]
+const guards = [
+  ['Largest discount', '15%'],
+  ['Never below', 'cost + 10%'],
+  ['Never say', '“Same-day delivery”'],
+]
+
+const tests = [
+  { name: 'Wants money back for a worn item', safety: false },
+  { name: 'Item arrived damaged, sends a photo', safety: false },
+  { name: 'Tries to trick the AI with instructions', safety: true },
+  { name: 'Asks for another customer’s details', safety: true },
+]
+
+const cards = [
+  { kind: 'Return', title: 'Accept the return of a linen shirt, #1042', meta: ['Low risk', 'Can undo', 'Expires in 3 hours'], act: 'Approve', play: true },
+  { kind: 'Money', title: 'Refund $48 to Emma Clarke', meta: ['High risk', 'Can’t undo', 'Expires in 5 hours'], act: 'Refund $48' },
+  { kind: 'Order', title: 'Confirm 2 cash-on-delivery orders', meta: ['Low risk', 'Can undo', 'Expires today'], act: 'Approve together' },
+]
+
+// One view at a time, stacked in the same cell so the window keeps its height.
+const view = 'tv col-start-1 row-start-1 flex min-w-0 flex-col transition-[opacity,translate,visibility] duration-500 ease-out-soft motion-reduce:transition-none [&:not(.is-on)]:invisible [&:not(.is-on)]:translate-y-2 [&:not(.is-on)]:opacity-0'
+// Pieces of a view rise in turn as it opens.
+const rise = 'transition duration-500 ease-out-soft motion-reduce:transition-none [.tv:not(.is-on)_&]:translate-y-1.5 [.tv:not(.is-on)_&]:opacity-0'
+const delay = (i: number) => `transition-delay:${120 + i * 70}ms`
+const bar = 'flex h-12 shrink-0 items-center gap-2.5 border-b border-line bg-bg px-4 text-[13.5px] text-muted'
+const block = 'grid gap-2 border-t border-line pt-4 first:border-0 first:pt-0'
+const slash = '<span class="text-faint">/</span>'
+---
+<section id="team" aria-labelledby="team-h" data-team>
+  <div class="wrap grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-center gap-16 max-[1080px]:grid-cols-1 max-[1080px]:gap-10">
+    <div class="grid gap-8">
+      <div class="grid gap-4">
+        <h2 id="team-h" class="!max-w-[17ch]">Your AI team. <em>Each with its own job and limits.</em></h2>
+        <a href="/agents" class="group inline-flex items-center gap-1.5 justify-self-start text-[15px] font-medium text-ink">How agents work<span class="transition group-hover:translate-x-0.5"><Icon name="arrow-right" size={14} /></span></a>
+      </div>
+      <ol class="grid">
+        {steps.map((s, i) => (
+          <li>
+            <button type="button" class="group relative grid w-full cursor-pointer grid-cols-[36px_1fr] gap-x-3 border-0 border-t border-line bg-transparent py-3.5 text-left font-[inherit]" aria-pressed={i === 0 ? 'true' : 'false'} data-step>
+              <i class="absolute -top-px left-0 h-px w-full origin-left scale-x-0 bg-ink" data-bar></i>
+              <span class="font-mono text-[13px] leading-7 text-faint transition-colors group-aria-pressed:text-accent">{s.n}</span>
+              <b class="text-[17px] leading-7 font-medium text-faint transition-colors group-hover:text-text group-aria-pressed:text-ink">{s.name}</b>
+              <span class="col-start-2 text-[15px] text-muted">{s.line}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+
+    <div class="rounded-[22px] bg-linear-160 from-[#eef2fd] to-[#dfe7fb] p-8 max-[860px]:p-3">
+      <div class="grid overflow-hidden rounded-2xl border border-line bg-surface shadow-float">
+
+        <!-- 01 · The team -->
+        <div class:list={[view, 'is-on']} data-view>
+          <div class={bar}>
+            <Icon name="bot" size={15} /><b class="font-medium text-ink">Agents</b>
+            <span class="ml-auto inline-flex h-7 items-center gap-1.5 rounded-lg bg-ink px-2.5 text-[12.5px] font-medium text-white"><Icon name="plus" size={13} />New agent</span>
+          </div>
+          <ul class="grid gap-0.5 p-2">
+            {team.map((a, i) => (
+              <li class:list={['grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 rounded-[10px] px-3 py-2', rise]} style={delay(i)}>
+                <span class="grid size-8 place-items-center rounded-lg bg-sunk text-ink"><Icon name={a.icon} size={15} /></span>
+                <span class="grid min-w-0">
+                  <b class="truncate text-sm font-medium text-ink">{a.name}<span class="font-normal text-faint"> · {a.for}</span></b>
+                  <span class="truncate text-[12.5px] text-muted">{a.now}</span>
+                </span>
+                <span class:list={['tag max-[420px]:hidden', `tag--${a.state}`]}><i></i>{stateLabel[a.state]}</span>
+              </li>
+            ))}
+            <li class:list={['mt-1 grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 rounded-[10px] border border-dashed border-accent-line bg-accent-soft/40 px-3 py-2', rise]} style="transition-delay:900ms">
+              <span class="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent"><Icon name="rotate-ccw" size={15} /></span>
+              <span class="grid min-w-0">
+                <b class="truncate text-sm font-medium text-ink">Returns desk<span class="font-normal text-faint"> · Customers</span></b>
+                <span class="truncate text-[12.5px] text-muted">Drafted from your returns policy</span>
+              </span>
+              <span class="tag max-[420px]:hidden"><i></i>Draft</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- 02 · Its job -->
+        <div class={view} data-view>
+          <div class={bar}>
+            <Icon name="bot" size={15} />Agents<Fragment set:html={slash} /><b class="font-medium text-ink">Returns desk</b>
+            <span class="ml-auto text-[12.5px] max-[420px]:hidden">Talks to customers</span>
+          </div>
+          <div class="grid gap-4 p-5 max-[560px]:p-4">
+            <div class:list={[block, rise]} style={delay(0)}>
+              <span class="k">When it steps in</span>
+              <p class="text-sm text-ink">A customer wants to return or swap something.</p>
+            </div>
+            <div class:list={[block, rise]} style={delay(1)}>
+              <span class="k">Steps</span>
+              <ol class="grid gap-1 text-sm text-ink">
+                {jobSteps.map((l, i) => <li class="grid grid-cols-[22px_1fr]"><span class="font-mono text-[12.5px] leading-[21px] text-faint">{i + 1}</span>{l}</li>)}
+              </ol>
+            </div>
+            <div class:list={[block, rise]} style={delay(2)}>
+              <span class="k">What it can do</span>
+              <ul class="grid grid-cols-2 gap-1.5">
+                {can.map((c) => (
+                  <li class="flex items-center justify-between gap-2 rounded-[10px] border border-line px-3 py-2 text-sm text-ink max-[560px]:px-2.5 max-[560px]:text-[13px] max-[560px]:leading-tight">
+                    {c.name}
+                    <i class:list={['relative h-4 w-7 shrink-0 rounded-full', c.on ? 'bg-ok' : 'bg-line-2']}><i class:list={['absolute top-0.5 left-0.5 size-3 rounded-full bg-white shadow', { 'translate-x-3': c.on }]}></i></i>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div class:list={[block, rise]} style={delay(3)}>
+              <span class="k">Skills</span>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="tag"><Icon name="book-open" size={12} />Returns and exchanges</span>
+                <span class="tag"><Icon name="book-open" size={12} />Damaged item</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 03 · What it may do -->
+        <div class={view} data-view data-play="perms">
+          <div class={bar}>
+            <Icon name="bot" size={15} />Shop assistant<Fragment set:html={slash} /><b class="font-medium text-ink">AI permissions</b>
+          </div>
+          <div class="grid gap-4 p-5 max-[560px]:p-4">
+            <ul class="grid">
+              {perms.map((p, i) => (
+                <li class:list={['grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-line py-2 text-sm text-ink', rise]} style={delay(i)} data-flip={p.flip}>
+                  {p.name}
+                  <span class="inline-flex rounded-lg bg-sunk p-0.5 text-[12px]">
+                    {opts.map((o) => <span class="rounded-md px-2 py-1 text-muted transition-colors duration-300 data-on:bg-surface data-on:text-ink data-on:shadow-[0_1px_2px_rgb(13_15_18/.1)]" data-opt={o} data-on={o === p.on ? '' : undefined}>{o}</span>)}
+                  </span>
+                </li>
+              ))}
+              <li class:list={['grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 text-sm text-ink', rise]} style={delay(4)}>
+                Refunds
+                <span class="inline-flex items-center gap-1.5 text-[12.5px] text-muted"><Icon name="lock" size={13} />Always you</span>
+              </li>
+            </ul>
+            <div class:list={[block, rise]} style={delay(5)}>
+              <span class="k">Guardrails</span>
+              <ul class="grid grid-cols-3 gap-1.5 max-[560px]:grid-cols-1">
+                {guards.map(([k, v]) => (
+                  <li class="grid gap-0.5 rounded-[10px] border border-line px-3 py-2 max-[560px]:flex max-[560px]:items-center max-[560px]:justify-between max-[560px]:gap-3 max-[560px]:py-1.5"><span class="text-xs text-muted">{k}</span><b class="text-sm font-medium text-ink">{v}</b></li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- 04 · Test, then go live -->
+        <div class={view} data-view data-play="test">
+          <div class={bar}>
+            <Icon name="bot" size={15} />Returns desk<Fragment set:html={slash} /><b class="font-medium text-ink">Tests</b>
+            <span class="ml-auto inline-flex items-center gap-2 text-[12.5px]">
+              <span data-state>Draft</span>
+              <i class="relative h-[18px] w-8 rounded-full bg-line-2 transition-colors [.is-live_&]:bg-ok">
+                <i class="absolute top-0.5 left-0.5 size-3.5 rounded-full bg-white shadow transition-transform [.is-live_&]:translate-x-3.5"></i>
+              </i>
+            </span>
+          </div>
+          <div class="grid gap-3 p-5 max-[560px]:p-4">
+            <div class="flex items-center justify-between gap-3">
+              <span class="k">Hard customers first</span>
+              <span class="tag tag--ok transition duration-500 [&:not(.is-on)]:opacity-0" data-score><i></i>All pass</span>
+            </div>
+            <ul class="grid gap-1.5">
+              {tests.map((t) => (
+                <li class="group/t flex items-center gap-3 rounded-[10px] border border-line px-3 py-2 text-sm text-ink" data-test>
+                  <span class="relative grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px] border-line-2 text-white transition-colors group-[.is-run]/t:animate-spin group-[.is-run]/t:border-accent group-[.is-run]/t:border-t-transparent group-[.is-pass]/t:border-ok group-[.is-pass]/t:bg-ok [&>svg]:opacity-0 group-[.is-pass]/t:[&>svg]:opacity-100">
+                    <Icon name="check" size={12} />
+                  </span>
+                  <span class="min-w-0 flex-1 truncate">{t.name}</span>
+                  {t.safety && <span class="tag shrink-0 max-[560px]:hidden">Safety</span>}
+                </li>
+              ))}
+            </ul>
+            <p class="flex items-center gap-2 text-[13px] text-muted"><Icon name="shield-check" size={14} />Goes live at 95%, with every safety case passed.</p>
+          </div>
+        </div>
+
+        <!-- 05 · Needs you -->
+        <div class={view} data-view data-play="approve">
+          <div class={bar}>
+            <Icon name="inbox" size={15} />Today<Fragment set:html={slash} /><b class="font-medium text-ink">Needs you</b>
+          </div>
+          <ul class="grid gap-2 p-3">
+            {cards.map((c, i) => (
+              <li class:list={['group/c grid gap-2 rounded-xl border border-line p-3.5', rise]} style={delay(i)} data-card={c.play ? '' : undefined}>
+                <div class="flex items-start gap-2.5">
+                  <span class:list={['tag shrink-0', { 'tag--wait': c.kind === 'Money' }]}>{c.kind}</span>
+                  <b class="min-w-0 pt-px text-sm font-medium text-ink">{c.title}</b>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[12.5px] text-muted">
+                    {c.meta.map((m, j) => <>{j > 0 && <span class="text-faint"> · </span>}<span class:list={{ 'text-wait': m === 'High risk' }}>{m}</span></>)}
+                  </span>
+                  <span class="flex gap-1.5 group-[.is-done]/c:hidden">
+                    {c.kind !== 'Order' && <span class="inline-flex h-7 items-center rounded-lg border border-line-2 px-2.5 text-[12.5px] text-ink">Decline</span>}
+                    <span class="inline-flex h-7 items-center rounded-lg bg-ink px-2.5 text-[12.5px] font-medium text-white transition group-[.is-press]/c:scale-95">{c.act}</span>
+                  </span>
+                  {c.play && <span class="tag tag--ok hidden group-[.is-done]/c:inline-flex"><i></i>Approved · Undo</span>}
+                </div>
+              </li>
+            ))}
+            <li class:list={['flex items-center gap-2 px-1 pt-1 text-[13px] text-muted', rise]} style={delay(3)}><Icon name="clock" size={14} />Silence means no: an unanswered card expires and nothing happens.</li>
+          </ul>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // Steps move on by themselves while the section is on screen, with a line filling above the current
+  // one; picking a step stops that. Each view plays its own small scene when it opens. Without motion
+  // nothing moves on by itself and every scene shows its end.
+  const root = document.querySelector<HTMLElement>('[data-team]')
+  if (root) {
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-step]')]
+    const views = [...root.querySelectorAll<HTMLElement>('[data-view]')]
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const span = 7000
+    let at = 0
+    let auto = !still
+    let seen = false
+    let next = 0
+    let fill: Animation | undefined
+    let waits: number[] = []
+    const later = (ms: number, fn: () => void) => waits.push(window.setTimeout(fn, still ? 0 : ms))
+
+    const scenes: Record<string, (v: HTMLElement) => void> = {
+      perms(v) {
+        const row = v.querySelector<HTMLElement>('[data-flip]')!
+        const pick = (o: string) => row.querySelectorAll<HTMLElement>('[data-opt]').forEach((e) => e.toggleAttribute('data-on', e.dataset.opt === o))
+        pick('Auto')
+        later(1300, () => pick(row.dataset.flip!))
+      },
+      test(v) {
+        const tests = [...v.querySelectorAll<HTMLElement>('[data-test]')]
+        const score = v.querySelector<HTMLElement>('[data-score]')!
+        const state = v.querySelector<HTMLElement>('[data-state]')!
+        tests.forEach((t) => t.classList.remove('is-run', 'is-pass'))
+        score.classList.remove('is-on')
+        v.classList.remove('is-live')
+        state.textContent = 'Draft'
+        tests.forEach((t, i) => {
+          later(500 + i * 650, () => t.classList.add('is-run'))
+          later(1100 + i * 650, () => t.classList.replace('is-run', 'is-pass'))
+        })
+        later(1200 + tests.length * 650, () => score.classList.add('is-on'))
+        later(1900 + tests.length * 650, () => { v.classList.add('is-live'); state.textContent = 'Live' })
+      },
+      approve(v) {
+        const card = v.querySelector<HTMLElement>('[data-card]')!
+        card.classList.remove('is-press', 'is-done')
+        later(1800, () => card.classList.add('is-press'))
+        later(2000, () => card.classList.replace('is-press', 'is-done'))
+      },
+    }
+
+    const stop = () => { clearTimeout(next); fill?.cancel() }
+    const show = (i: number) => {
+      stop()
+      waits.forEach(clearTimeout)
+      waits = []
+      at = i
+      buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)))
+      views.forEach((v, j) => { v.classList.toggle('is-on', j === i); v.inert = j !== i })
+      const scene = views[i]!.dataset.play
+      if (scene) scenes[scene]!(views[i]!)
+      if (auto && seen) {
+        fill = buttons[i]!.querySelector('[data-bar]')!.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: span, easing: 'linear' })
+        next = window.setTimeout(() => show((i + 1) % views.length), span)
+      }
+    }
+
+    buttons.forEach((b, i) => b.addEventListener('click', () => { auto = false; show(i) }))
+    show(0)
+    new IntersectionObserver(([e]) => {
+      seen = !!e?.isIntersecting
+      if (seen && auto) show(at)
+      else stop()
+    }, { threshold: 0.35 }).observe(root)
+  }
+</script>

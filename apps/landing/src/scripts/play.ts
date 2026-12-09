@@ -58,7 +58,6 @@ if (!still) {
     ['.charge-points', ':scope > li'],
     ['.shops-points', ':scope > li'],
     ['.bento', ':scope > .bc'],
-    ['.night', ':scope > li'],
     ['.faq', ':scope > details'],
     ['.roster', '.mate'],
     ['.asks', '.ask'],
