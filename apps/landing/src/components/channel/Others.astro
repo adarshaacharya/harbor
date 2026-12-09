@@ -1,0 +1,23 @@
+---
+// The close of a channel page: the other channels, all landing in the same inbox.
+import { channelPages } from '../../data/channelTheme'
+import Brand from '../Brand.astro'
+import Icon from '../Icon.astro'
+
+const { current } = Astro.props as { current: string }
+---
+<section class="feature" aria-labelledby="others-h">
+  <div class="wrap grid justify-items-center gap-7 text-center">
+    <h2 id="others-h" class="!max-w-[20ch]">Every channel, <em>one inbox.</em></h2>
+    <ul class="flex flex-wrap justify-center gap-2.5">
+      {channelPages.filter((c) => c.slug !== current).map((c) => (
+        <li>
+          <a href={`/channels/${c.slug}`} class="group inline-flex h-11 items-center gap-2.5 rounded-xl border border-line bg-surface px-4 text-[14.5px] font-medium text-ink shadow-card transition hover:-translate-y-0.5 hover:shadow-float">
+            {c.brand ? <Brand name={c.brand} label="" size={18} /> : <Icon name={c.icon!} size={17} />}{c.name}
+          </a>
+        </li>
+      ))}
+    </ul>
+    <a href="/inbox" class="group inline-flex items-center gap-1.5 text-[15px] font-medium text-ink">See the inbox<span class="transition group-hover:translate-x-0.5"><Icon name="arrow-right" size={14} /></span></a>
+  </div>
+</section>

@@ -8,7 +8,6 @@ import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
-import '../styles/pages/orders.css'
 
 type Pay = 'Paid' | 'Part paid' | 'Unpaid'
 const groups = [
@@ -38,7 +37,7 @@ const groups = [
   },
 ]
 const channelName: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', messenger: 'Messenger' }
-const payTone: Record<Pay, string> = { Paid: 'ok', 'Part paid': 'wait', Unpaid: 'none' }
+const payColor: Record<Pay, string> = { Paid: 'text-ok', 'Part paid': 'text-wait', Unpaid: 'text-faint' }
 
 const parcels = [
   { n: 4830, who: 'Lucas Meyer', note: 'Marked delivered by itself', state: 'Delivered', tone: 'ok' },
@@ -46,52 +45,79 @@ const parcels = [
   { n: 4829, who: 'Olivia Grant', note: 'Running late · Olivia was told', state: 'On its way', tone: 'work' },
   { n: 4824, who: 'James Carter', note: 'Sent back · your team was told', state: 'Came back', tone: 'bad' },
 ]
+
+// shared small pieces
+const num = 'font-mono text-[12.5px] font-medium leading-[normal] text-muted tabular-nums max-[560px]:hidden'
+const who = 'min-w-0 [&_b]:block [&_b]:truncate [&_b]:text-[14px] [&_b]:font-medium [&_b]:text-ink [&_small]:block [&_small]:truncate [&_small]:text-[12.5px] [&_small]:text-muted'
+const muted = 'text-[12.5px] text-muted'
+const btn = 'inline-flex h-8 items-center gap-[7px] justify-self-start rounded-lg border border-line-2 bg-surface px-3 text-[13px] font-medium text-ink'
+const seg = 'inline-flex gap-0.5 rounded-lg bg-sunk p-0.5 text-[12.5px] text-muted'
+const segItem = 'whitespace-nowrap rounded-md px-2.5 py-1'
+const segOn = `${segItem} bg-surface text-ink [box-shadow:0_1px_2px_rgba(20,30,20,.08)]`
+const dl = 'grid gap-2 text-[13.5px] [&>div]:grid [&>div]:grid-cols-[72px_minmax(0,1fr)] [&>div]:gap-2.5 max-[560px]:[&>div]:grid-cols-[64px_minmax(0,1fr)] [&_dt]:text-faint [&_dd]:min-w-0 [&_dd]:text-ink [&_dd_small]:block [&_dd_small]:text-[12.5px] [&_dd_small]:text-muted [&_dd_b]:font-semibold'
+const head = 'text-[15px] font-semibold text-ink'
+// an approval card
+const card = 'grid gap-3 rounded-(--r) border border-line bg-surface p-4 [box-shadow:0_10px_30px_-22px_rgba(20,30,20,.35)]'
+const cardIn = `${card} w-[min(380px,100%)]`
+const ch = 'flex items-center justify-between gap-2.5 max-[560px]:flex-wrap [&_b]:text-[14.5px] [&_b]:font-semibold [&_b]:text-ink [&_small]:block [&_small]:text-[12.5px] [&_small]:text-muted'
+const acts = 'flex flex-wrap gap-2 [&>.tag]:h-8 [&>.tag]:px-3 [&>.tag]:py-0'
+const act = 'inline-flex h-8 items-center rounded-lg border px-3 py-0 text-[13px] font-medium'
+const actYes = `${act} border-transparent bg-accent text-white`
+const actNo = `${act} border-line-2 bg-transparent text-ink`
+// a panel of a two-column mock
+const col = 'grid content-start gap-3.5 px-[22px] pt-5 pb-[22px] max-[560px]:p-4'
+const divider = 'border-r border-line max-[860px]:border-r-0 max-[860px]:border-b'
+const tick = `--tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`
+const step = "inline-flex items-center gap-[7px] before:box-border before:size-[14px] before:rounded-[50%] before:content-['']"
+const tile = 'grid gap-1 rounded-[10px] border border-line px-3.5 py-3'
+const mid = 'font-sans text-[19px] leading-[1.3] font-semibold tracking-[-.01em] text-ink tabular-nums'
+const calcDd = 'font-mono text-[13px] leading-[normal] text-ink'
 ---
 <Base title="Orders and money · Harbor" description="Orders taken in the chat, payment links, cash on delivery, couriers and tracking, returns, and courier payouts matched to your orders. Money always waits for you.">
   <PageHero label="Orders and money" lead="The AI takes the order in the chat, sends the payment link and answers “where’s my parcel?”. You confirm, ship and approve anything that moves money." more={{ label: 'See how it works', href: '#orders' }}>
     <span slot="title">Orders from the chat,<br /><em>money only with your OK</em></span>
 
-    <div class="app ord-app" data-ui="orders-page">
-      <div class="ord-top">
-        <b>Orders</b>
-        <span class="ord-find"><Icon name="search" size={14} />Find an order</span>
+    <div class="app" data-ui="orders-page">
+      <div class="flex items-center gap-5 border-b border-line px-6 py-3.5 max-[560px]:gap-3 max-[560px]:px-4 max-[560px]:py-3">
+        <b class={head}>Orders</b>
+        <span class="ml-auto inline-flex h-[30px] items-center gap-[7px] rounded-lg border border-line px-2.5 text-[12.5px] whitespace-nowrap text-faint"><Icon name="search" size={14} />Find an order</span>
       </div>
-      <div class="ord-body">
-        <div class="ord-list">
+      <div class="grid grid-cols-[minmax(0,1fr)_340px] max-[1080px]:grid-cols-[minmax(0,1fr)_300px] max-[860px]:grid-cols-[minmax(0,1fr)]">
+        <div class="border-r border-line max-[860px]:border-r-0 [&_section:last-child_li:last-child]:border-b-0">
           {groups.map((g) => (
             <section>
-              <h3 class="ord-gh"><span class:list={['tag', g.tone !== 'plain' && `tag--${g.tone}`]}><i></i>{g.name}</span><small>{g.orders.length}</small></h3>
+              <h3 class="flex items-center gap-2 border-b border-line bg-bg px-6 py-2.5 text-[13px] font-normal max-[560px]:px-4 max-[560px]:py-[9px]"><span class:list={['tag', g.tone !== 'plain' && `tag--${g.tone}`]}><i></i>{g.name}</span><small class="font-mono text-[12px] leading-[normal] font-normal text-faint">{g.orders.length}</small></h3>
               <ul>
                 {g.orders.map((o) => (
-                  <li class:list={['ord-row', { 'is-on': o.on }]}>
+                  <li class:list={['grid grid-cols-[16px_52px_minmax(0,1fr)_72px_44px] items-center gap-3.5 border-b border-line px-6 py-[11px] max-[560px]:grid-cols-[16px_minmax(0,1fr)_auto] max-[560px]:gap-2.5 max-[560px]:px-4 max-[560px]:py-2.5 [&>.brand]:size-4', { 'is-on bg-accent-soft [box-shadow:inset_2px_0_0_var(--accent)]': o.on }]}>
                     <Brand name={o.ch} label={channelName[o.ch]} size={16} />
-                    <span class="ord-n">#{o.n}</span>
-                    <span class="ord-who"><b>{o.who}</b><small>{o.item}</small></span>
-                    <span class:list={['ord-pay', `ord-pay--${payTone[o.pay]}`]}>{o.pay}</span>
-                    <span class="ord-sum">${o.total}</span>
+                    <span class={num}>#{o.n}</span>
+                    <span class={who}><b>{o.who}</b><small>{o.item}</small></span>
+                    <span class:list={['text-[12.5px] whitespace-nowrap max-[560px]:hidden', payColor[o.pay]]}>{o.pay}</span>
+                    <span class="text-right font-mono text-[13px] leading-[normal] font-medium text-ink">${o.total}</span>
                   </li>
                 ))}
               </ul>
             </section>
           ))}
         </div>
-        <aside class="ord-detail">
-          <div class="ord-dh"><b>Order #4830</b><span class="tag"><i></i>Shipped</span></div>
-          <dl class="ord-dl">
+        <aside class="grid content-start gap-3.5 px-[22px] pt-5 pb-6 max-[860px]:hidden">
+          <div class="flex items-center justify-between border-b border-line pb-3"><b class={head}>Order #4830</b><span class="tag"><i></i>Shipped</span></div>
+          <dl class={dl}>
             <div><dt>Customer</dt><dd>Lucas Meyer · WhatsApp</dd></div>
             <div><dt>Item</dt><dd>Court sneaker · White · 42</dd></div>
             <div><dt>Delivery</dt><dd>Free over $75</dd></div>
-            <div><dt>Total</dt><dd>$84.00 · <span class="ord-ok">Paid by card</span></dd></div>
+            <div><dt>Total</dt><dd>$84.00 · <span class="text-ok">Paid by card</span></dd></div>
             <div><dt>Tracking</dt><dd>DHL · 7316 0429 85</dd></div>
           </dl>
           <span class="k">Activity</span>
-          <ol class="ord-log">
+          <ol class="grid gap-[9px] text-[13px] text-text [&_li]:grid [&_li]:grid-cols-[6px_minmax(0,1fr)_auto] [&_li]:items-baseline [&_li]:gap-2.5 [&_li]:before:size-[6px] [&_li]:before:rounded-[50%] [&_li]:before:bg-accent [&_li]:before:[transform:translateY(-1px)] [&_li]:before:content-[''] [&_small]:font-mono [&_small]:text-[12px] [&_small]:leading-[normal] [&_small]:font-normal [&_small]:text-faint">
             <li>Placed in the chat by the Shop assistant<small>3:12 PM</small></li>
             <li>Confirmed by you<small>3:13 PM</small></li>
             <li>Paid by card<small>3:14 PM</small></li>
             <li>Shipped with DHL<small>4:52 PM</small></li>
           </ol>
-          <span class="ord-btn"><Icon name="file-text" size={14} />Invoice</span>
+          <span class={btn}><Icon name="file-text" size={14} />Invoice</span>
         </aside>
       </div>
     </div>
@@ -104,29 +130,29 @@ const parcels = [
       { icon: 'repeat', name: 'Changes need a yes', line: 'Another size, a new address, cash on delivery. The customer sees the new total first.' },
     ]}>
     <span slot="title">The order is placed <em>right in the chat</em></span>
-    <div class="app ord-pair" data-ui="order-confirm">
-      <div class="ord-chat">
+    <div class="app grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="order-confirm">
+      <div class={divider}>
         <div class="chat-top"><Brand name="instagram" label="" size={16} /><b>Emma Clarke</b><small>Instagram</small><span class="ai-tag">Shop assistant</span></div>
-        <div class="msgs" data-play>
+        <div class="msgs [&_.msg]:text-[14px]" data-play>
           <div class="msg msg--in" data-step="400">Can I get the linen shirt in sand, size M? Same address as last time.</div>
           <div class="msg msg--out" data-step="1000" data-typing>Yes. The Linen shirt in Sand, M is $58, and delivery to 12 Elm Street is $5. That’s $63 in all. Shall I place it?</div>
           <div class="msg msg--in" data-step="700">Yes please</div>
           <div class="msg msg--out" data-step="900" data-typing>Done. Order #4836 is placed, and we’ll confirm it shortly.</div>
         </div>
       </div>
-      <div class="ord-side">
-        <div class="ord-card" data-approve>
-          <div class="ord-ch"><b>Confirm order #4836?</b><span class="tag tag--wait"><i></i>Needs you</span></div>
-          <dl class="ord-dl">
+      <div class="grid content-center gap-3.5 bg-bg p-6 max-[860px]:p-5 max-[560px]:p-4">
+        <div class={card} data-approve>
+          <div class={ch}><b>Confirm order #4836?</b><span class="tag tag--wait"><i></i>Needs you</span></div>
+          <dl class={dl}>
             <div><dt>Item</dt><dd>Linen shirt · Sand · M · $58</dd></div>
             <div><dt>Delivery</dt><dd>$5<small>Rule: $5 in the city, $9 elsewhere, free over $75</small></dd></div>
             <div><dt>Total</dt><dd><b>$63.00</b> · Unpaid</dd></div>
           </dl>
-          <span class="ord-acts"><button type="button" data-done="Confirmed">Confirm</button><button type="button" data-done="Declined">Decline</button></span>
+          <span class={acts}><button type="button" class={`${actYes} cursor-pointer`} data-done="Confirmed">Confirm</button><button type="button" class={`${actNo} cursor-pointer`} data-done="Declined">Decline</button></span>
         </div>
-        <div class="ord-perm">
+        <div class="grid justify-items-start gap-2 px-0.5">
           <span class="k">Confirming and cancelling orders</span>
-          <span class="ord-seg" aria-hidden="true"><span class="is-on">Ask me</span><span>Auto</span><span>Never</span></span>
+          <span class={seg} aria-hidden="true"><span class:list={[segOn, 'is-on']}>Ask me</span><span class={segItem}>Auto</span><span class={segItem}>Never</span></span>
         </div>
       </div>
     </div>
@@ -139,19 +165,19 @@ const parcels = [
       { icon: 'banknote', name: 'Cash on delivery', line: 'Customers confirm before you ship, and you can take an advance first.' },
     ]}>
     <span slot="title">Money lands in <em>your own account</em></span>
-    <div class="app ord-pay-app" data-ui="payment-proof">
+    <div class="app" data-ui="payment-proof">
       <div class="chat-top"><Brand name="whatsapp" label="" size={16} /><b>Noah Bennett</b><small>Order #4835</small><span class="ai-tag">Shop assistant</span></div>
-      <div class="msgs" data-play>
-        <div class="msg msg--in ord-shot" data-step="400">
-          <span class="ord-proof"><small>Transfer sent</small><b>$70.00</b><small>Ref 55120 · Today 10:41</small></span>
+      <div class="msgs pb-[22px] [&_.msg]:text-[14px]" data-play>
+        <div class="msg msg--in grid gap-2" data-step="400">
+          <span class="grid w-[168px] gap-px rounded-[10px] border border-line bg-surface px-3 py-2.5"><small class="text-[11.5px] text-muted">Transfer sent</small><b class="font-sans text-[17px] leading-[normal] font-semibold tracking-[-.01em] text-ink">$70.00</b><small class="text-[11.5px] text-muted">Ref 55120 · Today 10:41</small></span>
           Paid! Here’s the screenshot.
         </div>
         <div class="msg msg--out" data-step="1000" data-typing>Thanks, Noah. The team will check it and confirm order #4835 shortly.</div>
-        <div class="ord-note" data-step="500"><Icon name="lock" size={13} />Private note: check your account before marking the order paid.</div>
-        <div class="ord-card ord-card--in" data-step="600">
-          <div class="ord-ch"><b>Mark order #4835 paid?</b></div>
-          <span class="ord-warn"><Icon name="circle-alert" size={14} />$70.00 on the screenshot, $78.00 due</span>
-          <span class="ord-acts" aria-hidden="true"><span>Mark paid</span><span>Not yet</span></span>
+        <div class="flex items-center gap-2 self-stretch rounded-[9px] bg-wait-soft px-3 py-2 text-[13px] text-wait" data-step="500"><Icon name="lock" size={13} />Private note: check your account before marking the order paid.</div>
+        <div class={`${cardIn} self-end`} data-step="600">
+          <div class={ch}><b>Mark order #4835 paid?</b></div>
+          <span class="flex items-center gap-2 rounded-lg bg-[#fbe9e7] px-2.5 py-[7px] text-[13px] text-[#a3321f]"><Icon name="circle-alert" size={14} />$70.00 on the screenshot, $78.00 due</span>
+          <span class={acts} aria-hidden="true"><span class={actYes}>Mark paid</span><span class={actNo}>Not yet</span></span>
         </div>
       </div>
     </div>
@@ -164,31 +190,31 @@ const parcels = [
       { icon: 'message-circle', name: 'Customers kept posted', line: '“Where’s my order?” gets the tracking number. Late or missed parcels get a message.' },
     ]}>
     <span slot="title">Booked in one line, <em>followed to the door</em></span>
-    <div class="app ord-ship" data-ui="delivery">
-      <div class="ord-ask">
+    <div class="app grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="delivery">
+      <div class:list={[col, divider, 'bg-bg']}>
         <div class="mem-top"><b>Ask</b><small>Operations agent</small></div>
-        <div class="ord-ask-body" data-play>
-          <div class="msg msg--out" data-step="300">Book a courier for order 4833.</div>
-          <div class="ord-card ord-card--in" data-step="1100" data-approve>
-            <div class="ord-ch"><b>Book a courier</b><span class="ord-muted">Order #4833</span></div>
-            <dl class="ord-dl">
+        <div class="flex flex-col gap-3" data-play>
+          <div class="msg msg--out text-[14px]" data-step="300">Book a courier for order 4833.</div>
+          <div class={`${cardIn} self-start`} data-step="1100" data-approve>
+            <div class={ch}><b>Book a courier</b><span class={muted}>Order #4833</span></div>
+            <dl class={dl}>
               <div><dt>To</dt><dd>Sofia Rossi · 27 Harbour Road</dd></div>
               <div><dt>Phone</dt><dd>+1 555 0148</dd></div>
               <div><dt>Collect</dt><dd>$0.00 · paid</dd></div>
               <div><dt>Parcel</dt><dd>1 box · 1.2 kg</dd></div>
               <div><dt>Price</dt><dd>$6.40</dd></div>
             </dl>
-            <span class="ord-acts"><button type="button" data-done="Booked · Shipped">Approve</button><button type="button" data-done="Declined">Decline</button></span>
+            <span class={acts}><button type="button" class={`${actYes} cursor-pointer`} data-done="Booked · Shipped">Approve</button><button type="button" class={`${actNo} cursor-pointer`} data-done="Declined">Decline</button></span>
           </div>
         </div>
       </div>
-      <div class="ord-parcels">
+      <div class={col}>
         <div class="mem-top"><b>Shipped</b><small>Checked 20 min ago</small></div>
         <ul>
           {parcels.map((p) => (
-            <li>
-              <span class="ord-n">#{p.n}</span>
-              <span class="ord-who"><b>{p.who}</b><small>{p.note}</small></span>
+            <li class="grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-3 border-b border-line py-3 last:border-b-0 max-[560px]:grid-cols-[minmax(0,1fr)_auto]">
+              <span class={num}>#{p.n}</span>
+              <span class={who}><b>{p.who}</b><small>{p.note}</small></span>
               <span class={`tag tag--${p.tone}`}><i></i>{p.state}</span>
             </li>
           ))}
@@ -204,24 +230,24 @@ const parcels = [
       { icon: 'package', name: 'Stock back when it’s back', line: 'Press Got it back once the item is in your hands. Then the refund card comes to you.' },
     ]}>
     <span slot="title">Exchanges first. <em>Refunds wait for you.</em></span>
-    <div class="app ord-ret" data-ui="returns">
+    <div class="app" data-ui="returns">
       <div class="chat-top"><Brand name="whatsapp" label="" size={16} /><b>Emma Clarke</b><small>Order #4821</small><span class="ai-tag">Returns</span></div>
-      <div class="msgs" data-play>
+      <div class="msgs [&_.msg]:text-[14px]" data-play>
         <div class="msg msg--in" data-step="400">The seam on my linen tee came apart after one wash.</div>
         <div class="msg msg--out" data-step="1000" data-typing>Sorry, Emma. I can send you a new one in the same size, free. Or would you rather have your money back?</div>
         <div class="msg msg--in" data-step="700">Money back, please.</div>
         <div class="msg msg--out" data-step="900" data-typing>Of course. Send it back and the team will refund you once it arrives. I’ll tell you when that’s done.</div>
       </div>
-      <div class="ord-ret-foot">
-        <ol class="ord-steps">
-          <li class="is-done">Accepted · fits your rules</li>
-          <li class="is-done">Got it back</li>
-          <li class="is-now">Refund</li>
+      <div class="grid gap-3.5 border-t border-line bg-bg px-5 pt-[18px] pb-5 max-[560px]:p-4">
+        <ol class="flex flex-wrap gap-x-[18px] gap-y-1.5 text-[12.5px] text-muted" style={tick}>
+          <li class={`is-done ${step} before:bg-accent before:bg-(image:--tick) before:bg-[length:14px] before:bg-center before:bg-no-repeat`}>Accepted · fits your rules</li>
+          <li class={`is-done ${step} before:bg-accent before:bg-(image:--tick) before:bg-[length:14px] before:bg-center before:bg-no-repeat`}>Got it back</li>
+          <li class={`is-now ${step} text-wait before:border-[1.5px] before:border-wait-dot`}>Refund</li>
         </ol>
-        <div class="ord-card" data-approve>
-          <div class="ord-ch"><b>Refund $48 to Emma Clarke?</b><span class="tag tag--wait"><i></i>Your OK</span></div>
-          <small class="ord-muted">Order #4821 · Linen tee · Damaged · waits 7 days, then counts as no</small>
-          <span class="ord-acts"><button type="button" data-done="Approved · you send the money">Approve</button><button type="button" data-done="Declined">Decline</button></span>
+        <div class={card} data-approve>
+          <div class={ch}><b>Refund $48 to Emma Clarke?</b><span class="tag tag--wait"><i></i>Your OK</span></div>
+          <small class={muted}>Order #4821 · Linen tee · Damaged · waits 7 days, then counts as no</small>
+          <span class={acts}><button type="button" class={`${actYes} cursor-pointer`} data-done="Approved · you send the money">Approve</button><button type="button" class={`${actNo} cursor-pointer`} data-done="Declined">Decline</button></span>
         </div>
       </div>
     </div>
@@ -234,40 +260,40 @@ const parcels = [
       { icon: 'chart-column', name: 'Reports that pay off', line: 'See which towns send parcels back, so you can ask for an advance there.' },
     ]}>
     <span slot="title">Know who paid and <em>who still owes you</em></span>
-    <div class="app ord-money" data-ui="money">
-      <div class="ord-sum-col">
-        <div class="ord-mtop"><b>Money</b><span class="ord-seg" aria-hidden="true"><span class="is-on">This month</span><span>Last month</span><span>3 months</span></span></div>
-        <div class="ord-tile">
+    <div class="app grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="money">
+      <div class:list={['grid content-start gap-3 px-[22px] pt-5 pb-[22px] max-[560px]:p-4', divider]}>
+        <div class="flex items-center justify-between gap-3 border-b border-line pb-3 max-[560px]:flex-wrap"><b class={head}>Money</b><span class={seg} aria-hidden="true"><span class:list={[segOn, 'is-on']}>This month</span><span class={segItem}>Last month</span><span class={segItem}>3 months</span></span></div>
+        <div class={tile}>
           <span class="k">To collect</span>
-          <b class="ord-big">$1,440</b>
-          <ul class="ord-owe">
-            <li><span>City Couriers</span><span class="ord-old">Oldest 9 days</span><b>$798</b></li>
+          <b class="font-sans text-[26px] leading-[1.2] font-semibold tracking-[-.02em] text-ink tabular-nums">$1,440</b>
+          <ul class="mt-1.5 grid gap-1.5 text-[13px] [&_b]:text-right [&_b]:font-mono [&_b]:text-[13px] [&_b]:leading-[normal] [&_b]:font-medium [&_b]:text-ink [&_li]:grid [&_li]:grid-cols-[minmax(0,1fr)_auto_52px] [&_li]:items-center [&_li]:gap-2.5">
+            <li><span>City Couriers</span><span class="rounded-[999px] bg-wait-soft px-[7px] py-px text-[11.5px] text-wait">Oldest 9 days</span><b>$798</b></li>
             <li><span>Not sent yet</span><span></span><b>$410</b></li>
             <li><span>Online, waiting</span><span></span><b>$232</b></li>
           </ul>
         </div>
-        <div class="ord-tiles">
-          <div class="ord-tile"><span class="k">Received</span><b class="ord-mid">$6,940</b></div>
-          <div class="ord-tile"><span class="k">Fees and refunds</span><b class="ord-mid">$186</b></div>
+        <div class="grid grid-cols-[1fr_1fr] gap-3">
+          <div class={tile}><span class="k">Received</span><b class={mid}>$6,940</b></div>
+          <div class={tile}><span class="k">Fees and refunds</span><b class={mid}>$186</b></div>
         </div>
-        <span class="ord-btn"><Icon name="download" size={14} />For your accountant · CSV</span>
+        <span class={btn}><Icon name="download" size={14} />For your accountant · CSV</span>
       </div>
-      <div class="ord-payout">
-        <div class="ord-ch"><span><b>City Couriers payout</b><small>Statement of Nov 28 · 13 lines</small></span><span class="tag tag--wait"><i></i>Needs you</span></div>
-        <div class="ord-match">
-          <div class="ord-mh"><Icon name="check" size={14} /><b>Will mark paid</b><small>9 orders</small></div>
-          <dl class="ord-calc">
-            <div><dt>On the statement</dt><dd>$642.00</dd></div>
-            <div><dt>Courier’s fee</dt><dd>−$19.26</dd></div>
-            <div class="is-total"><dt>Reaches you</dt><dd>$622.74</dd></div>
+      <div class="grid content-start gap-3.5 px-[22px] pt-5 pb-[22px] max-[560px]:p-4">
+        <div class={`${ch} border-b border-line pb-3`}><span><b>City Couriers payout</b><small>Statement of Nov 28 · 13 lines</small></span><span class="tag tag--wait"><i></i>Needs you</span></div>
+        <div class="grid gap-2.5 rounded-[10px] bg-ok-soft p-3.5">
+          <div class="flex items-center gap-2 text-[14px] text-ok"><Icon name="check" size={14} /><b class="font-semibold">Will mark paid</b><small class="ml-auto text-[12.5px]">9 orders</small></div>
+          <dl class="grid gap-1.5 text-[13.5px] [&>div]:flex [&>div]:justify-between [&>div]:gap-3">
+            <div><dt class="text-text">On the statement</dt><dd class={`${calcDd} font-medium`}>$642.00</dd></div>
+            <div><dt class="text-text">Courier’s fee</dt><dd class={`${calcDd} font-medium`}>−$19.26</dd></div>
+            <div class="is-total border-t border-t-[color:color-mix(in_oklab,var(--ok)_22%,transparent)] pt-1.5"><dt class="font-semibold text-ink">Reaches you</dt><dd class={`${calcDd} font-semibold`}>$622.74</dd></div>
           </dl>
         </div>
-        <ul class="ord-left">
-          <li><span class="ord-mark">Amount differs</span><span>#4812 · $64 on the statement, $68 due</span></li>
-          <li><span class="ord-mark">No matching order</span><span>1 line · $36.00</span></li>
-          <li><span class="ord-mark">Still unpaid</span><span>#4808, #4810 · sent 5 days ago</span></li>
+        <ul class="grid gap-2 [&_li]:grid [&_li]:grid-cols-[136px_minmax(0,1fr)] [&_li]:items-baseline [&_li]:gap-3 [&_li]:rounded-[9px] [&_li]:border [&_li]:border-line [&_li]:px-3 [&_li]:py-2 [&_li]:text-[13px] [&_li]:text-text max-[560px]:[&_li]:grid-cols-[1fr] max-[560px]:[&_li]:gap-0.5">
+          <li><span class="font-medium text-wait">Amount differs</span><span>#4812 · $64 on the statement, $68 due</span></li>
+          <li><span class="font-medium text-wait">No matching order</span><span>1 line · $36.00</span></li>
+          <li><span class="font-medium text-wait">Still unpaid</span><span>#4808, #4810 · sent 5 days ago</span></li>
         </ul>
-        <span class="ord-acts" data-approve><button type="button" data-done="9 orders marked paid">Approve</button><button type="button" data-done="Declined">Decline</button></span>
+        <span class={acts} data-approve><button type="button" class={`${actYes} cursor-pointer`} data-done="9 orders marked paid">Approve</button><button type="button" class={`${actNo} cursor-pointer`} data-done="Declined">Decline</button></span>
       </div>
     </div>
   </Feature>
@@ -279,7 +305,7 @@ const parcels = [
   document.querySelectorAll<HTMLElement>('[data-approve]').forEach((card) =>
     card.querySelectorAll<HTMLButtonElement>('button[data-done]').forEach((b) =>
       b.addEventListener('click', () => {
-        const acts = b.closest('.ord-acts')!
+        const acts = b.parentElement!
         const yes = b === acts.querySelector('button')
         acts.replaceChildren(Object.assign(document.createElement('span'), { className: `tag ${yes ? 'tag--ok' : ''}`, textContent: b.dataset.done }))
       }),

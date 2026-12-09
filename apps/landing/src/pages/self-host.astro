@@ -7,7 +7,6 @@ import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
 import { site } from '../site'
 import '../styles/product.css'
-import '../styles/pages/self-host.css'
 
 const doc = (path: string) => `${site.docs}/src/content/docs/self-host/${path}`
 const short = (flag: string) => `curl -fsSL …/install.sh | sh -s -- ${flag}`
@@ -41,26 +40,36 @@ const ops = [
   { name: 'Back up', flag: '--backup', out: [`Saved the database to backups/database-${stamp}.sql.gz`, `Saved the files and .env to backups/files-${stamp}.tar.gz`, 'Copy the backups folder to another computer: a backup on the same server is lost with it.'] },
   { name: 'Restore', flag: '--restore', out: [`This replaces everything in the install with the backup from ${stamp}.`, 'Anything added since then is lost. Type yes to go ahead.', '> yes', 'Put the database back.', 'Put the files back.', `Restored the backup from ${stamp}.`] },
 ]
+
+// a blue link whose arrow nudges on hover: `link` is the link itself, `go` sits inside a link
+const arrow = 'inline-flex items-center gap-1.5 text-[13.5px] font-medium text-accent [&_svg]:[transition:transform_.2s_var(--ease)]'
+const link = `${arrow} [&:hover_svg]:[transform:translateX(2px)]`
+const go = `${arrow} [a:hover>&_svg]:[transform:translateX(2px)]`
+// a card that lifts on hover (your own server, each platform)
+const tile = 'rounded-(--r-lg) border border-line bg-surface [box-shadow:var(--shadow)] [transition:border-color_.2s_var(--ease),transform_.2s_var(--ease)] hover:border-accent-line hover:[transform:translateY(-2px)]'
+const prompt = 'select-none text-accent'
+const panel = 'app grid gap-3 px-[22px] pt-5 pb-[22px] max-[560px]:p-4'
+const code = 'rounded-[5px] bg-sunk px-1.5 py-px font-mono text-[12.5px] leading-[normal] text-ink'
 ---
 <Base title="Self-host · Harbor" description="Install Harbor on your own server with one command, or deploy it to Render, Railway, Fly.io or Dokploy. Upgrade, back up and restore in one line each.">
   <PageHero label="Self-host" lead="Install Harbor on a small server in a couple of minutes, or deploy it to Render, Railway, Fly.io or Dokploy." more={{ label: 'Deploy guides', href: '#deploy' }}>
     <span slot="title">Your server,<br /><em>one command</em></span>
 
-    <div class="app sh-term" data-ui="install">
+    <div class="app" data-ui="install">
       <div class="app-bar"><i></i><i></i><i></i><span>you@server: ~</span></div>
-      <div class="sh-term-body">
-        <div class="sh-cmd">
-          <code><span class="sh-ps">$</span> {site.install}</code>
-          <button type="button" class="sh-copy" data-copy={site.install} aria-label="Copy the install command"><Icon name="copy" size={14} /><span>Copy</span></button>
+      <div class="grid gap-3.5 px-6 pt-5 pb-7 font-mono text-[13.5px] leading-[1.6] text-muted max-[560px]:p-3.5 max-[560px]:text-[12.5px]">
+        <div class="grid grid-cols-[minmax(0,1fr)_auto] [align-items:start] gap-3 rounded-[10px] border border-line bg-bg px-3.5 py-3 max-[560px]:grid-cols-[minmax(0,1fr)]">
+          <code class="break-all text-ink [font:inherit]"><span class={prompt}>$</span> {site.install}</code>
+          <button type="button" class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-line-2 bg-surface px-2.5 py-0 font-sans text-[12.5px] font-medium leading-[normal] text-ink [transition:border-color_.15s,color_.15s] hover:border-accent-line hover:text-accent max-[560px]:[justify-self:start]" data-copy={site.install} aria-label="Copy the install command"><Icon name="copy" size={14} /><span>Copy</span></button>
         </div>
-        <div class="sh-out" data-play>
+        <div class="grid gap-0.5 px-0.5 *:wrap-anywhere" data-play>
           <p data-step="300">What address will people open?</p>
-          <p data-step="500" class="sh-in">&gt; shop.example.com</p>
+          <p data-step="500" class="mb-2 text-ink">&gt; shop.example.com</p>
           <p data-step="400">Your email? Only this email can create the owner account.</p>
-          <p data-step="500" class="sh-in">&gt; you@example.com</p>
+          <p data-step="500" class="mb-2 text-ink">&gt; you@example.com</p>
           <p data-step="500">Downloading the newest version…</p>
           <p data-step="700">Starting…</p>
-          <p data-step="900" class="sh-ok">It's running. Open https://shop.example.com and create your account with you@example.com.</p>
+          <p data-step="900" class="mt-2 text-ok">It's running. Open https://shop.example.com and create your account with you@example.com.</p>
         </div>
       </div>
     </div>
@@ -73,20 +82,20 @@ const ops = [
       { icon: 'refresh-cw', name: 'Updates when you choose', line: 'Redeploy from the platform’s dashboard.' },
     ]}>
     <span slot="title">One command, <em>or one click</em></span>
-    <div class="sh-deploy" data-ui="deploy">
-      <a class="sh-own" href={doc('server.md')}>
+    <div class="grid w-full gap-3" data-ui="deploy">
+      <a class:list={[tile, 'grid grid-cols-[32px_minmax(0,1fr)_auto_auto] items-center gap-4 px-[22px] py-[18px] max-[860px]:grid-cols-[32px_minmax(0,1fr)] max-[560px]:p-4']} href={doc('server.md')}>
         <span class="ic"><Icon name="server" size={18} /></span>
-        <span class="sh-own-t"><b>Your own server</b><small>Any provider with Docker. Includes the sandbox, and costs the least.</small></span>
-        <span class="sh-price">About $5–12 a month</span>
-        <span class="sh-go">Guide<Icon name="arrow-right" size={14} /></span>
+        <span><b class="block text-[15.5px] font-semibold text-ink">Your own server</b><small class="text-[13.5px] text-muted">Any provider with Docker. Includes the sandbox, and costs the least.</small></span>
+        <span class="whitespace-nowrap rounded-[999px] bg-accent-soft px-2.5 py-1 font-mono text-[13px] font-medium leading-[normal] text-ink max-[860px]:col-2 max-[860px]:[justify-self:start]">About $5–12 a month</span>
+        <span class:list={[go, 'max-[860px]:col-2 max-[860px]:[justify-self:start]']}>Guide<Icon name="arrow-right" size={14} /></span>
       </a>
-      <ul class="sh-plats">
+      <ul class="grid grid-cols-4 gap-3 max-[1080px]:grid-cols-2 max-[560px]:grid-cols-[minmax(0,1fr)]">
         {platforms.map((p) => (
           <li>
-            <a href={p.href}>
-              <span class="sh-plat-h"><span class="ic"><Icon name="cloud" size={16} /></span><b>{p.name}</b><span class="tag">{p.how}</span></span>
-              <p>{p.line}</p>
-              <span class="sh-go">Guide<Icon name="arrow-right" size={14} /></span>
+            <a class:list={[tile, 'grid h-full grid-rows-[auto_1fr_auto] gap-2.5 p-[18px]']} href={p.href}>
+              <span class="flex items-center gap-2.5"><span class="ic"><Icon name="cloud" size={16} /></span><b class="text-[15px] font-semibold text-ink">{p.name}</b><span class="tag ml-auto text-[11.5px]">{p.how}</span></span>
+              <p class="text-[14px] leading-[1.5] text-text">{p.line}</p>
+              <span class={go}>Guide<Icon name="arrow-right" size={14} /></span>
             </a>
           </li>
         ))}
@@ -101,20 +110,20 @@ const ops = [
       { icon: 'check', name: 'Nothing else to sign up for', line: 'The database, HTTPS and the sandbox come with it.' },
     ]}>
     <span slot="title">A small server <em>is plenty</em></span>
-    <div class="app sh-spec" data-ui="server">
-      <dl class="sh-spec-kv">
+    <div class={panel} data-ui="server">
+      <dl class="grid grid-cols-4 gap-2 *:min-w-0 *:rounded-[10px] *:border *:border-line *:px-3 *:py-2.5 max-[860px]:grid-cols-[1fr_1fr] [&_dd]:text-[14px] [&_dd]:font-medium [&_dd]:text-ink [&_dd]:wrap-anywhere [&_dt]:text-[12px] [&_dt]:text-muted">
         <div><dt>Memory</dt><dd>2 GB</dd></div>
         <div><dt>System</dt><dd>Ubuntu 24.04</dd></div>
         <div><dt>Ports</dt><dd>22, 80, 443</dd></div>
         <div><dt>Domain</dt><dd>shop.example.com</dd></div>
       </dl>
       <span class="k">What runs on it</span>
-      <ul class="sh-parts">
+      <ul class="grid">
         {parts.map((p) => (
-          <li><span class="ic"><Icon name={p.icon} size={15} /></span><b>{p.name}</b><span>{p.line}</span><i class="tag tag--ok">Running</i></li>
+          <li class="grid grid-cols-[32px_76px_minmax(0,1fr)_auto] items-center gap-3 border-b border-b-line py-[9px] text-[14px] last:[border-bottom:0] max-[560px]:grid-cols-[32px_minmax(0,1fr)_auto] max-[560px]:gap-y-0"><span class="ic max-[560px]:[grid-row:span_2]"><Icon name={p.icon} size={15} /></span><b class="font-medium text-ink">{p.name}</b><span class="text-muted max-[560px]:col-[2/-1] max-[560px]:row-2 max-[560px]:text-[13px]">{p.line}</span><i class="tag tag--ok not-italic">Running</i></li>
         ))}
       </ul>
-      <a class="sh-link" href={doc('server.md')}>Put it on a server<Icon name="arrow-right" size={14} /></a>
+      <a class={link} href={doc('server.md')}>Put it on a server<Icon name="arrow-right" size={14} /></a>
     </div>
   </Feature>
 
@@ -125,17 +134,17 @@ const ops = [
       { icon: 'list-checks', name: 'Settings → System', line: 'Green when a part works, and what to do when it doesn’t.' },
     ]}>
     <span slot="title">Files and email, <em>when you want them</em></span>
-    <div class="app sh-sys" data-ui="system">
+    <div class={panel} data-ui="system">
       <div class="mem-top"><b>System</b><small>Settings</small></div>
-      <ul class="sh-sys-rows">
+      <ul class="grid overflow-hidden rounded-xl border border-line">
         {system.map((s) => (
-          <li class:list={[`is-${s.state}`]}><i class="sh-dot"></i><b>{s.name}</b><span>{s.note}</span></li>
+          <li class="grid grid-cols-[8px_110px_minmax(0,1fr)] items-center gap-3.5 border-b border-b-line px-3.5 py-[11px] text-[14px] last:[border-bottom:0] max-[560px]:grid-cols-[8px_minmax(0,1fr)_auto]"><i class:list={['size-2 rounded-[50%]', s.state === 'off' ? 'bg-line-2' : 'bg-ok']}></i><b class="font-medium text-ink">{s.name}</b><span class={s.state === 'off' ? 'text-faint' : 'text-muted'}>{s.note}</span></li>
         ))}
       </ul>
-      <p class="sh-hint">To send email, add <code>SMTP_URL</code> and <code>EMAIL_FROM</code>.</p>
-      <div class="sh-links">
-        <a class="sh-link" href={doc('files-and-email.md')}>Files and email<Icon name="arrow-right" size={14} /></a>
-        <a class="sh-link" href={doc('settings.md')}>Every setting<Icon name="arrow-right" size={14} /></a>
+      <p class="text-[13.5px] text-muted">To send email, add <code class={code}>SMTP_URL</code> and <code class={code}>EMAIL_FROM</code>.</p>
+      <div class="flex flex-wrap gap-x-5 gap-y-2">
+        <a class={link} href={doc('files-and-email.md')}>Files and email<Icon name="arrow-right" size={14} /></a>
+        <a class={link} href={doc('settings.md')}>Every setting<Icon name="arrow-right" size={14} /></a>
       </div>
     </div>
   </Feature>
@@ -147,15 +156,15 @@ const ops = [
       { icon: 'key-round', name: 'Keep .env safe', line: 'It holds the key that unlocks saved keys and tokens in a backup.' },
     ]}>
     <span slot="title">Upgrade, back up, <em>restore</em></span>
-    <div class="app sh-ops" data-ui="backup">
-      {ops.map((o) => (
-        <div class="sh-op">
+    <div class="app grid grid-cols-3 max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="backup">
+      {ops.map((o, n) => (
+        <div class:list={['grid min-w-0 gap-2.5 [align-content:start] px-[22px] pt-5 pb-[22px] max-[560px]:p-4', { 'border-r border-r-line max-[860px]:border-b max-[860px]:border-b-line max-[860px]:[border-right:0]': n < 2 }]}>
           <span class="k">{o.name}</span>
-          <code class="sh-op-cmd"><span class="sh-ps">$</span> {short(o.flag)}</code>
-          <div class="sh-op-out">{o.out.map((l, i) => <p class:list={{ 'sh-in': l.startsWith('>'), 'sh-ok': i === o.out.length - 1 }}>{l}</p>)}</div>
+          <code class="rounded-[9px] border border-line bg-bg px-3 py-[9px] font-mono text-[12.5px] leading-[1.5] text-ink wrap-anywhere"><span class={prompt}>$</span> {short(o.flag)}</code>
+          <div class="grid gap-1 font-mono text-[12.5px] leading-[1.55] text-muted">{o.out.map((l, i) => <p class:list={['wrap-anywhere', { 'text-ink': l.startsWith('>'), 'text-ok': i === o.out.length - 1 }]}>{l}</p>)}</div>
         </div>
       ))}
-      <a class="sh-link sh-ops-foot" href={doc('upgrade-and-backup.md')}>Upgrade and back up<Icon name="arrow-right" size={14} /></a>
+      <a class:list={[link, 'col-span-full border-t border-t-line px-[22px] py-3 max-[560px]:px-4']} href={doc('upgrade-and-backup.md')}>Upgrade and back up<Icon name="arrow-right" size={14} /></a>
     </div>
   </Feature>
 </Base>

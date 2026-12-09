@@ -1,0 +1,92 @@
+---
+// Channel page: Email. Facts: docs channels/email.md, team/permissions.md (Drafts). Sample shop: Linden & Thread.
+import Brand from '../../components/Brand.astro'
+import Icon from '../../components/Icon.astro'
+import Connect from '../../components/channel/Connect.astro'
+import Others from '../../components/channel/Others.astro'
+import Feature from '../../components/page/Feature.astro'
+import PageHero from '../../components/page/PageHero.astro'
+import Base from '../../layouts/Base.astro'
+import '../../styles/product.css'
+
+const mails = [
+  { from: 'Lucas Meyer', subject: 'Order #4817: wrong size', at: '9:41', on: true },
+  { from: 'Grace Kim', subject: 'Wholesale enquiry, 40 shirts', at: '8:12' },
+  { from: 'Olivia Brown', subject: 'Gift wrapping?', at: 'Mon' },
+  { from: 'Hana Sato', subject: 'Re: Your order is on its way', at: 'Mon' },
+]
+const providers = [['Gmail', 'gmail'], ['Google Workspace', 'gmail'], ['Zoho Mail', ''], ['Yahoo Mail', ''], ['iCloud Mail', ''], ['Your own domain', '']]
+const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-card'
+const btn = 'inline-flex h-8 items-center rounded-lg px-3.5 text-[13px] font-medium'
+---
+<Base title="Email · Harbor" description="Connect your shop's mailbox so emails arrive in the inbox and the AI answers them as threaded replies.">
+  <PageHero label="Email" lead="Your shop’s mailbox in the same inbox. The AI answers in one threaded reply, reads the photos attached, and there’s no 24-hour limit." more={{ label: 'Connect a mailbox', href: '#setup' }}>
+    <span slot="title">Email, answered<br /><em>like a chat.</em></span>
+    <div class="app grid grid-cols-[280px_minmax(0,1fr)] max-[860px]:grid-cols-1">
+      <ul class="border-r border-line bg-bg max-[860px]:hidden">
+        {mails.map((m) => (
+          <li class:list={['grid gap-0.5 border-b border-line px-5 py-3.5 text-[13px]', { 'bg-accent-soft/60': m.on }]}>
+            <span class="flex justify-between"><b class="font-medium text-ink">{m.from}</b><small class="text-faint">{m.at}</small></span><span class="truncate text-muted">{m.subject}</span>
+          </li>
+        ))}
+      </ul>
+      <div class="grid content-start gap-4 p-6 max-[560px]:p-4" data-play>
+        <div class="flex items-center gap-2.5"><Brand name="gmail" label="" size={16} /><b class="text-[15px] font-semibold text-ink">Order #4817: wrong size</b></div>
+        <div class="grid gap-2 rounded-xl border border-line p-4 text-sm">
+          <span class="flex justify-between text-[13px]"><b class="font-medium text-ink">Lucas Meyer</b><span class="text-muted">9:41</span></span>
+          <p class="text-text">Hi, the sneakers came in 41 but I ordered 42. Photo of the box attached. Can I swap them?</p>
+          <span class="chip justify-self-start"><Icon name="paperclip" size={13} />box-label.jpg</span>
+        </div>
+        <ol class="grid gap-1 border-l-2 border-accent-line pl-3 text-[12.5px] text-muted">
+          <li data-step="500">Read the photo: label says 41</li>
+          <li data-step="350">Order #4817 was a 42 · 2 left in 42</li>
+          <li data-step="350">Your rule: swaps are free within 30 days</li>
+        </ol>
+        <div class="grid gap-2 rounded-xl border border-accent-line bg-accent-soft/40 p-4 text-sm" data-step="700">
+          <span class="flex items-center justify-between text-[13px]"><b class="font-medium text-ink">Re: Order #4817: wrong size</b><span class="tag tag--wait"><i></i>Draft for you</span></span>
+          <p class="text-text">Sorry, Lucas, that’s our mistake. A pair in 42 ships today, and the courier will collect the 41s when it arrives. No cost to you.</p>
+          <div class="flex gap-2"><span class:list={[btn, 'bg-ink text-white']}>Send</span><span class:list={[btn, 'border border-line-2 text-ink']}>Edit</span></div>
+        </div>
+      </div>
+    </div>
+  </PageHero>
+
+  <Feature id="setup" label="Set up" layout="split"
+    points={[
+      { icon: 'mail', name: 'Any mailbox', line: 'Gmail, Workspace, Zoho, Yahoo, iCloud, or your own domain.' },
+      { icon: 'key-round', name: 'An app password', line: 'Made for this app, not your normal one. Tested before it’s saved.' },
+      { icon: 'clock', name: 'Every minute', line: 'New mail shows up within a minute.' },
+    ]}>
+    <span slot="title">Any mailbox, <em>two minutes.</em></span>
+    <div class="grid w-full gap-3">
+      <ul class="grid grid-cols-3 gap-2 max-[560px]:grid-cols-2">
+        {providers.map(([n, b]) => <li class:list={['flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-[13px] text-ink', { 'border-ink': n === 'Gmail' }]}>{b ? <Brand name={b} label="" size={15} /> : <Icon name={n === 'Your own domain' ? 'globe' : 'mail'} size={15} />}{n}</li>)}
+      </ul>
+      <Connect title="Connect email" brand="gmail" status="Connected. New emails show up within a minute."
+        fields={[
+          ['Email address', 'hello@lindenandthread.com'],
+          ['App password', '', 'secret'],
+          ['Sender name', 'Linden & Thread'],
+        ]} />
+    </div>
+  </Feature>
+
+  <Feature id="behaves" label="How it behaves" tone="sunk"
+    points={[
+      { icon: 'reply', name: 'Threaded replies', line: 'One “Re:” email, so the customer sees a normal conversation.' },
+      { icon: 'paperclip', name: 'Attachments', line: 'Up to 10 files of 10 MB each per email, photos read by the AI.' },
+      { icon: 'clock', name: 'No 24-hour limit', line: 'Reply whenever you like.' },
+    ]}>
+    <span slot="title">Feels like <em>you wrote it.</em></span>
+    <div class:list={[card, 'grid w-full max-w-[720px] gap-0']}>
+      {[['Grace Kim', 'Wholesale enquiry, 40 shirts', 'Could you do a price for 40 linen shirts in mixed sizes?'], ['Linden & Thread', 'Re: Wholesale enquiry, 40 shirts', 'Thanks, Grace. For 40 we can do $36 each. I’ve passed this to Maya, who handles wholesale, to confirm sizes and delivery.']].map(([who, subj, body], i) => (
+        <div class:list={['grid gap-1 border-b border-line px-5 py-4 text-sm last:border-0', { 'bg-bg': i === 1 }]}>
+          <span class="flex justify-between text-[13px]"><b class="font-medium text-ink">{who}</b><span class="text-muted">{subj}</span></span>
+          <p class="text-text">{body}</p>
+        </div>
+      ))}
+    </div>
+  </Feature>
+
+  <Others current="email" />
+</Base>

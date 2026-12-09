@@ -7,7 +7,6 @@ import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
-import '../styles/pages/channels.css'
 
 const channels = [
   { brand: 'whatsapp', name: 'WhatsApp', line: 'Connected · quality High · 1,000 new chats a day', chats: '1,284', mode: 'Auto' },
@@ -35,24 +34,44 @@ const activity = [
   { icon: 'check', text: 'Stock checked again before order #4822', at: '14m' },
   { icon: 'refresh-cw', text: 'Denim jacket: new price $78', at: '1h' },
 ]
+
+// a name with a line under it, used by most rows
+const nameB = 'block text-[14px] font-medium text-ink'
+const nameS = 'block truncate text-[12.5px] text-muted'
+// WhatsApp's product card
+const card = 'grid gap-0.5 overflow-hidden rounded-xl bg-white px-1.5 pt-1.5 pb-0'
+const cardImg = 'mb-1 h-24 w-full rounded-lg object-cover max-[560px]:h-[76px]'
+const cardB = 'px-1 text-[13.5px] font-medium text-ink'
+const cardS = 'px-1 text-[12.5px] text-muted'
+const cardBtn = '-mx-1.5 mt-1.5 border-t border-t-[#ece8e1] p-2 text-center text-[13px] font-medium text-[#027eb5]'
+// the reading pane beside a list (email, stores)
+const pane = 'grid min-w-0 gap-3 [align-content:start] px-[22px] pt-[18px] pb-[22px] max-[560px]:p-3.5'
+const mailMsg = 'grid gap-2 rounded-(--r) border p-3.5'
+const mailFrom = 'flex items-baseline justify-between gap-2.5'
+const mailFromB = 'text-[13.5px] font-medium text-ink'
+const mailFromS = 'whitespace-nowrap text-[12px] text-muted'
+const mailP = 'text-[14px] leading-[1.5] text-ink'
+const line = 'block rounded-[4px]'
+const storeRow = 'grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 rounded-[10px] p-2.5'
+const use = 'whitespace-nowrap rounded-[7px] border border-line-2 px-2.5 py-[3px] text-[12.5px] font-medium text-ink'
 ---
 <Base title="Channels · Harbor" description="WhatsApp, Instagram, Messenger, email and website chat in one inbox, with products from your Shopify, WooCommerce or Google Sheet.">
   <PageHero label="Channels" lead="WhatsApp, Instagram, Messenger, email and a chat box on your website. Every message lands in one inbox, and the AI answers on each." more={{ label: 'See each channel', href: '#whatsapp' }}>
     <span slot="title">Sell where your customers <em>already are</em></span>
 
-    <div class="app ch-app" data-ui="channels">
-      <div class="ch-top">
-        <b>Channels</b>
-        <span class="ch-pause is-on">AI on everywhere <span class="switch" aria-hidden="true"><i></i></span></span>
-        <span class="ch-add">Add channel</span>
+    <div class="app" data-ui="channels">
+      <div class="flex items-center gap-4 border-b border-b-line px-6 py-3.5 max-[560px]:flex-wrap max-[560px]:gap-2.5 max-[560px]:px-4 max-[560px]:py-3">
+        <b class="text-[15px] font-semibold text-ink">Channels</b>
+        <span class="is-on ml-auto inline-flex items-center gap-2 text-[13px] text-ink">AI on everywhere <span class="switch" aria-hidden="true"><i></i></span></span>
+        <span class="whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 text-[13px] font-medium text-white max-[560px]:hidden">Add channel</span>
       </div>
-      <ul class="ch-rows">
+      <ul class="[&_.brand]:size-[18px]">
         {channels.map((c) => (
-          <li>
-            <span class="ic">{c.brand ? <Brand name={c.brand} label="" size={18} /> : <Icon name="globe" size={17} />}</span>
-            <span class="ch-name"><b>{c.name}</b><small>{c.line}</small></span>
-            <span class="ch-count">{c.chats} chats</span>
-            <span class="ch-seg" aria-hidden="true">{['Off', 'Drafts', 'Auto'].map((o) => <span class:list={{ 'is-on': o === c.mode }}>{o}</span>)}</span>
+          <li class="grid grid-cols-[32px_minmax(0,1fr)_96px_auto] items-center gap-3.5 border-b border-b-line px-6 py-3 last:[border-bottom:0] max-[1080px]:grid-cols-[32px_minmax(0,1fr)_auto] max-[560px]:grid-cols-[28px_minmax(0,1fr)] max-[560px]:gap-y-2 max-[560px]:px-4 max-[560px]:py-3">
+            <span class="ic max-[560px]:size-7">{c.brand ? <Brand name={c.brand} label="" size={18} /> : <Icon name="globe" size={17} />}</span>
+            <span class="min-w-0"><b class={nameB}>{c.name}</b><small class={nameS}>{c.line}</small></span>
+            <span class="text-right font-mono text-[13px] leading-[normal] text-muted max-[1080px]:hidden">{c.chats} chats</span>
+            <span class="flex rounded-lg bg-sunk p-0.5 text-[12px] font-medium text-muted max-[560px]:col-2 max-[560px]:[justify-self:start]" aria-hidden="true">{['Off', 'Drafts', 'Auto'].map((o) => <span class:list={['rounded-md px-2.5 py-[3px]', { 'bg-surface text-ink [box-shadow:0_1px_2px_rgba(20,30,20,.12)]': o === c.mode }]}>{o}</span>)}</span>
           </li>
         ))}
       </ul>
@@ -66,34 +85,34 @@ const activity = [
       { icon: 'clock', name: 'After 24 hours', line: 'Only an approved template can be sent. Follow-ups use the one you pick.' },
     ]}>
     <span slot="title">Product cards and buttons, <em>right in the chat</em></span>
-    <div class="ch-wa">
+    <div class="grid w-full grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] [align-items:start] gap-6 max-[860px]:grid-cols-[minmax(0,1fr)]">
       <div class="phone" data-ui="whatsapp">
         <div class="phone-top"><Brand name="whatsapp" label="WhatsApp" size={18} />Linden &amp; Thread</div>
         <div class="phone-body" data-play>
           <div class="msg msg--in" data-step="400">What’s new this week?</div>
           <div class="msg msg--out" data-step="900" data-typing>Here’s what just came in:</div>
-          <div class="ch-cards" data-step="400">
-            <div class="ch-card"><img src="/photos/denim-jacket.jpg" alt="" width="160" height="120" /><b>Denim jacket</b><small>$78</small><span>Order</span></div>
-            <div class="ch-card"><img src="/photos/sneakers.jpg" alt="" width="160" height="120" /><b>White sneakers</b><small>$95</small><span>Order</span></div>
+          <div class="grid grid-cols-[repeat(2,minmax(0,150px))] gap-2 self-end max-[560px]:w-full max-[560px]:grid-cols-[repeat(2,minmax(0,1fr))]" data-step="400">
+            <div class={card}><img class={cardImg} src="/photos/denim-jacket.jpg" alt="" width="160" height="120" /><b class={cardB}>Denim jacket</b><small class={cardS}>$78</small><span class={cardBtn}>Order</span></div>
+            <div class={card}><img class={cardImg} src="/photos/sneakers.jpg" alt="" width="160" height="120" /><b class={cardB}>White sneakers</b><small class={cardS}>$95</small><span class={cardBtn}>Order</span></div>
           </div>
           <div class="msg msg--in" data-step="700">The jacket please</div>
           <div class="msg msg--out" data-step="900" data-typing>Great choice. Which size?</div>
-          <div class="ch-btns" data-step="300"><span>S</span><span>M</span><span>L</span></div>
+          <div class="grid w-[min(260px,72%)] gap-1 self-end *:rounded-[10px] *:bg-white *:p-2 *:text-center *:text-[13.5px] *:font-medium *:text-[#027eb5]" data-step="300"><span>S</span><span>M</span><span>L</span></div>
         </div>
       </div>
-      <div class="app ch-wa-side" data-ui="whatsapp-settings">
-        <div class="mem-top"><b>WhatsApp</b><small>+1 555 0148</small><span class="tag tag--ok">Connected</span></div>
-        <dl class="ch-kv">
+      <div class="app grid gap-3 px-5 pt-[18px] pb-5 max-[560px]:p-3.5" data-ui="whatsapp-settings">
+        <div class="mem-top items-center"><b>WhatsApp</b><small>+1 555 0148</small><span class="tag tag--ok ml-auto">Connected</span></div>
+        <dl class="grid grid-cols-[1fr_1fr] gap-2 *:rounded-[10px] *:border *:border-line *:px-3 *:py-2.5 [&_dd]:text-[14px] [&_dd]:font-medium [&_dd]:text-ink [&_dt]:text-[12px] [&_dt]:text-muted">
           <div><dt>Quality</dt><dd>High</dd></div>
           <div><dt>New chats a day</dt><dd>1,000</dd></div>
         </dl>
         <span class="k">Templates</span>
-        <ul class="ch-tpl">
+        <ul class="grid *:flex *:items-center *:justify-between *:gap-2.5 *:border-b *:border-b-line *:py-[9px] *:text-[14px] [&_b]:font-medium [&_b]:text-ink">
           <li><b>Order shipped</b><span class="tag tag--ok">Approved</span></li>
           <li><b>Back in stock</b><span class="tag tag--ok">Approved</span></li>
           <li><b>Payment reminder</b><span class="tag tag--ok">Approved</span></li>
         </ul>
-        <div class="ch-window"><Icon name="clock" size={14} /><span>Daniel last wrote 26 hours ago</span><b>Send a template</b></div>
+        <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-[10px] bg-wait-soft px-3 py-2.5 text-[13px] text-wait max-[560px]:grid-cols-[auto_minmax(0,1fr)]"><Icon name="clock" size={14} /><span>Daniel last wrote 26 hours ago</span><b class="whitespace-nowrap rounded-[7px] bg-surface px-2.5 py-1 font-medium text-ink max-[560px]:col-span-full max-[560px]:[justify-self:start]">Send a template</b></div>
       </div>
     </div>
   </Feature>
@@ -105,26 +124,26 @@ const activity = [
       { icon: 'reply', name: 'Reply, hide or message', line: 'Answer a comment, hide it, or message the person privately.' },
     ]}>
     <span slot="title">Messages and comments, <em>both answered</em></span>
-    <div class="app ch-ig" data-ui="instagram">
-      <div class="ch-ig-post">
-        <img src="/photos/denim-jacket.jpg" alt="" width="48" height="48" />
-        <span class="ch-name"><b>New in: the denim jacket</b><small>Posted today · 3 comments</small></span>
+    <div class="app" data-ui="instagram">
+      <div class="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3 border-b border-b-line bg-bg px-5 py-3.5 max-[560px]:px-3.5 max-[560px]:py-3">
+        <img class="size-12 rounded-lg object-cover" src="/photos/denim-jacket.jpg" alt="" width="48" height="48" />
+        <span class="min-w-0"><b class={nameB}>New in: the denim jacket</b><small class={nameS}>Posted today · 3 comments</small></span>
         <Brand name="instagram" label="Instagram" size={16} />
       </div>
-      <ul class="ch-ig-rows">
+      <ul>
         {comments.map((c) => (
-          <li class:list={{ 'is-hidden': c.tag === 'Hidden' }}>
-            <span class="ch-av">{c.who[0].toUpperCase()}</span>
-            <span class="ch-ig-t">
-              <b>{c.who}</b>
-              <p>{c.text}</p>
-              {c.reply && <p class="ch-ig-reply"><Icon name="reply" size={13} />{c.reply}</p>}
+          <li class:list={['grid grid-cols-[28px_minmax(0,1fr)_auto] [align-items:start] gap-3 border-b border-b-line px-5 py-3.5 max-[560px]:px-3.5 max-[560px]:py-3', { 'opacity-50': c.tag === 'Hidden' }]}>
+            <span class="grid size-7 place-items-center rounded-[50%] bg-sunk text-[12px] font-semibold text-muted">{c.who[0].toUpperCase()}</span>
+            <span class="grid min-w-0 gap-0.5">
+              <b class="text-[13px] font-semibold text-ink">{c.who}</b>
+              <p class="text-[14px] text-text">{c.text}</p>
+              {c.reply && <p class="mt-1 flex items-center gap-1.5 text-[13.5px] text-accent"><Icon name="reply" size={13} />{c.reply}</p>}
             </span>
             <span class:list={['tag', c.tone]}>{c.tag}</span>
           </li>
         ))}
       </ul>
-      <div class="ch-ig-acts"><span>Reply</span><span>Hide</span><span>Open chat</span></div>
+      <div class="flex gap-2 px-5 pt-3 pb-4 *:rounded-lg *:border *:border-line-2 *:px-3 *:py-[5px] *:text-[13px] *:font-medium *:text-ink max-[560px]:px-3.5 max-[560px]:pt-2.5 max-[560px]:pb-3.5"><span>Reply</span><span>Hide</span><span>Open chat</span></div>
     </div>
   </Feature>
 
@@ -135,7 +154,7 @@ const activity = [
       { icon: 'clock', name: 'The 24-hour rule', line: 'The AI knows the window. A follow-up due after it goes just before.' },
     ]}>
     <span slot="title">Your Facebook Page, <em>answered too</em></span>
-    <div class="app ch-ms" data-ui="messenger">
+    <div class="app" data-ui="messenger">
       <div class="chat-top">
         <Brand name="messenger" label="Messenger" size={16} />
         <b>Olivia Brown</b><small>Linden &amp; Thread Page</small>
@@ -144,7 +163,7 @@ const activity = [
       <div class="msgs" data-play>
         <div class="msg msg--in" data-step="400">Hi! Do you ship to Canada?</div>
         <div class="msg msg--out" data-step="900" data-typing>Yes, usually in 2 to 4 days. What are you looking for?</div>
-        <div class="ch-qr" data-step="400"><span>Jackets</span><span>Shirts</span><span>Sneakers</span><span>Talk to a person</span></div>
+        <div class="flex max-w-[88%] flex-wrap justify-end gap-1.5 self-end *:rounded-[999px] *:border *:border-[#b8d0fb] *:px-3 *:py-1 *:text-[13px] *:font-medium *:text-[#0866ff]" data-step="400"><span>Jackets</span><span>Shirts</span><span>Sneakers</span><span>Talk to a person</span></div>
         <div class="msg msg--in" data-step="700">Shirts</div>
         <div class="msg msg--out" data-step="900" data-typing>We have linen shirts in S to L. They run large, so take your usual size.</div>
       </div>
@@ -158,25 +177,25 @@ const activity = [
       { icon: 'paperclip', name: 'Files, any time', line: 'Up to 10 attachments per email, and no 24-hour limit.' },
     ]}>
     <span slot="title">Email that reads like <em>a normal thread</em></span>
-    <div class="app ch-mail" data-ui="email">
-      <ul class="ch-mail-list">
-        {mails.map((m) => (
-          <li class:list={{ 'is-on': m.on }}>
-            <span class="ch-name"><b>{m.from}</b><small>{m.subject}</small></span>
-            <span class="ch-at">{m.at}</span>
+    <div class="app grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)] max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="email">
+      <ul class="border-r border-r-line bg-bg max-[860px]:border-b max-[860px]:border-b-line max-[860px]:[border-right:0]">
+        {mails.map((m, i) => (
+          <li class:list={['grid grid-cols-[minmax(0,1fr)_auto] gap-2.5 border-b border-b-line px-4 py-3', { 'bg-surface [box-shadow:inset_2px_0_0_var(--accent)]': m.on, 'max-[860px]:hidden': i >= 2 }]}>
+            <span class="min-w-0"><b class={nameB}>{m.from}</b><small class={nameS}>{m.subject}</small></span>
+            <span class="[align-self:start] font-mono text-[12px] leading-[normal] text-faint">{m.at}</span>
           </li>
         ))}
       </ul>
-      <div class="ch-mail-read">
-        <div class="ch-mail-h"><b>Order #4817: wrong size</b><Brand name="gmail" label="Email" size={14} /></div>
-        <article class="ch-mail-msg">
-          <span class="ch-mail-from"><b>Lucas Meyer</b><small>9:41</small></span>
-          <p>Hi, the sneakers came in 41 but I ordered 42. Photo attached. Can I swap them?</p>
-          <span class="ch-file"><Icon name="paperclip" size={13} />box-label.jpg</span>
+      <div class={pane}>
+        <div class="flex items-center justify-between gap-2.5 border-b border-b-line pb-3"><b class="text-[15px] font-semibold text-ink">Order #4817: wrong size</b><Brand name="gmail" label="Email" size={14} /></div>
+        <article class:list={[mailMsg, 'border-line']}>
+          <span class={mailFrom}><b class={mailFromB}>Lucas Meyer</b><small class={mailFromS}>9:41</small></span>
+          <p class={mailP}>Hi, the sneakers came in 41 but I ordered 42. Photo attached. Can I swap them?</p>
+          <span class="inline-flex items-center gap-1.5 [justify-self:start] rounded-[7px] bg-sunk px-2.5 py-1 font-mono text-[12.5px] leading-[normal] text-muted"><Icon name="paperclip" size={13} />box-label.jpg</span>
         </article>
-        <article class="ch-mail-msg is-out">
-          <span class="ch-mail-from"><b>Re: Order #4817: wrong size</b><small>Linden &amp; Thread · 9:42</small></span>
-          <p>Sorry about that, Lucas. Your 42 is in stock, so we can swap them. Shall I set that up?</p>
+        <article class:list={[mailMsg, 'border-transparent bg-accent-soft']}>
+          <span class={mailFrom}><b class={mailFromB}>Re: Order #4817: wrong size</b><small class={mailFromS}>Linden &amp; Thread · 9:42</small></span>
+          <p class={mailP}>Sorry about that, Lucas. Your 42 is in stock, so we can swap them. Shall I set that up?</p>
         </article>
       </div>
     </div>
@@ -189,21 +208,21 @@ const activity = [
       { icon: 'link', name: 'No website?', line: 'Your shop page is one link for your bio, and every button opens a chat.' },
     ]}>
     <span slot="title">A chat box on your site, <em>ready in a minute</em></span>
-    <div class="ch-site" data-ui="website-chat">
+    <div class="w-full overflow-hidden rounded-(--r-lg) border border-line bg-surface [box-shadow:var(--shadow)]" data-ui="website-chat">
       <div class="app-bar"><i></i><i></i><i></i><span>Linden &amp; Thread</span></div>
-      <div class="ch-site-body">
-        <div class="ch-site-page" aria-hidden="true">
-          <img src="/photos/denim-jacket.jpg" alt="" width="240" height="240" />
-          <span class="ch-line ch-line--h"></span><span class="ch-line"></span><span class="ch-line ch-line--s"></span>
+      <div class="relative grid grid-cols-[minmax(0,1fr)_minmax(0,290px)] [align-items:end] gap-5 p-[22px] max-[860px]:grid-cols-[minmax(0,1fr)] max-[560px]:p-3">
+        <div class="grid gap-2.5 [align-content:start] [align-self:start] max-[860px]:hidden" aria-hidden="true">
+          <img class="aspect-[1] w-full max-w-[220px] rounded-[10px] object-cover" src="/photos/denim-jacket.jpg" alt="" width="240" height="240" />
+          <span class:list={[line, 'h-3 w-[60%] bg-line']}></span><span class:list={[line, 'h-2 w-[80%] bg-sunk']}></span><span class:list={[line, 'h-2 w-[45%] bg-sunk']}></span>
         </div>
-        <div class="ch-widget">
-          <div class="ch-widget-top"><b>Linden &amp; Thread</b><small>Replies in seconds</small></div>
-          <div class="msgs" data-play>
-            <div class="msg msg--in" data-step="300">Hi! How can we help you today?</div>
-            <div class="msg msg--out ch-me" data-step="700">Is this jacket true to size?</div>
-            <div class="msg msg--in" data-step="900" data-typing>Yes, take your usual size. We have M and L in stock.</div>
+        <div class="overflow-hidden rounded-2xl border border-line bg-surface [box-shadow:0_20px_40px_-24px_rgba(20,30,20,.4)]">
+          <div class="bg-accent px-3.5 py-3 text-white"><b class="block text-[14px] font-semibold">Linden &amp; Thread</b><small class="text-[12px] opacity-85">Replies in seconds</small></div>
+          <div class="msgs gap-2 px-3 py-3.5" data-play>
+            <div class="msg msg--in max-w-[86%] text-[13.5px]" data-step="300">Hi! How can we help you today?</div>
+            <div class="msg msg--out max-w-[86%] bg-accent text-[13.5px]" data-step="700">Is this jacket true to size?</div>
+            <div class="msg msg--in max-w-[86%] text-[13.5px]" data-step="900" data-typing>Yes, take your usual size. We have M and L in stock.</div>
           </div>
-          <span class="ch-widget-in">Type a message…</span>
+          <span class="mx-3 mb-3 block rounded-[10px] border border-line px-3 py-[9px] text-[13px] text-faint">Type a message…</span>
         </div>
       </div>
     </div>
@@ -216,24 +235,24 @@ const activity = [
       { icon: 'receipt', name: 'Orders go back', line: 'Confirmed chat orders are created in your store and take the stock off.' },
     ]}>
     <span slot="title">Sell from your store, <em>or a sheet</em></span>
-    <div class="app ch-store" data-ui="stores">
-      <ul class="ch-store-list">
-        <li class="is-on"><span class="ic"><Brand name="shopify" label="" size={18} /></span><span class="ch-name"><b>Shopify</b><small>In use</small></span><span class="tag tag--ok">Connected</span></li>
-        <li><span class="ic"><Brand name="woo" label="" size={18} /></span><span class="ch-name"><b>WooCommerce</b><small>Saved</small></span><span class="ch-use">Use again</span></li>
-        <li><span class="ic"><Brand name="googlesheets" label="" size={18} /></span><span class="ch-name"><b>Google Sheets</b><small>Paste a link</small></span><span class="ch-use">Connect</span></li>
+    <div class="app grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="stores">
+      <ul class="grid gap-0.5 [align-content:start] border-r border-r-line bg-bg p-2 [&_.brand]:size-[18px] max-[860px]:border-b max-[860px]:border-b-line max-[860px]:[border-right:0]">
+        <li class:list={[storeRow, 'bg-surface [box-shadow:0_0_0_1px_var(--line)]']}><span class="ic"><Brand name="shopify" label="" size={18} /></span><span class="min-w-0"><b class={nameB}>Shopify</b><small class={nameS}>In use</small></span><span class="tag tag--ok">Connected</span></li>
+        <li class={storeRow}><span class="ic"><Brand name="woo" label="" size={18} /></span><span class="min-w-0"><b class={nameB}>WooCommerce</b><small class={nameS}>Saved</small></span><span class={use}>Use again</span></li>
+        <li class={storeRow}><span class="ic"><Brand name="googlesheets" label="" size={18} /></span><span class="min-w-0"><b class={nameB}>Google Sheets</b><small class={nameS}>Paste a link</small></span><span class={use}>Connect</span></li>
       </ul>
-      <div class="ch-store-read">
+      <div class={pane}>
         <div class="mem-top"><b>Shopify</b><small>Changes arrive within seconds</small></div>
-        <div class="ch-store-can">
+        <div class="flex flex-wrap gap-1.5">
           <span class="chip chip--rule">Checks discount codes</span>
           <span class="chip chip--rule">Sends your checkout</span>
           <span class="chip chip--rule">Quotes delivery fees</span>
           <span class="chip chip--rule">Finds website orders</span>
         </div>
         <span class="k">Activity</span>
-        <ul class="ch-feed">
+        <ul>
           {activity.map((a) => (
-            <li><Icon name={a.icon} size={14} /><span>{a.text}</span><small>{a.at}</small></li>
+            <li class="grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-b-line py-[9px] text-[13.5px] text-text last:[border-bottom:0]"><Icon name={a.icon} size={14} class="text-accent" /><span>{a.text}</span><small class="font-mono text-[12px] leading-[normal] text-faint">{a.at}</small></li>
           ))}
         </ul>
       </div>

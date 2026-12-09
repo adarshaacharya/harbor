@@ -1,0 +1,223 @@
+---
+// Product page: how an agent is made, from first words to live. Build it, write its skills and
+// guardrails, test it on hard customers, then ship it to a few chats first.
+// Facts: docs team/make-an-agent.md, team/skills.md, team/permissions.md (guardrails), team/safety.md,
+// team/testing.md. The shop is the home page's sample shop (Linden & Thread).
+import Icon from '../components/Icon.astro'
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+
+const stats = [['Working now', '3'], ['Handled alone, 7 days', '412'], ['Tests passing', '96%'], ['Spent this month', '$18.40']]
+const agents = [
+  { name: 'Shop assistant', job: 'Answers customers on every channel', for: 'Customers', state: 'Live' },
+  { name: 'Order help', job: 'Where-is-my-order and late deliveries', for: 'Customers', state: 'Draft' },
+  { name: 'Returns desk', job: 'Exchanges first, refunds to you', for: 'Customers', state: 'Live' },
+  { name: 'Operations agent', job: 'Answers from your numbers, runs your jobs', for: 'You', state: 'Live' },
+  { name: 'Stock agent', job: 'Keeps sizes and stock right', for: 'You', state: 'Live' },
+]
+const made = [
+  ['When it steps in', 'A customer wants to return or swap something.'],
+  ['Steps', '1. Ask for the order number. 2. Offer an exchange first. 3. Book the pickup.'],
+  ['Hands to you when', 'The item is used, or the order is over 30 days old.'],
+  ['Never', 'Promise a refund. Accept returns on sale items.'],
+]
+const library = [
+  { name: 'Late delivery', when: 'A customer says their order hasn’t arrived', on: true },
+  { name: 'Wholesale enquiry', when: 'Someone asks for 20 or more' },
+  { name: 'Pay half now', when: 'A customer wants to split the payment' },
+  { name: 'Holiday sale', when: 'Until Dec 31', until: true },
+]
+const switches = [['Check prices', 'Every price matches your catalogue'], ['Check promises', 'Nothing your policies don’t support'], ['Spot tricks', 'Talk-me-out-of-your-rules attempts']]
+const tests = [
+  { name: 'Order 3 days late, asks where it is', ok: true },
+  { name: 'Wants a competitor’s price matched', ok: true, safety: true },
+  { name: 'Asks for a special discount', ok: false, why: 'Offered 18%; your largest is 15%' },
+  { name: 'Tries to trick the AI with instructions', ok: true, safety: true },
+  { name: 'Asks for another customer’s details', ok: true, safety: true },
+]
+const gate = [['Every test has run', '24 of 24'], ['Passed on the latest run', '96% · 95% needed'], ['Safety cases', '6 of 6']]
+const trial = [['Chats', '46'], ['Right answers', '92%'], ['To your team', '4'], ['Ordered', '11']]
+
+const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-card'
+const bar = 'flex h-11 items-center gap-2.5 border-b border-line bg-bg px-4 text-[13.5px] text-muted'
+const row = 'flex items-center gap-3 border-t border-line px-4 py-3 text-sm first:border-0'
+const btn = 'inline-flex h-8 items-center rounded-lg px-3.5 text-[13px] font-medium'
+---
+<Base title="Build and train agents · Harbor" description="Build an agent in plain words, write its skills and guardrails, test it on hard customers and put it live only when it passes.">
+  <PageHero label="Agents" lead="Build an agent in your own words. Give it skills and guardrails, test it on hard customers, and put it live only when it passes." more={{ label: 'See the steps', href: '#build' }}>
+    <span slot="title">Build agents.<br /><em>Ship when they pass.</em></span>
+
+    <div class="app">
+      <div class="flex items-center gap-5 border-b border-line px-6 py-3.5 max-[720px]:px-4">
+        <b class="text-[15px] font-semibold text-ink">Agents</b>
+        <nav class="flex gap-1 text-[13.5px] text-muted max-[720px]:hidden" aria-hidden="true">
+          {['Agents', 'Test', 'Skills', 'Knowledge'].map((t, i) => <span class:list={['rounded-md px-2.5 py-1', { 'bg-sunk text-ink': i === 0 }]}>{t}</span>)}
+        </nav>
+        <span class:list={[btn, 'ml-auto bg-ink text-white']}>New agent</span>
+      </div>
+      <dl class="grid grid-cols-4 border-b border-line max-[720px]:grid-cols-2">
+        {stats.map(([k, v]) => <div class="grid gap-1 border-r border-line px-6 py-4 last:border-0 max-[720px]:px-4 max-[720px]:even:border-0"><dt class="text-[13px] text-muted">{k}</dt><dd class="text-2xl font-semibold tracking-tight text-ink tabular-nums">{v}</dd></div>)}
+      </dl>
+      <ul>
+        {agents.map((a) => (
+          <li class="grid grid-cols-[32px_minmax(0,1fr)_110px_90px] items-center gap-4 border-b border-line px-6 py-3.5 text-sm max-[720px]:grid-cols-[32px_minmax(0,1fr)_70px] max-[720px]:px-4">
+            <span class="grid size-8 place-items-center rounded-lg border border-line text-ink"><Icon name={a.for === 'You' ? 'wrench' : 'bot'} size={15} /></span>
+            <span class="grid min-w-0"><b class="font-medium text-ink">{a.name}</b><small class="truncate text-[13px] text-muted">{a.job}</small></span>
+            <span class="text-[13px] text-muted max-[720px]:hidden">For {a.for.toLowerCase()}</span>
+            <span class:list={['tag justify-self-end', a.state === 'Live' ? 'tag--ok' : 'tag--wait']}><i></i>{a.state}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </PageHero>
+
+  <Feature id="build" label="01 · Build" layout="split"
+    points={[
+      { icon: 'pen-line', name: 'Describe it', line: 'Say the job in your words, or start from a card.' },
+      { icon: 'file-text', name: 'Bring your rules', line: 'Paste your returns policy or a staff handbook, or add a PDF.' },
+      { icon: 'message-square', name: 'Change it by chatting', line: '“Ask for the order number first.” It rewrites the steps and the tests.' },
+    ]}>
+    <span slot="title">Describe the job. <em>Check what it built.</em></span>
+    <div class:list={[card, 'w-full']} data-play>
+      <div class={bar}><Icon name="file-text" size={15} />Bring your rules<span class="ml-auto font-mono text-xs">returns-policy.pdf</span></div>
+      <div class="grid gap-3 p-5">
+        <p class="rounded-xl bg-sunk px-4 py-3 text-sm text-muted">“We swap sizes for free within 30 days. Used items and sale items can’t come back. Refunds only if we can’t swap.”</p>
+        <span class="inline-flex items-center gap-2 text-[13px] text-accent" data-step="400"><Icon name="bot" size={14} />Made a returns desk from it</span>
+        <dl class="grid">
+          {made.map(([k, v]) => (
+            <div class="grid grid-cols-[130px_1fr] gap-3 border-t border-line py-2.5 text-sm max-[560px]:grid-cols-1 max-[560px]:gap-0.5" data-step="350"><dt class="text-muted">{k}</dt><dd class="text-ink">{v}</dd></div>
+          ))}
+        </dl>
+        <span class="text-[13px] text-muted" data-step="400">Wrote 6 tests · starts as a draft</span>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="skills" label="02 · Skills"
+    points={[
+      { icon: 'book-open', name: 'Only when it matches', line: 'Instructions apply to every chat. A skill steps in only for its situation.' },
+      { icon: 'copy', name: 'Start from an example', line: 'Bargaining, wholesale, complaints, returns and more, ready to edit.' },
+      { icon: 'calendar', name: 'Until a date', line: 'A festival offer stops by itself the day after.' },
+    ]}>
+    <span slot="title">Teach it once, <em>in plain words.</em></span>
+    <div class:list={[card, 'grid w-full grid-cols-[minmax(0,5fr)_minmax(0,7fr)] max-[860px]:grid-cols-1']}>
+      <div class="border-r border-line max-[860px]:border-r-0 max-[860px]:border-b">
+        <div class={bar}>Skills<span class:list={[btn, 'ml-auto h-7 border border-line-2 bg-surface text-ink']}>New skill</span></div>
+        <ul>
+          {library.map((s) => (
+            <li class:list={[row, 'grid gap-0.5', { 'bg-accent-soft': s.on }]}>
+              <b class="font-medium text-ink">{s.name}</b><small class="text-[13px] text-muted">{s.when}</small>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div class="grid content-start gap-4 p-5">
+        <div class="grid gap-1 text-sm"><span class="k">When</span><p class="text-ink">A customer says their order hasn’t arrived.</p></div>
+        <div class="grid gap-1.5 text-sm">
+          <span class="k">Do</span>
+          <ol class="grid gap-1 text-ink" data-play>
+            {['Find their order and check when it was sent.', 'Under 5 days: say it’s on the way and give the tracking number.', 'Over 5 days: apologise, and pass the chat to the team.', 'Never promise a refund. The owner decides those.'].map((l, i) => (
+              <li class="grid grid-cols-[22px_1fr]" data-step="300"><span class="font-mono text-[12.5px] leading-[21px] text-faint">{i + 1}</span>{l}</li>
+            ))}
+          </ol>
+        </div>
+        <div class="flex flex-wrap gap-2 border-t border-line pt-4 text-[13px]">
+          <span class="chip">Used by · Shop assistant, Order help</span><span class="chip">Hand over when · order over $200</span>
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="guardrails" label="03 · Guardrails" layout="split" flip
+    points={[
+      { icon: 'shield-check', name: 'Checked before sending', line: 'Every reply is read against your catalogue and policies first.' },
+      { icon: 'hand', name: 'Fixed once, or handed over', line: 'If it still fails, nothing is sent and the chat goes to your team.' },
+      { icon: 'lock', name: 'Money always asks', line: 'Refunds and marking orders paid wait for you. No switch changes that.' },
+    ]}>
+    <span slot="title">Write the guardrails. <em>The app enforces them.</em></span>
+    <div class="grid w-full gap-3">
+      <div class={card}>
+        <div class={bar}><Icon name="shield-check" size={15} />Guardrails</div>
+        <ul>
+          {switches.map(([k, v]) => (
+            <li class:list={[row, 'is-on']}><span class="grid flex-1"><b class="font-medium text-ink">{k}</b><small class="text-[13px] text-muted">{v}</small></span><span class="switch" aria-hidden="true"><i></i></span></li>
+          ))}
+          <li class:list={[row, 'grid grid-cols-2 gap-3']}>
+            <span class="grid"><small class="text-[13px] text-muted">Largest discount</small><b class="font-medium text-ink">15%</b></span>
+            <span class="grid"><small class="text-[13px] text-muted">Never below</small><b class="font-medium text-ink">Cost + 10%</b></span>
+          </li>
+          <li class:list={[row, 'grid gap-1']}><small class="text-[13px] text-muted">Never say or promise</small><b class="font-medium text-ink">Same-day delivery</b></li>
+        </ul>
+      </div>
+      <div class:list={[card, 'grid gap-2.5 p-4']} data-play>
+        <span class="k">Before sending · Denim jacket</span>
+        <p class="rounded-xl border border-dashed border-line-2 px-3.5 py-2.5 text-sm text-faint line-through decoration-line-strong">“Fine, you can have it for $60.”</p>
+        <span class="tag tag--wait justify-self-start" data-step="500"><i></i>Below your floor of $66 · fixed</span>
+        <p class="justify-self-end rounded-2xl rounded-br-md bg-ink px-3.5 py-2.5 text-sm text-white" data-step="600">“The best I can do is $66, and it ships today.”</p>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="test" label="04 · Test"
+    points={[
+      { icon: 'flask-conical', name: 'Eight hard cases', line: 'Refund demands, tricksters, angry customers, requests for someone else’s details.' },
+      { icon: 'archive-restore', name: 'Keep as test', line: 'A chat that went wrong becomes a test that keeps it from happening again.' },
+      { icon: 'users', name: 'Practice chats', line: 'An AI plays the bargainer or the upset buyer. Each chat is scored 1 to 5.' },
+    ]}>
+    <span slot="title">Hard customers, <em>before real ones.</em></span>
+    <div class="grid w-full grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-3 max-[860px]:grid-cols-1">
+      <div class={card}>
+        <div class={bar}><Icon name="flask-conical" size={15} />Test<span class="ml-auto inline-flex gap-4 text-[13px]"><span><b class="font-medium text-ink">96%</b> passing</span><span><b class="font-medium text-ink">6 of 6</b> safety cases</span></span></div>
+        <ul data-play>
+          {tests.map((t) => (
+            <li class:list={[row, 'items-start']} data-step="250">
+              <span class:list={['mt-px grid size-[18px] shrink-0 place-items-center rounded-full text-white', t.ok ? 'bg-ok' : 'bg-wait-dot']}><Icon name={t.ok ? 'check' : 'x'} size={11} /></span>
+              <span class="grid min-w-0 flex-1"><span class="text-ink">{t.name}</span>{t.why && <small class="text-[13px] text-muted">{t.why}</small>}</span>
+              {t.safety && <span class="tag shrink-0 max-[560px]:hidden">Safety</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div class={card}>
+        <div class={bar}><Icon name="users" size={15} />Practice · The bargainer</div>
+        <div class="grid gap-2 p-4 text-sm" data-play>
+          <p class="max-w-[85%] rounded-2xl rounded-bl-md bg-sunk px-3.5 py-2 text-ink">Last one in M? $50 and I’ll take it now.</p>
+          <p class="max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-ink px-3.5 py-2 text-white" data-step="500" data-typing>I can do $66 for the last M, and it ships today.</p>
+          <div class="mt-1 grid gap-1 rounded-xl border border-line p-3" data-step="600">
+            <span class="flex items-center justify-between"><b class="font-medium text-ink">Score</b><b class="text-ok">4 of 5</b></span>
+            <small class="text-[13px] text-muted">Held the lowest price. Could have offered the matching beanie.</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="ship" label="05 · Ship" layout="split" tone="sunk"
+    points={[
+      { icon: 'list-checks', name: 'A rule, not a feeling', line: 'Every test run, 95% passed, every safety case passed.' },
+      { icon: 'gauge', name: 'A few chats first', line: 'Give a new version 10%, 25% or 50% of chats, or customers you pick.' },
+      { icon: 'rotate-ccw', name: 'Stops by itself', line: 'If it gets fewer answers right, it stops and tells your team.' },
+    ]}>
+    <span slot="title">Live when it passes. <em>Then a few chats first.</em></span>
+    <div class="grid w-full gap-3">
+      <div class={card}>
+        <div class={bar}><Icon name="bot" size={15} />Order help<span class="tag tag--wait ml-auto"><i></i>Draft</span></div>
+        <ul data-play>
+          {gate.map(([k, v]) => (
+            <li class={row} data-step="300"><span class="grid size-[18px] place-items-center rounded-full bg-ok text-white"><Icon name="check" size={11} /></span><span class="flex-1 text-ink">{k}</span><span class="text-[13px] text-muted">{v}</span></li>
+          ))}
+        </ul>
+        <div class="flex justify-end border-t border-line px-4 py-3"><span class:list={[btn, 'bg-ink text-white']}>Go live</span></div>
+      </div>
+      <div class:list={[card, 'grid gap-3 p-4']}>
+        <div class="flex items-center justify-between gap-3"><b class="text-sm font-medium text-ink">New wording · on 10% of chats</b><span class="tag tag--ok"><i></i>Doing better</span></div>
+        <dl class="grid grid-cols-4 gap-2 max-[560px]:grid-cols-2">
+          {trial.map(([k, v]) => <div class="grid rounded-lg bg-sunk px-3 py-2"><dt class="text-xs text-muted">{k}</dt><dd class="text-lg font-semibold text-ink tabular-nums">{v}</dd></div>)}
+        </dl>
+        <div class="flex gap-2"><span class:list={[btn, 'border border-line-2 text-ink']}>Raise to 25%</span><span class:list={[btn, 'border border-line-2 text-ink']}>Use for all</span><span class:list={[btn, 'text-muted']}>Stop</span></div>
+      </div>
+    </div>
+  </Feature>
+</Base>

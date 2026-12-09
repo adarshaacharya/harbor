@@ -1,0 +1,112 @@
+---
+// Product page: Shop page, for shops with no website. Facts: docs grow/shop-page.md, run/ask.md
+// (found by Google and ChatGPT, undo), sell/loyalty.md (reviews). Sample shop: Linden & Thread.
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
+import Logo from '../components/Logo.astro'
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+
+const items = [
+  ['Denim jacket', '$78', '3 left in M', '/photos/denim-jacket.jpg'],
+  ['Court sneaker', '$84', 'In stock', '/photos/sneakers.jpg'],
+  ['The linen edit', 'From $48', 'Back in L', '/photos/boutique.jpg'],
+  ['Court sneaker · 2 pairs', '$150', 'In stock', '/photos/sneakers.jpg'],
+]
+const missing = [['Wool beanie', 'No photo'], ['Slip dress · Black', 'No description'], ['Gift card', 'No category']]
+const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-card'
+const btn = 'inline-flex h-8 items-center rounded-lg px-3.5 text-[13px] font-medium'
+---
+<Base title="Shop page · Harbor" description="No website? One link for your Instagram or Facebook bio: your products, prices and stock, where every button opens a chat.">
+  <PageHero label="Shop page" lead="One link for your Instagram or Facebook bio. Your products, prices and stock, and every button opens a chat where the AI takes the order." more={{ label: 'See how it’s found', href: '#found' }}>
+    <span slot="title">No website?<br /><em>One link is enough.</em></span>
+    <div class="relative mx-auto flex w-[min(1060px,100%-2*var(--side))] items-start justify-center gap-10 max-[860px]:gap-0">
+      <div class="mt-16 grid w-[260px] content-start gap-3 max-[860px]:hidden">
+        <div class:list={[card, 'grid gap-2 p-4']}>
+          <span class="flex items-center gap-2 text-[13px] font-semibold text-ink"><Brand name="instagram" label="" size={15} />lindenandthread</span>
+          <p class="text-[13px] text-text">Small-batch denim and linen 🌿 Berlin<br /><u class="text-[#00376b]">shop.lindenandthread.com/shop</u></p>
+        </div>
+        <div class:list={[card, 'grid justify-items-center gap-2 p-4']}><Icon name="qr-code" size={64} /><small class="text-xs text-muted">QR for your counter</small></div>
+      </div>
+      <div class="w-[320px] max-w-full shrink-0 translate-y-10 rounded-[40px] rounded-b-none border border-b-0 border-line bg-[#111] p-2.5 pb-0 shadow-float">
+        <div class="h-[560px] overflow-hidden rounded-t-[32px] bg-bg">
+          <div class="grid justify-items-center gap-1.5 px-4 pt-10 pb-4 text-center">
+            <span class="grid size-12 place-items-center rounded-full bg-ink text-white [&>svg]:size-6"><Logo /></span>
+            <b class="text-base font-semibold text-ink">Linden &amp; Thread</b>
+            <small class="text-xs text-muted">Small-batch denim and linen, made to last.</small>
+            <span class="text-xs text-ink">★ 4.8 · 126 reviews</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 px-3">
+            {items.map(([n, p, s, img]) => (
+              <div class="grid gap-1 rounded-xl border border-line bg-surface p-1.5 text-[12px]">
+                <img class="h-24 w-full rounded-lg object-cover" src={img} alt="" width="130" height="96" />
+                <b class="truncate px-1 font-medium text-ink">{n}</b>
+                <span class="flex justify-between px-1"><span class="text-ink">{p}</span><span class="text-muted">{s}</span></span>
+                <span class="mt-0.5 flex h-7 items-center justify-center gap-1 rounded-md bg-[#25d366] text-[11.5px] font-medium text-white"><Brand name="whatsapp" label="" size={12} />Order</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div class="mt-16 grid w-[260px] content-start gap-3 max-[860px]:hidden" data-play>
+        <div class:list={[card, 'grid gap-1.5 p-4 text-[13px]']} data-step="800">
+          <span class="flex items-center gap-2 font-medium text-ink"><Brand name="whatsapp" label="" size={14} />New chat</span>
+          <p class="rounded-lg bg-sunk px-3 py-2 text-text">“Hi! I’d like to order the Denim jacket ($78).”</p>
+          <span class="text-muted">The AI takes it from here.</span>
+        </div>
+      </div>
+    </div>
+  </PageHero>
+
+  <Feature id="arrange" label="Arrange it" layout="split"
+    points={[
+      { icon: 'message-circle', name: 'Just ask', line: '“Put the new arrivals first.” “Hide sale items.” “Write a short intro.”' },
+      { icon: 'check', name: 'Approve each change', line: 'Every change comes as a card first.' },
+      { icon: 'undo-2', name: 'Undo for 7 days', line: 'Changed your mind? Put it back.' },
+    ]}>
+    <span slot="title">No page builder. <em>Just ask.</em></span>
+    <div class:list={[card, 'grid w-full gap-3 p-5']} data-play>
+      <p class="max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-ink px-3.5 py-2.5 text-sm text-white">Put the linen first and hide the sale items</p>
+      <div class="grid gap-2.5 rounded-xl border border-line p-4" data-step="600">
+        <div class="flex items-center justify-between"><b class="text-sm font-semibold text-ink">Shop page · 2 changes</b><span class="tag tag--wait"><i></i>Waiting for you</span></div>
+        <ul class="grid text-sm">
+          <li class="flex items-center gap-2 border-t border-line py-2 text-ink"><Icon name="arrow-right" size={13} />Linen moves to the top (6 products)</li>
+          <li class="flex items-center gap-2 border-t border-line py-2 text-ink"><Icon name="eye-off" size={13} />Hide 4 sale items</li>
+        </ul>
+        <div class="flex gap-2"><span class:list={[btn, 'bg-ink text-white']}>Approve</span><span class:list={[btn, 'border border-line-2 text-ink']}>Decline</span></div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="found" label="Found" layout="split" flip
+    points={[
+      { icon: 'search', name: 'Ready for search', line: 'The product details Google and AI shopping assistants read, with a sitemap.' },
+      { icon: 'store', name: 'A Merchant Center feed', line: 'Copy the link from Settings and add it to Google.' },
+      { icon: 'list-checks', name: 'What’s missing', line: 'Products without a photo, description or category, with fixes on cards.' },
+    ]}>
+    <span slot="title">Found by Google <em>and ChatGPT.</em></span>
+    <div class:list={[card, 'grid w-full gap-3 p-5']}>
+      <p class="max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-ink px-3.5 py-2.5 text-sm text-white">Can Google and ChatGPT find my products?</p>
+      <p class="flex items-center gap-2 text-sm text-ink"><Icon name="bot" size={15} />Mostly. 3 products need a fix first:</p>
+      <ul class="rounded-xl border border-line">
+        {missing.map(([n, why]) => <li class="flex items-center justify-between gap-3 border-b border-line px-3.5 py-2.5 text-sm last:border-0"><span class="text-ink">{n}</span><span class="tag tag--wait"><i></i>{why}</span></li>)}
+      </ul>
+      <span class:list={[btn, 'justify-self-start border border-line-2 text-ink']}>Fix these</span>
+    </div>
+  </Feature>
+
+  <Feature id="when" label="Who it’s for" tone="sunk"
+    points={[
+      { icon: 'message-square', name: 'Social-only shops', line: 'You sell on Instagram and WhatsApp and have no website.' },
+      { icon: 'star', name: 'Reviews show', line: 'Reviews of 4 stars or more appear on the page.' },
+      { icon: 'plug', name: 'Have Shopify or Woo?', line: 'You don’t need it. Your store is your shop window.' },
+    ]}>
+    <span slot="title">For shops that <em>live in chats.</em></span>
+    <div class="flex flex-wrap justify-center gap-3">
+      {[['whatsapp', 'WhatsApp'], ['messenger', 'Messenger']].map(([b, l]) => <span class:list={[card, 'flex items-center gap-2.5 px-5 py-4 text-[15px] font-medium text-ink']}><Brand name={b} label="" size={20} />Buttons open {l}</span>)}
+      <span class:list={[card, 'flex items-center gap-2.5 px-5 py-4 text-[15px] font-medium text-ink']}><Icon name="globe" size={19} />Or the website chat</span>
+    </div>
+  </Feature>
+</Base>

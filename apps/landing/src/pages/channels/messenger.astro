@@ -1,0 +1,75 @@
+---
+// Channel page: Messenger. Facts: docs channels/messenger.md, grow/posts.md (comments), sell/follow-ups.md.
+// Sample shop: Linden & Thread.
+import Icon from '../../components/Icon.astro'
+import Connect from '../../components/channel/Connect.astro'
+import Others from '../../components/channel/Others.astro'
+import Phone from '../../components/channel/Phone.astro'
+import Feature from '../../components/page/Feature.astro'
+import PageHero from '../../components/page/PageHero.astro'
+import { theme } from '../../data/channelTheme'
+import Base from '../../layouts/Base.astro'
+import '../../styles/product.css'
+
+const t = theme.messenger
+const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-card'
+---
+<Base title="Messenger · Harbor" description="Your Facebook Page's messages and comments in one inbox, answered by AI with quick replies and payment links.">
+  <PageHero label="Messenger" lead="Messages to your Facebook Page and comments on its posts, in the same inbox as everything else." more={{ label: 'Set it up', href: '#setup' }}>
+    <span slot="title">Your Facebook Page,<br /><em>answered.</em></span>
+    <div class="relative mx-auto flex w-[min(1060px,100%-2*var(--side))] justify-center gap-10 max-[860px]:gap-0">
+      <Phone of="messenger" sub="Typically replies instantly" class="translate-y-10 rounded-b-none border-b-0">
+        <p class:list={[t.me, 'max-w-[78%] px-3 py-2']}>Is the linen shirt back? I wanted it in L last month</p>
+        <p class:list={[t.them, 'max-w-[78%] px-3 py-2']} data-step="700">It is! Back in L since this morning, $48. Want one?</p>
+        <div class="flex flex-wrap gap-1.5 self-end" data-step="400">
+          {['Yes please', 'Other colours'].map((c) => <span class:list={[t.chip, 'rounded-full px-3 py-1.5 text-xs font-medium']}>{c}</span>)}
+        </div>
+        <p class:list={[t.me, 'max-w-[78%] px-3 py-2']} data-step="800">Yes please</p>
+        <p class:list={[t.them, 'max-w-[78%] px-3 py-2']} data-step="700">Here’s your link to pay: <u>pay.lindenandthread.com/4851</u></p>
+      </Phone>
+      <div class="mt-16 grid w-[280px] content-start gap-3 max-[860px]:hidden" data-play>
+        <div class:list={[card, 'grid gap-1 p-4']} data-step="600"><span class="tag tag--work justify-self-start"><i></i>Follow-up</span><b class="text-sm font-medium text-ink">Daniel asked to hear when it’s back</b><small class="text-[13px] text-muted">Told him this morning</small></div>
+        <div class:list={[card, 'grid gap-1 p-4']} data-step="2600"><span class="tag tag--ok justify-self-start"><i></i>Paid</span><b class="text-sm font-medium text-ink">Order #4851 · $48</b><small class="text-[13px] text-muted">Linen shirt · L · Messenger</small></div>
+      </div>
+    </div>
+  </PageHero>
+
+  <Feature id="comments" label="Page comments" layout="split"
+    points={[
+      { icon: 'message-square', name: 'Comments arrive too', line: 'From your Page’s posts, next to the messages.' },
+      { icon: 'message-circle', name: 'Into a chat', line: '“How much?” under a post can open a private chat by itself.' },
+      { icon: 'list-checks', name: 'Quick replies', line: 'Up to 13 buttons under a message, one tap to answer.' },
+    ]}>
+    <span slot="title">Posts that <em>start sales.</em></span>
+    <div class:list={[card, 'w-full']}>
+      <div class="flex items-center gap-2.5 border-b border-line px-4 py-3">
+        <span class="grid size-8 place-items-center rounded-full bg-ink text-xs font-semibold text-white">LT</span>
+        <span class="grid text-sm"><b class="font-semibold text-ink">Linden &amp; Thread</b><small class="text-xs text-muted">2h · Linen is back 🌿</small></span>
+      </div>
+      <img class="h-40 w-full object-cover" src="/photos/boutique.jpg" alt="The shop's clothes on a rail" width="520" height="160" />
+      <ul class="grid gap-2.5 p-4 text-sm">
+        <li class="grid gap-1"><span><b class="font-semibold text-ink">Grace Kim</b> <span class="text-text">How much for the shirt?</span></span><span class="flex items-center gap-1.5 text-[13px] text-muted"><Icon name="reply" size={13} />Linden &amp; Thread · Sent you a message!</span></li>
+        <li class="flex items-center gap-2"><span class="flex-1"><b class="font-semibold text-ink">Omar Haddad</b> <span class="text-text">Do you deliver to Hamburg?</span></span><span class="tag tag--ok"><i></i>New chat</span></li>
+      </ul>
+    </div>
+  </Feature>
+
+  <Feature id="setup" label="Set up" layout="split" flip tone="sunk"
+    points={[
+      { icon: 'store', name: 'A Page you manage', line: 'Connect it in your own Meta app.' },
+      { icon: 'clock', name: 'A strict 24 hours', line: 'After a day of silence, nothing can be sent until they write again.' },
+      { icon: 'key-round', name: 'One app secret', line: 'Already connected WhatsApp or Instagram? It’s reused.' },
+    ]}>
+    <span slot="title">Your Page. <em>Your Meta app.</em></span>
+    <Connect title="Connect Messenger" brand="messenger" status="Connected · Linden & Thread Page"
+      fields={[
+        ['Callback URL', 'https://shop.lindenandthread.com/webhooks/messenger', 'copy'],
+        ['Verify token', 'lt-c3e81f07', 'copy'],
+        ['Facebook Page ID', '104882219335710'],
+        ['Access token', '', 'secret'],
+        ['App secret', 'Saved, ending 1234', 'saved'],
+      ]} />
+  </Feature>
+
+  <Others current="messenger" />
+</Base>

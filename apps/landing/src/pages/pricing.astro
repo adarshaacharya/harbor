@@ -7,7 +7,6 @@ import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
-import '../styles/pages/pricing.css'
 
 // A small shop's month on a low-cost model: about $0.002 a reply.
 const byJob = [
@@ -24,6 +23,16 @@ const agents = [
   { name: 'Operations agent', v: 0.76, cap: 2 },
 ]
 
+const card = 'grid content-start gap-2 rounded-(--r-lg) border border-line bg-surface p-6 max-[860px]:grid-cols-[auto_minmax(0,1fr)] max-[860px]:gap-x-4 max-[860px]:p-5 max-[560px]:grid-cols-[minmax(0,1fr)]'
+const tile = 'tile mb-2 max-[860px]:m-0 max-[860px]:row-[span_3] max-[560px]:row-auto'
+const amt = 'flex items-baseline gap-2 text-[34px] font-semibold leading-[1.15] tracking-[-.03em] text-ink tabular-nums max-[560px]:text-[28px]'
+const per = 'text-[14px] font-normal tracking-[0] text-muted'
+const cardP = 'text-[15px] text-text'
+const exDt = 'font-mono text-[11.5px] font-medium leading-[normal] uppercase tracking-[.05em] text-faint'
+const exDd = 'whitespace-nowrap text-[15px] text-ink'
+const kvBox = 'rounded-[10px] border border-line px-3 py-2.5'
+const mono = 'font-mono text-[13px] font-medium leading-[normal] text-right text-ink'
+
 const faq = [
   ['Is it really free?', 'Yes. One edition with every feature, under the AGPL licence. No per-seat, per-chat or per-order price, and no commission on sales.'],
   ['What will the AI cost me?', 'About a fifth of a cent per reply on a low-cost model. A small shop should expect a single-digit dollar bill a month.'],
@@ -36,7 +45,7 @@ const faq = [
   <PageHero label="Pricing" lead="Harbor costs nothing. You pay a small server and your AI provider directly, and set the limit." more={{ label: 'See the two bills', href: '#bills' }}>
     <span slot="title">Free, <em>with every feature</em></span>
 
-    <div class="app price-use" data-ui="usage">
+    <div class="app" data-ui="usage">
       <div class="pa-top">
         <b>Models, keys &amp; usage</b>
         <nav class="pa-tabs" aria-hidden="true"><span>Models</span><span>Keys</span><span class="is-on">Usage</span></nav>
@@ -47,51 +56,51 @@ const faq = [
         <div><dt>Replies sent</dt><dd>2,140</dd></div>
         <div><dt>Per reply</dt><dd>$0.002</dd></div>
       </dl>
-      <div class="price-use-body">
+      <div class="grid gap-3.5 px-6 pt-5 pb-6 max-[560px]:p-4">
         <span class="k">By job</span>
-        <ul class="cost-rows price-rows">
+        <ul class="cost-rows">
           {byJob.map((j) => (
-            <li><span>{j.name}</span><span class="bar"><i style={`--w: ${(j.v / byJob[0].v) * 100}%`}></i></span><b>${j.v.toFixed(2)}</b></li>
+            <li class="grid-cols-[170px_minmax(0,1fr)_56px] max-[560px]:grid-cols-[120px_minmax(0,1fr)_48px]"><span>{j.name}</span><span class="bar"><i style={`--w: ${(j.v / byJob[0].v) * 100}%`}></i></span><b>${j.v.toFixed(2)}</b></li>
           ))}
         </ul>
       </div>
     </div>
   </PageHero>
 
-  <section class="price-bills" id="bills" aria-labelledby="bills-h">
+  <section id="bills" aria-labelledby="bills-h">
     <div class="wrap">
       <div class="head">
         <Eyebrow label="What you pay" />
         <h2 id="bills-h">Two small bills, <em>paid directly</em></h2>
         <p class="lead">No licence, subscription or per-seat price. No charge per chat and no commission on sales.</p>
       </div>
-      <ul class="price-cards" data-visual>
-        <li>
-          <span class="tile"><Icon name="code" size={22} /></span>
+      <ul class="grid grid-cols-3 gap-(--gutter) max-[860px]:grid-cols-[minmax(0,1fr)] max-[860px]:gap-3" data-visual>
+        <li class={card}>
+          <span class={tile}><Icon name="code" size={22} /></span>
           <span class="k">Harbor</span>
-          <b class="price-amt">$0</b>
-          <p>Every feature, for your whole team.</p>
+          <b class={amt}>$0</b>
+          <p class={cardP}>Every feature, for your whole team.</p>
         </li>
-        <li>
-          <span class="tile"><Icon name="server" size={22} /></span>
+        <li class={card}>
+          <span class={tile}><Icon name="server" size={22} /></span>
           <span class="k">A server</span>
-          <b class="price-amt">$5–12<small>a month</small></b>
-          <p>A small rented server with 2 GB of memory.</p>
+          <b class={amt}>$5–12<small class={per}>a month</small></b>
+          <p class={cardP}>A small rented server with 2 GB of memory.</p>
         </li>
-        <li>
-          <span class="tile"><Icon name="bot" size={22} /></span>
+        <li class={card}>
+          <span class={tile}><Icon name="bot" size={22} /></span>
           <span class="k">AI, by use</span>
-          <b class="price-amt">$0.002<small>a reply</small></b>
-          <p>Paid to your AI provider. Measured on a low-cost model.</p>
+          <b class={amt}>$0.002<small class={per}>a reply</small></b>
+          <p class={cardP}>Paid to your AI provider. Measured on a low-cost model.</p>
         </li>
       </ul>
-      <div class="price-example" data-visual>
-        <p><b>An example.</b> A boutique selling on Instagram and WhatsApp, a few hundred chats a month.</p>
-        <dl>
-          <div><dt>Server</dt><dd>about $6</dd></div>
-          <div><dt>AI</dt><dd>about $2–8</dd></div>
-          <div><dt>Harbor</dt><dd>$0</dd></div>
-          <div class="is-total"><dt>A month</dt><dd>about $8–14</dd></div>
+      <div class="mt-(--gutter) grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-10 gap-y-4 rounded-(--r-lg) bg-sunk px-6 py-5 max-[860px]:grid-cols-[minmax(0,1fr)] max-[560px]:p-[18px]" data-visual>
+        <p class="max-w-[30em] text-[15px] text-text"><b class="font-medium text-ink">An example.</b> A boutique selling on Instagram and WhatsApp, a few hundred chats a month.</p>
+        <dl class="flex gap-7 max-[560px]:grid max-[560px]:grid-cols-[1fr_1fr] max-[560px]:gap-3">
+          <div><dt class={exDt}>Server</dt><dd class={exDd}>about $6</dd></div>
+          <div><dt class={exDt}>AI</dt><dd class={exDd}>about $2–8</dd></div>
+          <div><dt class={exDt}>Harbor</dt><dd class={exDd}>$0</dd></div>
+          <div class="border-l border-line-2 pl-7 max-[560px]:border-l-0 max-[560px]:pl-0"><dt class={exDt}>A month</dt><dd class={`${exDd} font-semibold`}>about $8–14</dd></div>
         </dl>
       </div>
     </div>
@@ -104,29 +113,29 @@ const faq = [
       { icon: 'message-circle', name: '$1 a chat a day', line: 'Then the chat goes to a person, so one chat can’t run up the bill.' },
     ]}>
     <span slot="title">Any model, <em>your limit</em></span>
-    <div class="app price-lim" data-ui="limits">
+    <div class="app grid gap-3 px-[22px] pt-5 pb-[22px] max-[560px]:p-4" data-ui="limits">
       <div class="mem-top"><b>Usage limits</b><small>Linden &amp; Thread</small></div>
       <div class="cost-total"><b>${spent.toFixed(2)}</b><small>of $10 this month</small><span class="bar"><i style={`--w: ${spent * 10}%`}></i></span></div>
-      <dl class="price-kv">
-        <div><dt>When it’s reached</dt><dd>Pause the extras</dd></div>
-        <div><dt>Customer chats</dt><dd>The AI keeps answering</dd></div>
+      <dl class="grid grid-cols-[1fr_1fr] gap-2 max-[560px]:grid-cols-[minmax(0,1fr)]">
+        <div class={kvBox}><dt class="text-[12px] text-muted">When it’s reached</dt><dd class="text-[14px] font-medium text-ink">Pause the extras</dd></div>
+        <div class={kvBox}><dt class="text-[12px] text-muted">Customer chats</dt><dd class="text-[14px] font-medium text-ink">The AI keeps answering</dd></div>
       </dl>
       <span class="k">Each agent</span>
-      <ul class="price-agents">
+      <ul class="grid gap-2.5">
         {agents.map((a) => (
-          <li><span>{a.name}</span><span class="bar"><i style={`--w: ${(a.v / a.cap) * 100}%`}></i></span><b>${a.v.toFixed(2)} of ${a.cap}</b></li>
+          <li class="grid grid-cols-[130px_minmax(0,1fr)_auto] items-center gap-3 text-[13.5px] max-[560px]:grid-cols-[110px_minmax(0,1fr)_auto]"><span>{a.name}</span><span class="bar"><i style={`--w: ${(a.v / a.cap) * 100}%`}></i></span><b class={mono}>${a.v.toFixed(2)} of ${a.cap}</b></li>
         ))}
       </ul>
     </div>
   </Feature>
 
-  <section class="price-faq" id="faq" aria-labelledby="faq-h">
+  <section id="faq" aria-labelledby="faq-h">
     <div class="wrap">
       <div class="head">
         <Eyebrow label="Questions" />
         <h2 id="faq-h">Questions, <em>answered</em></h2>
       </div>
-      <div class="faq">
+      <div class="faq mt-0">
         {faq.map(([q, a]) => <details><summary>{q}<Icon name="arrow-right" size={16} /></summary><p set:html={a} /></details>)}
       </div>
     </div>

@@ -1,0 +1,107 @@
+---
+// Channel page: WhatsApp. Facts: docs channels/whatsapp.md, grow/broadcasts.md, sell/payments.md (links).
+// Sample shop: Linden & Thread.
+import Icon from '../../components/Icon.astro'
+import Connect from '../../components/channel/Connect.astro'
+import Others from '../../components/channel/Others.astro'
+import Phone from '../../components/channel/Phone.astro'
+import Feature from '../../components/page/Feature.astro'
+import PageHero from '../../components/page/PageHero.astro'
+import { theme } from '../../data/channelTheme'
+import Base from '../../layouts/Base.astro'
+import '../../styles/product.css'
+
+const t = theme.whatsapp
+const cards = [['Court sneaker', '$84', '/photos/sneakers.jpg'], ['Denim jacket', '$78', '/photos/denim-jacket.jpg'], ['Court sneaker · Black', '$84', '/photos/sneakers.jpg']]
+const templates = [['order_shipped', 'Utility', 'Approved', 'ok'], ['back_in_stock', 'Marketing', 'Approved', 'ok'], ['winter_sale', 'Marketing', 'In review', 'wait']]
+const results = [['Delivered', '232'], ['Read', '198'], ['Replies', '41'], ['Sold', '$1,108']]
+const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-card'
+---
+<Base title="WhatsApp · Harbor" description="Sell on WhatsApp with product cards, buttons and payment links, answered by AI on your own business number.">
+  <PageHero label="WhatsApp" lead="Product cards, buttons and payment links in the app your customers already use. The AI answers on your own business number." more={{ label: 'Set it up', href: '#setup' }}>
+    <span slot="title">Sell where they<br /><em>already chat.</em></span>
+    <div class="relative mx-auto flex w-[min(1060px,100%-2*var(--side))] justify-center gap-10 pb-0 max-[860px]:gap-0">
+      <Phone of="whatsapp" class="translate-y-10 rounded-b-none border-b-0">
+        <p class:list={[t.me, 'max-w-[82%] px-2.5 py-1.5']}>Hi! Do you have the court sneaker in 42?</p>
+        <div class:list={[t.them, 'grid max-w-[82%] gap-1.5 p-1']} data-step="600">
+          <img class="h-28 w-full rounded-md object-cover" src="/photos/sneakers.jpg" alt="White court sneakers" width="220" height="112" />
+          <span class="px-1.5">Yes, 2 left in 42. <b class="font-semibold">$84</b>, ships today.</span>
+          <span class="border-t border-[#e9edef] pt-1.5 text-center font-medium text-[#027eb5]">Order now</span>
+        </div>
+        <p class:list={[t.me, 'max-w-[82%] px-2.5 py-1.5']} data-step="700">Order now</p>
+        <p class:list={[t.them, 'max-w-[82%] px-2.5 py-1.5']} data-step="700">Here’s your link to pay $84: <u class="text-[#027eb5]">pay.lindenandthread.com/4834</u></p>
+        <p class="self-center rounded-md bg-[#fff3c4] px-2.5 py-1 text-[11.5px] text-[#54656f]" data-step="900">Paid ✓ · Order #4834</p>
+      </Phone>
+      <div class="mt-16 grid w-[280px] content-start gap-3 max-[860px]:hidden" data-play>
+        <div class:list={[card, 'grid gap-1 p-4']} data-step="1800"><span class="tag tag--ok justify-self-start"><i></i>Paid</span><b class="text-sm font-medium text-ink">Order #4834 · $84</b><small class="text-[13px] text-muted">Court sneaker · 42 · WhatsApp</small></div>
+        <div class:list={[card, 'grid gap-1 p-4']} data-step="500"><span class="text-[13px] text-muted">Number</span><b class="text-sm font-medium text-ink">Quality High</b><small class="text-[13px] text-muted">1,000 new chats a day</small></div>
+      </div>
+    </div>
+  </PageHero>
+
+  <Feature id="cards" label="In the chat" layout="split"
+    points={[
+      { icon: 'images', name: 'Product cards', line: 'A photo with a button, or a swipeable row of up to 10.' },
+      { icon: 'list-checks', name: 'Buttons and lists', line: 'Up to 3 reply buttons, or a list of up to 10 to choose from.' },
+      { icon: 'link', name: 'Payment links', line: 'The customer pays without leaving the chat.' },
+    ]}>
+    <span slot="title">A shop window <em>inside the chat.</em></span>
+    <div class:list={['flex w-full min-w-0 flex-col gap-3 overflow-hidden rounded-2xl p-4', t.screen]}>
+      <p class:list={[t.me, 'max-w-[70%] px-3 py-1.5 text-sm']}>Show me sneakers</p>
+      <div class="flex gap-2 self-stretch overflow-hidden">
+        {cards.map(([n, p, img]) => (
+          <div class:list={[t.them, 'grid w-[170px] shrink-0 gap-1 p-1 text-sm']}>
+            <img class="h-24 w-full rounded-md object-cover" src={img} alt="" width="162" height="96" />
+            <b class="px-1.5 font-medium">{n}</b><span class="px-1.5 text-[#667781]">{p}</span>
+            <span class="border-t border-[#e9edef] pt-1 text-center font-medium text-[#027eb5]">Order</span>
+          </div>
+        ))}
+      </div>
+      <div class:list={[t.them, 'grid w-[260px] max-w-full text-sm']}>
+        <span class="px-3 py-2">Which size?</span>
+        <span class="flex items-center justify-center gap-1.5 border-t border-[#e9edef] py-2 font-medium text-[#027eb5]"><Icon name="list-checks" size={14} />Choose</span>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="broadcasts" label="Templates and broadcasts"
+    points={[
+      { icon: 'clock', name: 'After 24 hours', line: 'Only a message Meta approved can start a chat again. Manage templates in Settings.' },
+      { icon: 'users', name: 'To the right customers', line: 'VIPs in Austin who haven’t ordered for 60 days. You choose; the AI never starts one.' },
+      { icon: 'hand', name: 'Without wearing out your welcome', line: 'At most 3 messages you start per customer a week. “Stop” takes them off.' },
+    ]}>
+    <span slot="title">Bring them back, <em>politely.</em></span>
+    <div class="grid w-full grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-3 max-[860px]:grid-cols-1">
+      <div class={card}>
+        <div class="flex h-11 items-center gap-2 border-b border-line bg-bg px-4 text-[13.5px] font-medium text-ink"><Icon name="file-text" size={15} />Templates</div>
+        {templates.map(([n, k, s, tone]) => <div class="flex items-center gap-3 border-b border-line px-4 py-3 text-sm last:border-0"><span class="grid flex-1"><b class="font-mono text-[12.5px] font-medium text-ink">{n}</b><small class="text-[12.5px] text-muted">{k}</small></span><span class={`tag tag--${tone}`}><i></i>{s}</span></div>)}
+      </div>
+      <div class:list={[card, 'grid content-start gap-3 p-4']}>
+        <div class="flex items-center justify-between gap-3"><b class="text-sm font-semibold text-ink">Back in stock · denim jacket</b><span class="tag tag--ok"><i></i>Sent</span></div>
+        <p class="rounded-lg bg-sunk px-3 py-2 text-[13px] text-muted">VIP customers who asked about jackets · <b class="font-medium text-ink">reaches 240</b> · 18 heard from you enough this week</p>
+        <dl class="grid grid-cols-4 gap-2 max-[560px]:grid-cols-2">
+          {results.map(([k, v]) => <div class="grid rounded-lg border border-line px-3 py-2"><dt class="text-xs text-muted">{k}</dt><dd class="text-lg font-semibold text-ink tabular-nums">{v}</dd></div>)}
+        </dl>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="setup" label="Set up" layout="split" flip tone="sunk"
+    points={[
+      { icon: 'clock', name: 'Half an hour, once', line: 'Your own Meta app and a business number not already on a phone.' },
+      { icon: 'globe', name: 'A public address', line: 'Meta needs to reach your Harbor over HTTPS.' },
+      { icon: 'gauge', name: 'Health at a glance', line: 'Quality and your daily limit, straight from Meta.' },
+    ]}>
+    <span slot="title">Your number. <em>Your Meta app.</em></span>
+    <Connect title="Connect WhatsApp" brand="whatsapp" status="Connected · quality High · 1,000 new chats a day"
+      fields={[
+        ['Callback URL', 'https://shop.lindenandthread.com/webhooks/whatsapp', 'copy'],
+        ['Verify token', 'lt-7f3a9c2e', 'copy'],
+        ['Phone number ID', '106540352242922'],
+        ['Access token', '', 'secret'],
+        ['App secret', 'Saved, ending 1234', 'saved'],
+      ]} />
+  </Feature>
+
+  <Others current="whatsapp" />
+</Base>

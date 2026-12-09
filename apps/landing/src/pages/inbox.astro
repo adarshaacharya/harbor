@@ -7,7 +7,6 @@ import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
-import '../styles/pages/inbox.css'
 
 type Ch = 'whatsapp' | 'instagram' | 'messenger' | 'gmail' | 'web'
 const chLabel = { whatsapp: 'WhatsApp', instagram: 'Instagram', messenger: 'Messenger', gmail: 'Email', web: 'Website chat' } as const
@@ -41,40 +40,67 @@ const followUps = [
   { icon: 'truck', name: 'Save a missed delivery', line: 'When the courier couldn’t deliver', on: true },
   { icon: 'message-circle', name: 'Win back quiet leads', line: 'One message, then 30 days of quiet', on: false },
 ]
+
+// the pieces the inbox mocks share: a list of chats beside the open one, its rows and the reply box
+const split = 'grid grid-cols-[minmax(0,0.95fr)_minmax(0,1.25fr)] max-[860px]:grid-cols-[minmax(0,1fr)]'
+const side = 'border-r border-line max-[860px]:border-r-0 max-[860px]:border-b'
+const tabs = 'flex gap-1 border-b border-line px-[14px] py-3 text-[13px] text-muted max-[560px]:px-3 max-[560px]:py-2.5'
+const tab = 'inline-flex items-center gap-1.5 rounded-[7px] px-2.5 py-1'
+const tabOn = `${tab} bg-surface text-ink shadow-[0_0_0_1px_var(--line)]`
+const count = 'rounded-[999px] bg-wait-soft px-1.5 font-mono text-[11px] leading-[normal] font-medium not-italic text-wait'
+const row = 'grid grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-x-[10px] gap-y-[2px] border-b border-line px-[14px] py-[11px] max-[560px]:px-3 max-[560px]:py-2.5 [&_.brand]:size-4'
+const rowOn = 'bg-surface shadow-[inset_2px_0_0_var(--accent)]'
+const rowTag = 'col-[2/-1] justify-self-start px-2 py-px text-[11.5px]'
+const web = 'grid size-4 flex-none place-items-center text-accent'
+const whoName = 'block text-[14px] font-medium text-ink'
+const whoLine = 'block truncate text-[12.5px] text-muted'
+const at = 'self-start font-mono text-[12px] leading-[normal] text-faint'
+const chat = 'flex min-w-0 flex-col'
+const hand = (person: boolean) => ['ml-auto inline-flex items-center gap-1 whitespace-nowrap rounded-[999px] py-[3px] pr-2 pl-2.5 text-[12.5px] max-[560px]:text-[12px]', person ? 'bg-sunk text-ink' : 'bg-accent-soft text-accent']
+const box = 'mx-4 mb-4 grid gap-2 rounded-[12px] border border-line px-3 py-2.5 max-[560px]:mx-3 max-[560px]:mb-3'
+const boxTabs = 'flex gap-[14px] text-[12.5px] text-muted'
+const acts = 'flex flex-wrap gap-2'
+const act = 'h-[30px] cursor-default rounded-[8px] border px-3 py-0 text-[13px] font-medium'
+const actMain = `${act} border-transparent bg-accent text-white`
+const actOther = `${act} border-line-2 bg-transparent text-ink`
+const noteRow = 'grid grid-cols-[68px_minmax(0,1fr)] gap-2 max-[560px]:grid-cols-[1fr] max-[560px]:gap-0'
+const noteKey = 'font-mono text-[11px] leading-[1.9] font-medium tracking-[.05em] uppercase text-wait'
+const noteVal = 'leading-[1.45] text-ink'
+const tried = 'self-end font-mono text-[12px] leading-[normal]'
 ---
 <Base title="Inbox · Harbor" description="Every chat from WhatsApp, Instagram, Messenger, email and website chat in one inbox, answered by AI that sells, bargains inside your limits and hands over cleanly.">
   <PageHero label="Inbox" lead="WhatsApp, Instagram, Messenger, email and website chat land in one list. The AI answers and sells; your team steps in when it’s needed." more={{ label: 'See how it works', href: '#selling' }}>
     <span slot="title">Every channel,<br /><em>one inbox</em></span>
 
-    <div class="app inbox-app" data-ui="inbox">
-      <div class="inbox-list">
-        <nav class="inbox-tabs" aria-hidden="true"><span>Handed over <i>1</i></span><span>Mine</span><span class="is-on">All</span></nav>
+    <div class:list={['app min-h-[440px] max-[860px]:min-h-0', split]} data-ui="inbox">
+      <div class:list={['min-w-0 bg-bg', side]}>
+        <nav class={tabs} aria-hidden="true"><span class={tab}>Handed over <i class={count}>1</i></span><span class={tab}>Mine</span><span class={tabOn}>All</span></nav>
         <ul>
-          {chats.map((c) => (
-            <li class:list={{ 'is-on': c.on }}>
-              {c.ch === 'web' ? <span class="inbox-web"><Icon name="globe" size={14} /></span> : <Brand name={c.ch} label={chLabel[c.ch]} size={16} />}
-              <span class="inbox-who"><b>{c.name}</b><small>{c.last}</small></span>
-              <span class="inbox-at">{c.at}</span>
-              <span class:list={['tag', stateTag[c.state].cls]}>{stateTag[c.state].label}</span>
+          {chats.map((c, i) => (
+            <li class:list={[row, { [rowOn]: c.on, 'max-[860px]:hidden': i >= 3 }]}>
+              {c.ch === 'web' ? <span class={web}><Icon name="globe" size={14} /></span> : <Brand name={c.ch} label={chLabel[c.ch]} size={16} />}
+              <span class="min-w-0"><b class={whoName}>{c.name}</b><small class={whoLine}>{c.last}</small></span>
+              <span class={at}>{c.at}</span>
+              <span class:list={['tag', stateTag[c.state].cls, rowTag]}>{stateTag[c.state].label}</span>
             </li>
           ))}
         </ul>
       </div>
-      <div class="inbox-chat">
+      <div class={chat}>
         <div class="chat-top">
-          <span class="inbox-web"><Icon name="globe" size={14} /></span>
+          <span class={web}><Icon name="globe" size={14} /></span>
           <b>Sofia Rossi</b><small>Website chat</small>
-          <span class="inbox-hand">Shop assistant <Icon name="chevron-down" size={13} /></span>
+          <span class:list={hand(false)}>Shop assistant <Icon name="chevron-down" size={13} /></span>
         </div>
-        <div class="msgs" data-play>
+        <div class="msgs flex-1" data-play>
           <div class="msg msg--in" data-step="500">Do you ship to Canada? And how long does it take?</div>
           <div class="msg msg--out" data-step="1000" data-typing>Yes, we ship to Canada. It usually takes 2 to 4 days.</div>
-          <span class="inbox-why" data-step="300">Why?</span>
+          <span class="-mt-1 self-end text-[12px] text-faint underline underline-offset-[3px]" data-step="300">Why?</span>
           <div class="msg msg--in" data-step="700">Great. Is the denim jacket true to size?</div>
         </div>
-        <div class="inbox-box">
-          <span class="inbox-box-tabs"><b>Reply</b><span>Note</span></span>
-          <span class="inbox-box-in">Type / for saved replies</span>
+        <div class={box}>
+          <span class={boxTabs}><b class="font-medium text-ink">Reply</b><span>Note</span></span>
+          <span class="text-[13.5px] text-faint">Type / for saved replies</span>
         </div>
       </div>
     </div>
@@ -87,8 +113,8 @@ const followUps = [
       { icon: 'eye', name: 'Why?', line: 'See how it got to any reply. Correct it once and it answers that way next time.' },
     ]}>
     <span slot="title">It answers, then <em>it sells</em></span>
-    <div class="app inbox-sell" data-ui="selling">
-      <div class="inbox-sell-chat">
+    <div class="app grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="selling">
+      <div class:list={['min-w-0', side]}>
         <div class="chat-top">
           <Brand name="whatsapp" label="WhatsApp" size={16} />
           <b>Lucas Meyer</b><small>Regular · 3 orders</small>
@@ -114,23 +140,23 @@ const followUps = [
           <div class="msg msg--out" data-step="1000" data-typing>Done, Lucas. Order #4821 is in. We’ll message you when it ships.</div>
         </div>
       </div>
-      <aside class="inbox-sell-side">
+      <aside class="grid content-start gap-2.5 bg-bg p-5 max-[560px]:p-4">
         <span class="k">Waiting for your OK</span>
-        <div class="inbox-order">
-          <div class="inbox-order-h"><b>Order #4821</b><span class="tag tag--wait"><i></i>Needs you</span></div>
-          <dl>
+        <div class="mb-2 grid gap-3 rounded-(--r) border border-line bg-surface p-[14px]">
+          <div class="flex items-center justify-between gap-2"><b class="text-[15px] font-semibold text-ink">Order #4821</b><span class="tag tag--wait"><i></i>Needs you</span></div>
+          <dl class="grid gap-1.5 text-[13.5px] [&_dd]:text-ink [&_dt]:text-faint [&>div]:grid [&>div]:grid-cols-[76px_minmax(0,1fr)]">
             <div><dt>Customer</dt><dd>Lucas Meyer</dd></div>
             <div><dt>Item</dt><dd>White sneakers · 42</dd></div>
             <div><dt>Pay</dt><dd>Cash on delivery</dd></div>
             <div><dt>Total</dt><dd>$95</dd></div>
           </dl>
-          <span class="inbox-acts"><button type="button">Confirm</button><button type="button">Cancel</button></span>
+          <span class={acts}><button type="button" class={actMain}>Confirm</button><button type="button" class={actOther}>Cancel</button></span>
         </div>
         <span class="k">Checked first</span>
-        <ul class="inbox-checks">
-          <li><Icon name="check" size={14} />Address confirmed</li>
-          <li><Icon name="check" size={14} />Payment chosen</li>
-          <li><Icon name="check" size={14} />In stock</li>
+        <ul class="grid gap-1.5 text-[13.5px] text-text *:flex *:items-center *:gap-2">
+          <li><Icon name="check" size={14} class="text-accent" />Address confirmed</li>
+          <li><Icon name="check" size={14} class="text-accent" />Payment chosen</li>
+          <li><Icon name="check" size={14} class="text-accent" />In stock</li>
         </ul>
       </aside>
     </div>
@@ -143,23 +169,23 @@ const followUps = [
       { icon: 'pause', name: 'Pause everywhere', line: 'One switch and your team answers every chat.' },
     ]}>
     <span slot="title">Auto, drafts or off, <em>per channel</em></span>
-    <div class="inbox-stack">
-      <div class="app inbox-modes" data-ui="ai-modes">
-        <div class="mem-top"><b>Channels</b><small>How the AI replies</small><span class="inbox-pause is-on">AI on <span class="switch" aria-hidden="true"><i></i></span></span></div>
+    <div class="grid w-full gap-[14px]">
+      <div class="app px-5 pt-[18px] pb-2 max-[560px]:px-[14px] max-[560px]:pt-[14px] max-[560px]:pb-1" data-ui="ai-modes">
+        <div class="mem-top items-center"><b>Channels</b><small class="max-[560px]:hidden">How the AI replies</small><span class="is-on ml-auto inline-flex items-center gap-2 text-[13px] text-ink">AI on <span class="switch" aria-hidden="true"><i></i></span></span></div>
         <ul>
           {modes.map((m) => (
-            <li>
-              {m.ch === 'web' ? <span class="inbox-web"><Icon name="globe" size={14} /></span> : <Brand name={m.ch} label="" size={16} />}
-              <span class="inbox-ch">{chLabel[m.ch]}</span>
-              <span class="inbox-seg" aria-hidden="true">{['Off', 'Drafts', 'Auto'].map((o) => <span class:list={{ 'is-on': o === m.mode }}>{o}</span>)}</span>
+            <li class="grid grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-line py-2.5 last:border-b-0 [&_.brand]:size-4">
+              {m.ch === 'web' ? <span class={web}><Icon name="globe" size={14} /></span> : <Brand name={m.ch} label="" size={16} />}
+              <span class="text-[14px] text-ink">{chLabel[m.ch]}</span>
+              <span class="flex rounded-[8px] bg-sunk p-0.5 text-[12px] font-medium text-muted" aria-hidden="true">{['Off', 'Drafts', 'Auto'].map((o) => <span class:list={['rounded-[6px] px-2.5 py-[3px] max-[560px]:px-[7px]', { 'bg-surface text-ink shadow-[0_1px_2px_rgba(20,30,20,.12)]': o === m.mode }]}>{o}</span>)}</span>
             </li>
           ))}
         </ul>
       </div>
-      <div class="app inbox-draft" data-ui="draft">
-        <div class="inbox-draft-h"><Brand name="messenger" label="Messenger" size={14} /><b>Olivia Brown</b><span class="tag">Draft</span></div>
-        <p>Yes, the linen shirt is in stock in S, M and L. They run large, so take your usual size.</p>
-        <span class="inbox-acts"><button type="button">Send</button><button type="button">Edit</button><button type="button">Discard</button></span>
+      <div class="app grid gap-2.5 px-4 py-[14px]" data-ui="draft">
+        <div class="flex items-center gap-2 text-[13.5px]"><Brand name="messenger" label="Messenger" size={14} /><b class="font-medium text-ink">Olivia Brown</b><span class="tag ml-auto">Draft</span></div>
+        <p class="rounded-[10px] border border-dashed border-accent-line bg-accent-soft px-3 py-2.5 text-[14px] leading-[1.5] text-ink">Yes, the linen shirt is in stock in S, M and L. They run large, so take your usual size.</p>
+        <span class={acts}><button type="button" class={actMain}>Send</button><button type="button" class={actOther}>Edit</button><button type="button" class={actOther}>Discard</button></span>
       </div>
     </div>
   </Feature>
@@ -171,42 +197,42 @@ const followUps = [
       { icon: 'hand', name: 'When it steps back', line: 'They ask for a person, are upset, have a money problem or try to trick it.' },
     ]}>
     <span slot="title">A clean handover, <em>no repeats</em></span>
-    <div class="app inbox-app inbox-app--hand" data-ui="handover">
-      <div class="inbox-list">
-        <nav class="inbox-tabs" aria-hidden="true"><span class="is-on">Handed over <i>2</i></span><span>Mine</span><span>All</span></nav>
+    <div class:list={['app min-h-0', split]} data-ui="handover">
+      <div class:list={['min-w-0 bg-bg', side]}>
+        <nav class={tabs} aria-hidden="true"><span class={tabOn}>Handed over <i class={count}>2</i></span><span class={tab}>Mine</span><span class={tab}>All</span></nav>
         <ul>
-          <li class="is-on">
+          <li class:list={[row, rowOn]}>
             <Brand name="whatsapp" label="WhatsApp" size={16} />
-            <span class="inbox-who"><b>Daniel</b><small>I want to talk to someone</small></span>
-            <span class="inbox-at">2m</span>
-            <span class="tag tag--wait"><i></i>Sam</span>
+            <span class="min-w-0"><b class={whoName}>Daniel</b><small class={whoLine}>I want to talk to someone</small></span>
+            <span class={at}>2m</span>
+            <span class:list={['tag tag--wait', rowTag]}><i></i>Sam</span>
           </li>
-          <li>
+          <li class={row}>
             <Brand name="instagram" label="Instagram" size={16} />
-            <span class="inbox-who"><b>Grace Kim</b><small>Where is my refund?</small></span>
-            <span class="inbox-at">18m</span>
-            <span class="tag">Unassigned</span>
+            <span class="min-w-0"><b class={whoName}>Grace Kim</b><small class={whoLine}>Where is my refund?</small></span>
+            <span class={at}>18m</span>
+            <span class:list={['tag', rowTag]}>Unassigned</span>
           </li>
         </ul>
       </div>
-      <div class="inbox-chat">
+      <div class={chat}>
         <div class="chat-top">
           <Brand name="whatsapp" label="WhatsApp" size={16} />
           <b>Daniel</b><small>Size L</small>
-          <span class="inbox-hand is-person">Sam <Icon name="chevron-down" size={13} /></span>
+          <span class:list={hand(true)}>Sam <Icon name="chevron-down" size={13} /></span>
         </div>
-        <div class="msgs">
+        <div class="msgs flex-1">
           <div class="msg msg--in">The jacket is too small again. I want to talk to someone.</div>
           <div class="msg msg--out">Sorry about that, Daniel. I’m passing you to Sam now.</div>
         </div>
-        <dl class="inbox-note">
-          <div><dt>Checked</dt><dd>Order #4809, delivered Monday. The jacket is in stock in L.</dd></div>
-          <div><dt>Wants</dt><dd>A person, and the jacket in L.</dd></div>
-          <div><dt>Next</dt><dd>Offer the swap to L, or a refund.</dd></div>
+        <dl class="mx-4 mb-2.5 grid gap-1.5 rounded-[12px] bg-wait-soft px-[14px] py-3 text-[13.5px] max-[560px]:mx-3">
+          <div class={noteRow}><dt class={noteKey}>Checked</dt><dd class={noteVal}>Order #4809, delivered Monday. The jacket is in stock in L.</dd></div>
+          <div class={noteRow}><dt class={noteKey}>Wants</dt><dd class={noteVal}>A person, and the jacket in L.</dd></div>
+          <div class={noteRow}><dt class={noteKey}>Next</dt><dd class={noteVal}>Offer the swap to L, or a refund.</dd></div>
         </dl>
-        <div class="inbox-box">
-          <span class="inbox-box-tabs"><b>Reply</b><span>Note</span></span>
-          <span class="inbox-box-in">Reply to Daniel</span>
+        <div class={box}>
+          <span class={boxTabs}><b class="font-medium text-ink">Reply</b><span>Note</span></span>
+          <span class="text-[13.5px] text-faint">Reply to Daniel</span>
         </div>
       </div>
     </div>
@@ -219,25 +245,25 @@ const followUps = [
       { icon: 'book-open', name: 'Your way', line: '“Offer 2 for a better price before cutting again.”' },
     ]}>
     <span slot="title">It bargains, <em>inside your limits</em></span>
-    <div class="app inbox-deal" data-ui="bargaining">
+    <div class="app" data-ui="bargaining">
       <div class="chat-top">
         <Brand name="instagram" label="Instagram" size={16} />
         <b>Emma Clarke</b><small>Denim jacket · $78</small>
       </div>
-      <div class="inbox-limits">
+      <div class="flex flex-wrap gap-1.5 border-b border-line bg-bg px-5 py-3 max-[560px]:px-[14px] max-[560px]:py-2.5">
         <span class="chip chip--rule">Largest discount 5%</span><span class="chip">On orders from $50</span><span class="chip">Never below cost + 10%</span>
       </div>
       <div class="msgs" data-play>
         <div class="msg msg--in" data-step="400">Can you do $60 for the denim jacket?</div>
-        <span class="inbox-try is-no" data-step="500">Tried $70 · too low</span>
-        <span class="inbox-try" data-step="400">Offered $76 · OK</span>
+        <span class:list={[tried, 'text-[#a3321f]']} data-step="500">Tried $70 · too low</span>
+        <span class:list={[tried, 'text-accent']} data-step="400">Offered $76 · OK</span>
         <div class="msg msg--out" data-step="900" data-typing>That’s too low for me, but I can do $76.</div>
         <div class="msg msg--in" data-step="700">$70 and I’ll order now.</div>
-        <span class="inbox-try is-no" data-step="500">Tried $72 · too low</span>
-        <span class="inbox-try" data-step="400">Offered $75 · OK</span>
+        <span class:list={[tried, 'text-[#a3321f]']} data-step="500">Tried $72 · too low</span>
+        <span class:list={[tried, 'text-accent']} data-step="400">Offered $75 · OK</span>
         <div class="msg msg--out" data-step="900" data-typing>I can do $75. That’s my best price on it.</div>
         <div class="msg msg--in" data-step="700">OK, deal.</div>
-        <span class="inbox-saved" data-step="500"><Icon name="check" size={14} />$75 saved with the chat · holds 48 hours</span>
+        <span class="mt-1 flex items-center gap-2 self-stretch rounded-[10px] bg-ok-soft px-3 py-[9px] text-[13.5px] text-ok" data-step="500"><Icon name="check" size={14} />$75 saved with the chat · holds 48 hours</span>
       </div>
     </div>
   </Feature>
@@ -249,20 +275,20 @@ const followUps = [
       { icon: 'check', name: 'Stops by itself', line: 'When they reply, pay or cancel. Paused while your team has the chat.' },
     ]}>
     <span slot="title">The follow-ups you <em>never have time for</em></span>
-    <div class="app inbox-fu" data-ui="follow-ups">
-      <div class="inbox-fu-list">
+    <div class="app grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="follow-ups">
+      <div class:list={['px-5 pt-[18px] pb-2 max-[560px]:px-[14px] max-[560px]:pt-[14px] max-[560px]:pb-1', side]}>
         <div class="mem-top"><b>When something happens</b></div>
         <ul>
           {followUps.map((f) => (
-            <li class:list={{ 'is-on': f.on }}>
-              <span class="ic"><Icon name={f.icon} size={15} /></span>
-              <span class="inbox-who"><b>{f.name}</b><small>{f.line}</small></span>
+            <li class:list={['grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 border-b border-line py-2.5 last:border-b-0', { 'is-on': f.on }]}>
+              <span class="ic size-[30px] rounded-[8px]"><Icon name={f.icon} size={15} /></span>
+              <span class="min-w-0"><b class={whoName}>{f.name}</b><small class:list={[whoLine, 'max-[560px]:whitespace-normal']}>{f.line}</small></span>
               <span class="switch" aria-hidden="true"><i></i></span>
             </li>
           ))}
         </ul>
       </div>
-      <div class="inbox-fu-chat">
+      <div class="min-w-0">
         <div class="chat-top">
           <Brand name="whatsapp" label="WhatsApp" size={16} />
           <b>Daniel</b><small>Back-in-stock alert</small>
@@ -270,7 +296,7 @@ const followUps = [
         <div class="msgs" data-play>
           <div class="msg msg--in" data-step="400">Will the denim jacket be back in L?</div>
           <div class="msg msg--out" data-step="900" data-typing>It’s sold out in L right now. I’ll message you when it’s back.</div>
-          <span class="inbox-day" data-step="600">Tuesday</span>
+          <span class="self-center py-1 font-mono text-[11.5px] leading-[normal] tracking-[.05em] uppercase text-faint" data-step="600">Tuesday</span>
           <div class="msg msg--out" data-step="900" data-typing>Good news, Daniel: the denim jacket is back in L. Want to order it?</div>
           <div class="buy" data-step="400">
             <img src="/photos/denim-jacket.jpg" alt="" width="64" height="64" />

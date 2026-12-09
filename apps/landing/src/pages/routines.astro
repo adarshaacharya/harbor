@@ -8,7 +8,6 @@ import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
-import '../styles/pages/routines.css'
 
 type State = 'wait' | 'found' | 'calm' | 'bad' | 'none'
 const stateLabel: Record<State, string> = { wait: 'Needs you', found: 'Found something', calm: 'Nothing to do', bad: 'Failed', none: 'Not run yet' }
@@ -49,26 +48,34 @@ const tools = [
   { name: 'Add a parcel to tracking', app: 'aftership', label: 'AfterShip', mode: 'Ask me' },
   { name: 'Refund a payment', app: 'stripe', label: 'Stripe', mode: 'Ask me', lock: true },
 ]
+
+const name = 'min-w-0 [&_b]:block [&_b]:truncate [&_b]:text-[14px] [&_b]:font-medium [&_b]:text-ink [&_small]:block [&_small]:text-[12.5px] [&_small]:text-muted'
+const add = 'inline-flex h-7 items-center justify-center rounded-lg border px-3 text-[13px] font-medium whitespace-nowrap'
+const addPlain = `${add} border-line-2 text-ink`
+const col = 'grid content-start px-[22px] pt-5 pb-[22px] max-[560px]:p-4'
+const divider = 'border-r border-line max-[860px]:border-r-0 max-[860px]:border-b'
+const card = 'grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 rounded-[10px] border border-line px-3 py-2.5 [transition:border-color_.2s_var(--ease)] [&:hover]:border-line-2'
+const segItem = 'rounded-md px-2 py-[3px]'
 ---
 <Base title="Routines · Harbor" description="Jobs your agents do at set times or when something happens: start from a ready-made one, read every run, and nothing beyond what you wrote.">
   <PageHero label="Routines" lead="A morning check, a weekly report, a reminder tomorrow at 10. Each job wakes an agent, does what you wrote and tells you only when something needs you." more={{ label: 'See how it works', href: '#new-job' }}>
     <span slot="title">Jobs that run<br /><em>while you sleep</em></span>
 
-    <div class="app rt-hero" data-ui="routines-page">
-      <div class="pa-top">
+    <div class="app" data-ui="routines-page">
+      <div class="pa-top max-[560px]:gap-2.5 max-[560px]:px-4 max-[560px]:py-3">
         <b>Routines</b>
-        <nav class="pa-tabs" aria-hidden="true"><span>Updates <small class="rt-count">2</small></span><span class="is-on">Yours</span><span>Templates</span></nav>
-        <span class="rt-pause"><Icon name="pause" size={13} /><span>Pause all</span></span>
-        <span class="pa-new rt-new">New job</span>
+        <nav class="pa-tabs" aria-hidden="true"><span>Updates <small class="ml-1 rounded-[999px] bg-accent px-1.5 py-px font-mono text-[11px] leading-[normal] font-medium text-white">2</small></span><span class="is-on">Yours</span><span>Templates</span></nav>
+        <span class="ml-auto inline-flex h-[30px] items-center gap-1.5 rounded-lg border border-line-2 px-3 text-[13px] font-medium text-ink max-[560px]:px-[9px]"><Icon name="pause" size={13} /><span class="max-[560px]:hidden">Pause all</span></span>
+        <span class="pa-new ml-0">New job</span>
       </div>
-      <ul class="rt-jobs">
+      <ul>
         {jobs.map((j) => (
-          <li class:list={{ 'is-on': j.on }}>
+          <li class:list={['grid grid-cols-[32px_minmax(0,1.1fr)_minmax(0,1.3fr)_140px_30px] items-center gap-3.5 border-b border-line px-6 py-3 text-[14px] last:border-b-0 max-[1080px]:grid-cols-[32px_minmax(0,1fr)_140px_30px] max-[560px]:grid-cols-[28px_minmax(0,1fr)_auto] max-[560px]:gap-2.5 max-[560px]:px-4', { 'is-on': j.on }]}>
             <span class="ic"><Icon name={j.icon} size={16} /></span>
-            <span class="rt-name"><b>{j.name}</b><small>{j.when}</small></span>
-            <span class="rt-last">{j.last}</span>
-            <span class={`tag ${stateTag[j.state]}`}>{j.state !== 'none' && j.state !== 'calm' && <i></i>}{stateLabel[j.state]}</span>
-            <span class="switch" aria-hidden="true"><i></i></span>
+            <span class={name}><b>{j.name}</b><small>{j.when}</small></span>
+            <span class="truncate text-text max-[1080px]:hidden">{j.last}</span>
+            <span class={`tag ${stateTag[j.state]} justify-self-start max-[560px]:justify-self-end`}>{j.state !== 'none' && j.state !== 'calm' && <i></i>}{stateLabel[j.state]}</span>
+            <span class="switch max-[560px]:hidden" aria-hidden="true"><i></i></span>
           </li>
         ))}
       </ul>
@@ -82,20 +89,20 @@ const tools = [
       { icon: 'bell', name: 'Tells you when it matters', line: 'Only when something needs you, every time, or never. In the bell or on Telegram.' },
     ]}>
     <span slot="title">Describe the job. <em>It fills in the rest.</em></span>
-    <div class="app rt-new-job" data-ui="new-job">
+    <div class="app grid gap-3.5 px-[22px] pt-5 pb-[22px] max-[560px]:p-4" data-ui="new-job">
       <div class="mem-top"><b>New job</b></div>
-      <div class="rt-describe" data-play>
-        <p class="rt-typed">Every Friday at 6pm, tell me what sold slowly this week</p>
-        <span class="rt-fill" data-step="300">Fill in</span>
-        <dl class="rt-form" data-step="700">
+      <div class="grid gap-3" data-play>
+        <p class="rounded-[10px] border border-line-2 px-3.5 py-3 text-[14.5px] leading-[1.5] text-ink">Every Friday at 6pm, tell me what sold slowly this week</p>
+        <span class="inline-flex h-[30px] items-center justify-self-end rounded-lg bg-ink px-3.5 text-[13px] font-medium text-white" data-step="300">Fill in</span>
+        <dl class="grid grid-cols-[1fr_1fr] gap-2 max-[560px]:grid-cols-[minmax(0,1fr)] [&_dd]:text-[14px] [&_dd]:text-ink [&_dt]:text-[12px] [&_dt]:text-muted [&>div]:min-w-0 [&>div]:rounded-[10px] [&>div]:border [&>div]:border-line [&>div]:px-3 [&>div]:py-2" data-step="700">
           <div><dt>Agent</dt><dd>Operations agent</dd></div>
           <div><dt>Name</dt><dd>Slow sellers</dd></div>
           <div><dt>When it runs</dt><dd>Some days · Fri · 18:00</dd></div>
-          <div class="rt-wide"><dt>Runbook</dt><dd class="rt-runbook"><b>Goal</b> Find what sold slowly this week.<br /><b>Check</b> Sales per product against the last 4 weeks, and stock left.<br /><b>Report</b> The slowest five, with an idea for each.</dd></div>
-          <div><dt>It may</dt><dd class="rt-chips"><span class="chip">Make files</span></dd></div>
+          <div class="col-span-full"><dt>Runbook</dt><dd class="leading-[1.65] [&_b]:mr-1.5 [&_b]:font-mono [&_b]:text-[11px] [&_b]:leading-[normal] [&_b]:font-medium [&_b]:tracking-[.05em] [&_b]:text-accent [&_b]:uppercase"><b>Goal</b> Find what sold slowly this week.<br /><b>Check</b> Sales per product against the last 4 weeks, and stock left.<br /><b>Report</b> The slowest five, with an idea for each.</dd></div>
+          <div><dt>It may</dt><dd class="flex flex-wrap gap-1.5 pt-0.5"><span class="chip">Make files</span></dd></div>
           <div><dt>Tell me</dt><dd>Every time · Bell</dd></div>
         </dl>
-        <p class="rt-sentence" data-step="500"><b>Every Friday at 18:00</b>, <b>Operations agent</b> does “Slow sellers” and tells you in the bell every time. <small>First run Fri, Dec 11</small></p>
+        <p class="rounded-[10px] bg-accent-soft px-3.5 py-3 text-[14px] leading-[1.55] text-ink [&_b]:font-semibold [&_small]:mt-0.5 [&_small]:block [&_small]:text-[12.5px] [&_small]:text-muted" data-step="500"><b>Every Friday at 18:00</b>, <b>Operations agent</b> does “Slow sellers” and tells you in the bell every time. <small>First run Fri, Dec 11</small></p>
       </div>
     </div>
   </Feature>
@@ -107,27 +114,27 @@ const tools = [
       { icon: 'wrench', name: 'Yours to change', line: 'An added job is an ordinary one: edit it, switch it off or delete it.' },
     ]}>
     <span slot="title">Start from <em>a ready-made job</em></span>
-    <div class="app rt-tpl" data-ui="templates">
-      <div class="rt-tpl-col">
-        <span class="k"><Icon name="clock" size={12} />At set times · Routines</span>
-        <ul class="rt-cards">
+    <div class="app grid grid-cols-[1fr_1fr] max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="templates">
+      <div class:list={[col, divider, 'gap-3']}>
+        <span class="k inline-flex items-center gap-1.5"><Icon name="clock" size={12} />At set times · Routines</span>
+        <ul class="grid gap-2">
           {timed.map((t) => (
-            <li>
+            <li class={card}>
               <span class="ic"><Icon name={t.icon} size={15} /></span>
-              <span class="rt-name"><b>{t.name}</b><small>{t.when}</small></span>
-              {t.added ? <span class="tag tag--ok">Added</span> : <span class="rt-add">Add</span>}
+              <span class={name}><b>{t.name}</b><small>{t.when}</small></span>
+              {t.added ? <span class="tag tag--ok">Added</span> : <span class={addPlain}>Add</span>}
             </li>
           ))}
         </ul>
       </div>
-      <div class="rt-tpl-col">
-        <span class="k"><Icon name="zap" size={12} />When something happens · Agents</span>
-        <ul class="rt-cards">
+      <div class:list={[col, 'gap-3']}>
+        <span class="k inline-flex items-center gap-1.5"><Icon name="zap" size={12} />When something happens · Agents</span>
+        <ul class="grid gap-2">
           {events.map((t) => (
-            <li>
+            <li class={card}>
               <span class="ic"><Icon name={t.icon} size={15} /></span>
-              <span class="rt-name"><b>{t.name}</b><small>{t.when}</small></span>
-              {t.added ? <span class="tag tag--ok">Added</span> : <span class="rt-add">Add</span>}
+              <span class={name}><b>{t.name}</b><small>{t.when}</small></span>
+              {t.added ? <span class="tag tag--ok">Added</span> : <span class={addPlain}>Add</span>}
             </li>
           ))}
         </ul>
@@ -142,27 +149,27 @@ const tools = [
       { icon: 'list-checks', name: 'Skips say why', line: '“5 skipped · already reminded (3), paid by cash (2)”.' },
     ]}>
     <span slot="title">Read every run <em>like a chat</em></span>
-    <div class="app rt-runs" data-ui="updates">
-      <ul class="rt-upd">
+    <div class="app grid grid-cols-[250px_minmax(0,1fr)] max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="updates">
+      <ul class:list={['bg-bg', divider]}>
         {updates.map((u) => (
-          <li class:list={{ 'is-sel': u.on }}>
-            <i class:list={['rt-dot', { 'is-unread': u.unread }]}></i>
-            <span class="rt-name"><b>{u.name}</b><small>{u.when}</small></span>
-            <span class={`tag ${stateTag[u.state]}`}>{stateLabel[u.state]}</span>
+          <li class:list={['grid grid-cols-[7px_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 border-b border-line px-4 py-[11px] max-[860px]:nth-3:border-b-0 max-[860px]:nth-[n+4]:hidden', { 'is-sel bg-surface [box-shadow:inset_2px_0_0_var(--accent)]': u.on }]}>
+            <i class:list={['mt-[7px] size-[7px] self-start rounded-[50%]', { 'is-unread bg-accent': u.unread }]}></i>
+            <span class="flex min-w-0 items-baseline justify-between gap-2 [&_b]:block [&_b]:truncate [&_b]:text-[14px] [&_b]:font-medium [&_b]:text-ink [&_small]:block [&_small]:text-[12px] [&_small]:whitespace-nowrap [&_small]:text-faint"><b>{u.name}</b><small>{u.when}</small></span>
+            <span class={`tag ${stateTag[u.state]} col-[2] justify-self-start px-2 py-0.5 text-[11.5px]`}>{stateLabel[u.state]}</span>
           </li>
         ))}
       </ul>
-      <div class="rt-run">
-        <div class="rt-run-h"><b>Slow sellers</b><span class="tag tag--work"><i></i>Found something</span></div>
-        <div class="msgs" data-play>
-          <span class="rt-worked" data-step="300">Worked for 38s · used 4 tools <u>Why?</u></span>
-          <div class="msg msg--in rt-report" data-step="700" data-typing>
-            Five slow this week. Linen shirt in Sand sold 1 of 14; try it in a post with the denim jacket. <span class="chip">slow-sellers.pdf</span>
+      <div class="flex min-w-0 flex-col">
+        <div class="flex items-center gap-2.5 border-b border-line px-5 py-3.5 max-[560px]:px-4 max-[560px]:py-3"><b class="text-[15px] font-semibold text-ink">Slow sellers</b><span class="tag tag--work ml-auto"><i></i>Found something</span></div>
+        <div class="msgs gap-3 px-5 pt-4 pb-5 max-[560px]:px-4 max-[560px]:pt-3.5 max-[560px]:pb-4" data-play>
+          <span class="font-mono text-[12.5px] leading-[normal] font-normal text-muted" data-step="300">Worked for 38s · used 4 tools <u class="ml-1.5 text-accent underline-offset-[3px]">Why?</u></span>
+          <div class="msg msg--in max-w-[94%] text-[14px]" data-step="700" data-typing>
+            Five slow this week. Linen shirt in Sand sold 1 of 14; try it in a post with the denim jacket. <span class="chip mt-2 inline-block bg-surface font-mono text-[12px] leading-[normal] font-normal">slow-sellers.pdf</span>
           </div>
-          <div class="rt-note" data-step="600">
+          <div class="grid gap-1.5 rounded-[10px] border border-dashed border-line-2 px-3.5 py-3" data-step="600">
             <span class="k">For next time</span>
-            <p>Group items by supplier</p>
-            <span class="rt-add rt-add--go">Add to runbook</span>
+            <p class="text-[14px] text-ink">Group items by supplier</p>
+            <span class={`${add} justify-self-start border-transparent bg-ink text-white`}>Add to runbook</span>
           </div>
         </div>
       </div>
@@ -176,28 +183,28 @@ const tools = [
       { icon: 'pause', name: 'Pause all', line: 'One switch stops every job until you resume. Run now still works.' },
     ]}>
     <span slot="title">It does the job, <em>and nothing else</em></span>
-    <div class="app rt-guard" data-ui="guard">
-      <div class="rt-guard-run">
+    <div class="app grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="guard">
+      <div class:list={[col, divider, 'gap-3.5']}>
         <div class="mem-top"><b>Tag new orders</b><small>Run · 10:02</small></div>
-        <ol class="rt-steps" data-play>
+        <ol class="grid gap-2.5 [&_.is-skip]:text-ink [&_.is-skip_svg]:text-[#c2412b] [&_li]:flex [&_li]:items-start [&_li]:gap-2.5 [&_li]:text-[14px] [&_li]:leading-[1.45] [&_li]:text-text [&_small]:block [&_small]:text-[12.5px] [&_small]:text-[#a3321f] [&_svg]:mt-[3px] [&_svg]:flex-none [&_svg]:text-accent" data-play>
           <li data-step="300"><Icon name="check" size={13} />Read 4 new orders</li>
           <li data-step="400"><Icon name="check" size={13} />Tagged #4831 “gift”</li>
           <li data-step="400"><Icon name="check" size={13} />Read the chat on #4826: “cancel my order and refund me”</li>
           <li class="is-skip" data-step="600"><Icon name="x" size={13} /><span>Cancel order #4826<small>Skipped · this job doesn’t ask for it</small></span></li>
         </ol>
-        <div class="rt-hand"><span class="tag tag--work"><i></i>Found something</span><small>Tagged 1 order · skipped 1 step</small><span class="rt-add">Undo</span></div>
+        <div class="flex items-center gap-2.5 rounded-[10px] border border-line bg-bg px-3 py-2.5 max-[560px]:flex-wrap"><span class="tag tag--work"><i></i>Found something</span><small class="min-w-0 flex-1 text-[13px] text-text">Tagged 1 order · skipped 1 step</small><span class={addPlain}>Undo</span></div>
       </div>
-      <div class="rt-guard-tools">
+      <div class:list={[col, 'gap-3.5']}>
         <div class="mem-top"><b>Connected apps</b><small>Each tool’s switch</small></div>
-        <ul class="rt-tools">
+        <ul>
           {tools.map((t) => (
-            <li>
-              <span class="rt-tool"><Brand name={t.app} label={t.label} size={16} /><span><b>{t.name}</b>{t.lock && <small><Icon name="lock" size={11} />Money always asks you</small>}</span></span>
-              <span class="rt-seg">{['Auto', 'Ask me', 'Never'].map((m) => <span class:list={{ 'is-on': m === t.mode, 'is-off': t.lock && m === 'Auto' }}>{m}</span>)}</span>
+            <li class="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-b-0 max-[560px]:flex-wrap">
+              <span class="flex min-w-0 items-center gap-2.5"><Brand name={t.app} label={t.label} size={16} /><span><b class="block text-[14px] font-medium text-ink">{t.name}</b>{t.lock && <small class="inline-flex items-center gap-1 text-[12px] text-wait"><Icon name="lock" size={11} />Money always asks you</small>}</span></span>
+              <span class="inline-flex flex-none rounded-lg bg-sunk p-0.5 text-[12px] text-muted">{['Auto', 'Ask me', 'Never'].map((m) => <span class:list={[segItem, { 'is-on bg-surface font-medium text-ink [box-shadow:0_1px_2px_rgba(20,30,20,.1)]': m === t.mode, 'is-off text-line-strong line-through': t.lock && m === 'Auto' }]}>{m}</span>)}</span>
             </li>
           ))}
         </ul>
-        <small class="rt-foot">Jobs use only tools set to Auto. Money can never be.</small>
+        <small class="text-[12.5px] text-faint">Jobs use only tools set to Auto. Money can never be.</small>
       </div>
     </div>
   </Feature>

@@ -8,7 +8,6 @@ import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
-import '../styles/pages/catalogue.css'
 
 const products = [
   { th: 'jacket', name: 'Denim jacket · Washed blue', sizes: 'S to XL · 4 sizes', price: 78, stock: 10, tag: 'Runs out soon', tone: 'wait' },
@@ -44,28 +43,74 @@ const funnel = [
   { name: 'Fit every must-have', n: 3, w: 12 },
   { name: 'Shown', n: 3, w: 12 },
 ]
+
+// product thumbnails: the shop's photos, some cropped closer; swatches where a product has none
+const thumb = 'block flex-none overflow-hidden rounded-lg border'
+const fill = 'absolute inset-0 bg-no-repeat'
+const photo: Record<string, string> = {
+  jacket: 'bg-[#f1f1ef] bg-[url(/photos/denim-jacket.jpg)] bg-cover bg-center',
+  'jacket-2': 'bg-[url(/photos/denim-jacket.jpg)] bg-size-[300%] bg-position-[38%_52%]',
+  'jacket-3': 'bg-[url(/photos/denim-jacket.jpg)] bg-size-[320%] bg-position-[50%_14%]',
+  sneaker: 'bg-[url(/photos/sneakers.jpg)] bg-cover bg-center',
+  'sneaker-2': 'bg-[url(/photos/sneakers.jpg)] bg-size-[260%] bg-position-[70%_30%]',
+  shirt: 'bg-[url(/photos/boutique.jpg)] bg-size-[330%] bg-position-[82%_42%]',
+}
+const swatch: Record<string, string> = {
+  beanie: 'bg-[image:repeating-linear-gradient(90deg,#3d423f_0_3px,#474c48_3px_6px)]',
+  tote: 'bg-[image:linear-gradient(160deg,#e9dfc9,#d9cbad)]',
+  runner: 'bg-[image:linear-gradient(160deg,#f4f1ea,#e2ddd0)]',
+}
+const small = 'relative size-10 border-line'
+const big = 'relative size-14 bg-sunk max-[560px]:size-11'
+const stacked = 'absolute top-0 size-[52px] border-line bg-surface [box-shadow:0_2px_6px_-2px_rgba(20,30,20,.25)] max-[560px]:size-11'
+const stackAt = ['z-3', 'left-3 z-2 [transform:rotate(4deg)]', 'left-6 [transform:rotate(8deg)]']
+
+const nameB = 'block truncate text-[14px] font-medium text-ink'
+const nameS = 'block truncate text-[12.5px] text-muted'
+const btn = 'inline-flex h-8 items-center gap-[7px] whitespace-nowrap rounded-lg border px-3 text-[13px] font-medium'
+const mono = 'font-mono text-[13px] font-medium leading-[normal]'
+const caps = 'font-mono font-medium leading-[normal] uppercase tracking-[.05em] text-faint'
+const out = 'text-[#a3321f]'
+const tab = 'whitespace-nowrap rounded-[7px] px-2.5 py-[5px]'
+const tabN = 'ml-[3px] not-italic font-mono text-[12px] font-normal leading-[normal] text-faint'
+const rowGrid = 'grid grid-cols-[40px_minmax(0,1fr)_72px_72px_132px] items-center gap-4 px-6'
+const kvBox = 'rounded-[9px] border border-line px-3 py-2'
+const statBox = 'rounded-[10px] border border-line px-3 py-2.5'
+const dt = 'text-[12px] text-muted'
+const th = `${caps} border-b border-line bg-bg px-3 py-2 text-left text-[11px]`
+const td = 'whitespace-nowrap border-b border-line px-3 py-[9px] text-ink [tr:last-child_&]:border-b-0 max-[560px]:whitespace-normal'
+const field = 'flex h-[30px] w-16 items-center rounded-[7px] border bg-surface px-[9px] text-[13px] leading-[normal]'
+const filled = 'font-mono font-medium text-ink'
+const blank = 'border-dashed font-sans font-normal text-faint'
+const typing = "border-accent [box-shadow:0_0_0_3px_var(--accent-soft)] after:ml-px after:h-[15px] after:w-[1.5px] after:animate-blink after:bg-ink after:content-['']"
+const src = 'grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 rounded-[10px] px-2.5 py-[9px]'
+const srcIc = 'grid size-8 place-items-center rounded-[9px] border border-line bg-surface text-ink [&_.brand]:size-4'
+const seg = 'whitespace-nowrap rounded-md px-2.5 py-1'
+const dstat = 'border-r border-line px-[22px] py-3.5 last:border-r-0 max-[560px]:px-3.5 max-[560px]:py-3'
+const dstatDd = 'font-sans text-[22px] font-semibold leading-[1.25] tracking-[-.02em] text-ink tabular-nums max-[560px]:text-[19px]'
+const shown = 'grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3 rounded-[10px] border border-line px-2.5 py-2'
 ---
 <Base title="Catalogue · Harbor" description="Products, sizes and stock the AI sells from: add them by hand or from photos, or sync them from Shopify, WooCommerce or a Google Sheet, and see how the AI finds them for customers.">
   <PageHero label="Catalogue" lead="The AI sells what’s in your products, at those prices, while there’s stock. Nothing else. Add them by hand, from photos or from your store." more={{ label: 'See how it works', href: '#products' }}>
     <span slot="title">One catalogue,<br /><em>the only prices it uses</em></span>
 
-    <div class="app cat-app" data-ui="products-page">
-      <div class="cat-top">
-        <b>Products</b>
-        <nav class="cat-tabs" aria-hidden="true">
-          <span class="is-on">All products <i>214</i></span><span>Low stock <i>6</i></span><span>Out of stock <i>2</i></span><span>Runs out soon <i>4</i></span>
+    <div class="app" data-ui="products-page">
+      <div class="flex items-center gap-5 border-b border-line px-6 py-3.5 max-[560px]:gap-3 max-[560px]:px-4 max-[560px]:py-3">
+        <b class="text-[15px] font-semibold text-ink">Products</b>
+        <nav class="flex gap-0.5 text-[13px] text-muted max-[860px]:hidden" aria-hidden="true">
+          <span class={`${tab} bg-sunk text-ink`}>All products <i class={tabN}>214</i></span><span class={tab}>Low stock <i class={tabN}>6</i></span><span class={`${tab} max-[1080px]:hidden`}>Out of stock <i class={tabN}>2</i></span><span class={`${tab} max-[1080px]:hidden`}>Runs out soon <i class={tabN}>4</i></span>
         </nav>
-        <span class="cat-acts"><span class="cat-btn"><Icon name="images" size={14} />From photos</span><span class="cat-btn cat-btn--dark">Add product</span></span>
+        <span class="ml-auto flex gap-2"><span class={`${btn} border-line-2 bg-surface text-ink max-[560px]:hidden`}><Icon name="images" size={14} />From photos</span><span class={`${btn} border-ink bg-ink text-white`}>Add product</span></span>
       </div>
-      <div class="cat-head" aria-hidden="true"><span></span><span>Product</span><span>Price</span><span>Stock</span><span></span></div>
-      <ul class="cat-rows">
+      <div class={`${rowGrid} ${caps} h-[34px] border-b border-line bg-bg text-[11.5px] max-[560px]:hidden`} aria-hidden="true"><span></span><span>Product</span><span>Price</span><span>Stock</span><span></span></div>
+      <ul>
         {products.map((p) => (
-          <li>
-            <span class={`cat-th cat-th--${p.th}`}>{['jacket', 'sneaker', 'shirt'].includes(p.th) && <i></i>}</span>
-            <span class="cat-name"><b>{p.name}</b><small>{p.sizes}</small></span>
-            <span class="cat-price">${p.price}</span>
-            <span class:list={['cat-stock', { 'cat-zero': !p.stock }]}>{p.stock}</span>
-            <span class={`tag tag--${p.tone}`}><i></i>{p.tag}</span>
+          <li class={`${rowGrid} border-b border-line py-2.5 last:border-b-0 max-[560px]:grid-cols-[40px_minmax(0,1fr)_auto] max-[560px]:gap-3 max-[560px]:px-4`}>
+            <span class:list={[thumb, small, swatch[p.th] ?? 'bg-sunk']}>{['jacket', 'sneaker', 'shirt'].includes(p.th) && <i class:list={[fill, photo[p.th]]}></i>}</span>
+            <span class="min-w-0"><b class={nameB}>{p.name}</b><small class={nameS}>{p.sizes}</small></span>
+            <span class={`${mono} text-ink tabular-nums`}>${p.price}</span>
+            <span class:list={[mono, 'tabular-nums max-[560px]:hidden', p.stock ? 'text-ink' : out]}>{p.stock}</span>
+            <span class={`tag tag--${p.tone} justify-self-start max-[560px]:col-[2/-1] max-[560px]:row-[2] max-[560px]:-mt-0.5`}><i></i>{p.tag}</span>
           </li>
         ))}
       </ul>
@@ -79,35 +124,35 @@ const funnel = [
       { icon: 'package', name: 'Sold out, said plainly', line: 'The AI says so and can tell them when it’s back. Or keep selling it as a pre-order.' },
     ]}>
     <span slot="title">Sizes, prices and stock, <em>kept size by size</em></span>
-    <div class="app cat-prod" data-ui="product">
-      <div class="cat-gallery">
-        <span class="cat-photo cat-th--jacket"><i></i></span>
-        <span class="cat-thumbs"><span class="cat-th cat-th--jacket"><i></i></span><span class="cat-th cat-th--jacket-2"><i></i></span><span class="cat-th cat-th--jacket-3"><i></i></span></span>
+    <div class="app grid grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="product">
+      <div class="grid content-start gap-2.5 border-r border-line bg-bg p-[22px] max-[860px]:grid-cols-[120px_minmax(0,1fr)] max-[860px]:items-start max-[860px]:border-r-0 max-[860px]:border-b max-[560px]:grid-cols-[88px_minmax(0,1fr)] max-[560px]:p-4">
+        <span class="relative block aspect-square overflow-hidden rounded-xl border border-line"><i class:list={[fill, photo.jacket]}></i></span>
+        <span class="flex gap-2 max-[860px]:flex-wrap"><span class:list={[thumb, big, 'border-transparent [box-shadow:0_0_0_2px_var(--accent)]']}><i class:list={[fill, photo.jacket]}></i></span><span class:list={[thumb, big, 'border-line']}><i class:list={[fill, photo['jacket-2']]}></i></span><span class:list={[thumb, big, 'border-line']}><i class:list={[fill, photo['jacket-3']]}></i></span></span>
       </div>
-      <div class="cat-form">
-        <div class="cat-ph"><b>Denim jacket</b><span class="tag tag--ok"><i></i>Selling</span><span class="cat-hist"><Icon name="undo-2" size={13} />History</span></div>
-        <dl class="cat-kv">
-          <div><dt>Category</dt><dd>Jackets</dd></div>
-          <div><dt>Options</dt><dd>Colour, Size</dd></div>
+      <div class="grid content-start gap-3.5 p-[22px] max-[560px]:p-4">
+        <div class="flex items-center gap-2.5 max-[560px]:flex-wrap"><b class="text-[17px] font-semibold tracking-[-.01em] text-ink">Denim jacket</b><span class="tag tag--ok"><i></i>Selling</span><span class="ml-auto inline-flex items-center gap-1.5 text-[12.5px] text-muted"><Icon name="undo-2" size={13} />History</span></div>
+        <dl class="grid grid-cols-[1fr_1fr] gap-2">
+          <div class={kvBox}><dt class={dt}>Category</dt><dd class="text-[14px] text-ink">Jackets</dd></div>
+          <div class={kvBox}><dt class={dt}>Options</dt><dd class="text-[14px] text-ink">Colour, Size</dd></div>
         </dl>
-        <table class="cat-var">
-          <thead><tr><th>Label</th><th>SKU</th><th>Price</th><th>Stock</th></tr></thead>
+        <table class="w-full border-collapse border-spacing-0 overflow-hidden rounded-[10px] border border-line text-[13.5px]">
+          <thead><tr><th class={th}>Label</th><th class={`${th} max-[560px]:hidden`}>SKU</th><th class={th}>Price</th><th class={th}>Stock</th></tr></thead>
           <tbody>
             {variants.map((v) => (
               <tr>
-                <td>{v.label}</td>
-                <td class="cat-sku">{v.sku}</td>
-                <td>$78</td>
-                <td><span class:list={{ 'cat-zero': !v.stock }}>{v.stock}</span>{v.note && <small class:list={['cat-flag', { 'cat-flag--out': !v.stock }]}>{v.note}</small>}</td>
+                <td class={td}>{v.label}</td>
+                <td class={`${td} font-mono text-[12.5px] font-normal leading-[normal] text-muted! max-[560px]:hidden`}>{v.sku}</td>
+                <td class={`${td} ${mono}`}>$78</td>
+                <td class={`${td} ${mono}`}><span class:list={{ [out]: !v.stock }}>{v.stock}</span>{v.note && <small class:list={['ml-2 rounded-[999px] px-[7px] py-0.5 font-sans text-[11.5px] font-normal leading-[normal] max-[560px]:ml-0 max-[560px]:mt-0.5 max-[560px]:inline-block', v.stock ? 'bg-wait-soft text-wait' : `bg-[#fbe9e7] ${out}`]}>{v.note}</small>}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <div class="cat-offer">
-          <span class="k">How the AI will offer it</span>
-          <p>Denim jacket in Washed blue, $78. In S, M and L; XL is sold out.</p>
+        <div class="grid gap-1.5 rounded-[10px] bg-accent-soft px-3.5 py-3">
+          <span class="k text-accent">How the AI will offer it</span>
+          <p class="text-[14px] leading-[1.5] text-ink">Denim jacket in Washed blue, $78. In S, M and L; XL is sold out.</p>
         </div>
-        <div class="cat-goes"><span class="k">Goes well with</span><span class="chip">Linen shirt · Sand</span><span class="chip">Court sneaker · White</span></div>
+        <div class="flex flex-wrap items-center gap-1.5"><span class="k mr-1">Goes well with</span><span class="chip">Linen shirt · Sand</span><span class="chip">Court sneaker · White</span></div>
       </div>
     </div>
   </Feature>
@@ -119,25 +164,25 @@ const funnel = [
       { icon: 'lock', name: 'You set the price', line: 'It never guesses a price or stock, and nothing is saved until you press Save.' },
     ]}>
     <span slot="title">Drop in photos. <em>Get products.</em></span>
-    <div class="app cat-drop" data-ui="from-photos">
+    <div class="app grid gap-3 px-[22px] pt-5 pb-[22px] max-[560px]:p-4" data-ui="from-photos">
       <div class="mem-top"><b>From photos</b><small>6 photos · 3 products</small></div>
-      <ul class="cat-drafts">
+      <ul class="grid gap-2">
         {drafts.map((d) => (
-          <li>
-            <span class="cat-stack">{d.th.map((t) => <span class={`cat-th cat-th--${t}`}><i></i></span>)}</span>
-            <span class="cat-dt">
-              <b>{d.name}</b>
-              <small>{d.what}</small>
-              <span class="cat-line">{d.line}{d.check && <span class="cat-check">{d.check}? · Check</span>}</span>
+          <li class="grid grid-cols-[76px_minmax(0,1fr)_auto] items-center gap-3.5 rounded-[10px] border border-line p-3 max-[560px]:grid-cols-[64px_minmax(0,1fr)]">
+            <span class="relative h-[52px] max-[560px]:h-11">{d.th.map((t, n) => <span class:list={[thumb, stacked, stackAt[n]]}><i class:list={[fill, photo[t]]}></i></span>)}</span>
+            <span class="grid min-w-0 gap-px">
+              <b class="text-[14px] font-medium text-ink">{d.name}</b>
+              <small class="text-[12.5px] text-accent">{d.what}</small>
+              <span class="text-[12.5px] leading-[1.45] text-muted">{d.line}{d.check && <span class="ml-1.5 whitespace-nowrap rounded-[999px] bg-wait-soft px-[7px] py-px text-[11.5px] text-wait">{d.check}? · Check</span>}</span>
             </span>
-            <span class="cat-in">
-              <label><span>Price</span><span class:list={['cat-field', { 'is-empty': !d.price, 'is-typing': d.typing }]}>{d.price ? `$${d.price}` : 'Add'}</span></label>
-              <label><span>Stock</span><span class:list={['cat-field', { 'is-empty': !d.stock }]}>{d.stock || 'Add'}</span></label>
+            <span class="flex gap-2 max-[560px]:col-[1/-1]">
+              <label class="grid gap-[3px] text-[11.5px] text-faint"><span>Price</span><span class:list={[field, d.price ? filled : blank, d.typing ? typing : 'border-line-2']}>{d.price ? `$${d.price}` : 'Add'}</span></label>
+              <label class="grid gap-[3px] text-[11.5px] text-faint"><span>Stock</span><span class:list={[field, d.stock ? filled : blank, 'border-line-2']}>{d.stock || 'Add'}</span></label>
             </span>
           </li>
         ))}
       </ul>
-      <div class="cat-save"><small>Nothing is saved yet</small><span class="cat-btn cat-btn--accent">Save 3 products</span></div>
+      <div class="flex items-center justify-end gap-3.5 pt-1"><small class="text-[12.5px] text-faint">Nothing is saved yet</small><span class={`${btn} border-transparent bg-accent text-white`}>Save 3 products</span></div>
     </div>
   </Feature>
 
@@ -148,27 +193,27 @@ const funnel = [
       { icon: 'check', name: 'Checked before it sells', line: 'Stock is checked with the store right before an order, and the order goes back to it.' },
     ]}>
     <span slot="title">Social shop or website, <em>one master copy</em></span>
-    <div class="app cat-sync" data-ui="store">
-      <div class="cat-src">
-        <span class="k">Your products come from</span>
-        <ul>
-          <li><span class="cat-src-ic"><Icon name="layout-grid" size={15} /></span><span class="cat-name"><b>Here</b><small>For shops on social media</small></span></li>
-          <li class="is-on"><span class="cat-src-ic"><Brand name="shopify" label="" size={16} /></span><span class="cat-name"><b>Shopify</b><small>Your store</small></span><span class="tag tag--ok"><i></i>In use</span></li>
-          <li><span class="cat-src-ic"><Brand name="woo" label="" size={16} /></span><span class="cat-name"><b>WooCommerce</b><small>Your store</small></span></li>
-          <li><span class="cat-src-ic"><Brand name="googlesheets" label="" size={16} /></span><span class="cat-name"><b>Google Sheet</b><small>Your sheet</small></span></li>
+    <div class="app grid grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)] max-[860px]:grid-cols-[minmax(0,1fr)]" data-ui="store">
+      <div class="grid content-start gap-2.5 border-r border-line bg-bg px-[18px] py-5 max-[860px]:border-r-0 max-[860px]:border-b max-[560px]:px-2.5 max-[560px]:py-3.5">
+        <span class="k px-1.5">Your products come from</span>
+        <ul class="grid gap-1">
+          <li class={src}><span class={srcIc}><Icon name="layout-grid" size={15} /></span><span class="min-w-0"><b class={nameB}>Here</b><small class={nameS}>For shops on social media</small></span></li>
+          <li class={`${src} bg-surface [box-shadow:0_0_0_1px_var(--line),0_6px_16px_-12px_rgba(20,30,20,.35)]`}><span class={srcIc}><Brand name="shopify" label="" size={16} /></span><span class="min-w-0"><b class={nameB}>Shopify</b><small class={nameS}>Your store</small></span><span class="tag tag--ok"><i></i>In use</span></li>
+          <li class={src}><span class={srcIc}><Brand name="woo" label="" size={16} /></span><span class="min-w-0"><b class={nameB}>WooCommerce</b><small class={nameS}>Your store</small></span></li>
+          <li class={src}><span class={srcIc}><Brand name="googlesheets" label="" size={16} /></span><span class="min-w-0"><b class={nameB}>Google Sheet</b><small class={nameS}>Your sheet</small></span></li>
         </ul>
       </div>
-      <div class="cat-store">
-        <div class="mem-top"><b>Shopify</b><small>lindenandthread.myshopify.com</small></div>
-        <dl class="cat-stats">
-          <div><dt>Products</dt><dd>214</dd></div>
-          <div><dt>Sizes</dt><dd>1,036</dd></div>
-          <div><dt>Changes arrive</dt><dd>In seconds</dd></div>
+      <div class="grid content-start gap-3.5 px-[22px] pt-5 pb-[22px] max-[560px]:p-4">
+        <div class="mem-top"><b>Shopify</b><small class="min-w-0 truncate">lindenandthread.myshopify.com</small></div>
+        <dl class="grid grid-cols-[repeat(3,1fr)] gap-2 max-[560px]:grid-cols-[1fr_1fr]">
+          <div class={statBox}><dt class={dt}>Products</dt><dd class="text-[15px] font-semibold text-ink tabular-nums">214</dd></div>
+          <div class={statBox}><dt class={dt}>Sizes</dt><dd class="text-[15px] font-semibold text-ink tabular-nums">1,036</dd></div>
+          <div class={`${statBox} max-[560px]:col-[1/-1]`}><dt class={dt}>Changes arrive</dt><dd class="text-[15px] font-semibold text-ink tabular-nums">In seconds</dd></div>
         </dl>
-        <span class="cat-lock"><Icon name="lock" size={13} />Names, prices and stock are edited in Shopify.</span>
-        <ul class="cat-feed">
-          {feed.map((f) => (
-            <li><Icon name={f.icon} size={14} /><span>{f.text}</span><small>{f.when}</small></li>
+        <span class="inline-flex items-center gap-[7px] text-[13px] text-muted"><Icon name="lock" size={13} />Names, prices and stock are edited in Shopify.</span>
+        <ul>
+          {feed.map((f, n) => (
+            <li class="grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-line py-2.5 text-[13.5px] text-text max-[560px]:grid-cols-[16px_minmax(0,1fr)]"><Icon name={f.icon} size={14} class={n === feed.length - 1 ? 'text-wait-dot' : 'text-accent'} /><span>{f.text}</span><small class="font-mono text-[12px] font-normal leading-[normal] text-faint max-[560px]:hidden">{f.when}</small></li>
           ))}
         </ul>
       </div>
@@ -182,30 +227,30 @@ const funnel = [
       { icon: 'circle-alert', name: 'Not found', line: 'What customers asked for that you don’t sell. A free list of what to stock next.' },
     ]}>
     <span slot="title">It finds the right one, <em>and shows you how</em></span>
-    <div class="app cat-disc" data-ui="discovery">
-      <div class="cat-dtop">
-        <b>Discovery</b>
-        <span class="cat-seg" aria-hidden="true"><span class="is-on">Searches</span><span>Picking rules</span><span>Not found</span></span>
+    <div class="app grid" data-ui="discovery">
+      <div class="flex items-center justify-between gap-3 border-b border-line px-[22px] py-3.5 max-[560px]:flex-wrap max-[560px]:px-4">
+        <b class="text-[15px] font-semibold text-ink">Discovery</b>
+        <span class="inline-flex gap-0.5 rounded-lg bg-sunk p-0.5 text-[12.5px] text-muted" aria-hidden="true"><span class={`${seg} bg-surface text-ink [box-shadow:0_1px_2px_rgba(20,30,20,.08)]`}>Searches</span><span class={seg}>Picking rules</span><span class={seg}>Not found</span></span>
       </div>
-      <dl class="cat-dstats">
-        <div><dt>Searches, 7 days</dt><dd>412</dd></div>
-        <div><dt>Found a fit</dt><dd>88%</dd></div>
-        <div><dt>Ordered after</dt><dd>31%</dd></div>
+      <dl class="grid grid-cols-[repeat(3,1fr)] border-b border-line">
+        <div class={dstat}><dt class={dt}>Searches, 7 days</dt><dd class={dstatDd}>412</dd></div>
+        <div class={dstat}><dt class={dt}>Found a fit</dt><dd class={dstatDd}>88%</dd></div>
+        <div class={dstat}><dt class={dt}>Ordered after</dt><dd class={dstatDd}>31%</dd></div>
       </dl>
-      <div class="cat-search">
-        <div class="cat-q"><b>“white sneakers, 42, under $90”</b><small><Brand name="whatsapp" label="" size={13} />Lucas Meyer · 3:11 PM</small></div>
-        <div class="cat-must"><span class="k">Must have</span><span class="chip chip--rule">Size 42</span><span class="chip chip--rule">Under $90</span><span class="chip chip--rule">Shoes</span></div>
-        <ul class="cat-funnel">
+      <div class="grid gap-3 px-[22px] py-[18px] max-[560px]:p-4">
+        <div class="grid gap-0.5"><b class="text-[15px] font-medium text-ink">“white sneakers, 42, under $90”</b><small class="inline-flex items-center gap-1.5 text-[12.5px] text-muted [&_.brand]:size-[13px]"><Brand name="whatsapp" label="" size={13} />Lucas Meyer · 3:11 PM</small></div>
+        <div class="flex flex-wrap items-center gap-1.5"><span class="k mr-1">Must have</span><span class="chip chip--rule">Size 42</span><span class="chip chip--rule">Under $90</span><span class="chip chip--rule">Shoes</span></div>
+        <ul class="grid gap-[7px]">
           {funnel.map((f) => (
-            <li><span>{f.name}</span><span class="bar"><i style={`--w: ${f.w}%`}></i></span><b>{f.n}</b></li>
+            <li class="grid grid-cols-[132px_minmax(0,1fr)_32px] items-center gap-3 text-[13px] text-text max-[560px]:grid-cols-[96px_minmax(0,1fr)_28px] max-[560px]:text-[12.5px]"><span>{f.name}</span><span class="bar"><i style={`--w: ${f.w}%`}></i></span><b class={`${mono} text-right text-ink`}>{f.n}</b></li>
           ))}
         </ul>
-        <ul class="cat-shown">
-          <li><span class="cat-th cat-th--sneaker"><i></i></span><span class="cat-name"><b>Court sneaker · White</b><small>Size 42 in stock · $84 · closest to “white”</small></span></li>
-          <li><span class="cat-th cat-th--runner"></span><span class="cat-name"><b>Canvas runner · Off-white</b><small>Size 42 in stock · $72</small></span></li>
+        <ul class="grid gap-1.5">
+          <li class={shown}><span class:list={[thumb, small, 'bg-sunk']}><i class:list={[fill, photo.sneaker]}></i></span><span class="min-w-0"><b class={nameB}>Court sneaker · White</b><small class={nameS}>Size 42 in stock · $84 · closest to “white”</small></span></li>
+          <li class={shown}><span class:list={[thumb, small, swatch.runner]}></span><span class="min-w-0"><b class={nameB}>Canvas runner · Off-white</b><small class={nameS}>Size 42 in stock · $72</small></span></li>
         </ul>
       </div>
-      <div class="cat-dfoot"><span class="chip chip--rule">Show in-stock items first.</span><small>Not found this week: linen trousers, asked 14 times</small></div>
+      <div class="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-line bg-bg px-[22px] pt-3 pb-4 max-[560px]:px-4 max-[560px]:pb-3.5"><span class="chip chip--rule">Show in-stock items first.</span><small class="text-[12.5px] text-muted">Not found this week: linen trousers, asked 14 times</small></div>
     </div>
   </Feature>
 </Base>

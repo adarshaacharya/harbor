@@ -1,4 +1,7 @@
 /* Product pages: the page hero, the feature sections (src/components/page) and each page's own mocks. */
+/* In the components layer with site.css, so these shared classes never beat site.css by layer order
+   (an unlayered .bar here once squashed the header's .bar) and Tailwind utilities still win. */
+@layer components {
 
 /* the page hero: centred words, then the product on the blue band, cut off at the bottom */
 main > .phero { padding: calc(var(--header) + 80px) 0 0; }
@@ -162,4 +165,5 @@ main > .phero { padding: calc(var(--header) + 80px) 0 0; }
   .ts-score { margin-left: 0; width: 100%; order: 5; }
   .cost-kv { grid-template-columns: 1fr; }
   .cost-rows li { grid-template-columns: 110px 1fr 48px; }
+}
 }

@@ -1,0 +1,35 @@
+---
+// A channel's connect dialog in Settings: the fields the owner fills in, then the row it leaves behind.
+import Brand from '../Brand.astro'
+import Icon from '../Icon.astro'
+
+interface Props {
+  title: string
+  brand?: string
+  icon?: string
+  /** [label, value, kind]: 'copy' shows a Copy button, 'secret' hides the value, 'saved' shows a saved secret */
+  fields: [string, string, ('copy' | 'secret' | 'saved')?][]
+  status: string
+}
+const { title, brand, icon, fields, status } = Astro.props
+---
+<div class="w-full min-w-0 overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+  <div class="flex h-11 items-center gap-2.5 border-b border-line bg-bg px-4 text-[13.5px] font-medium text-ink">
+    {brand ? <Brand name={brand} label="" size={16} /> : <Icon name={icon ?? 'globe'} size={15} />}{title}
+  </div>
+  <dl class="grid gap-3 p-4">
+    {fields.map(([label, value, kind]) => (
+      <div class="grid min-w-0 gap-1">
+        <dt class="text-[12.5px] text-muted">{label}</dt>
+        <dd class="flex h-9 min-w-0 items-center gap-2 rounded-lg border border-line bg-bg px-3 text-[13px] text-ink">
+          <span class:list={['min-w-0 flex-1 truncate', { 'font-mono text-xs': kind === 'copy', 'tracking-[0.2em] text-muted': kind === 'secret', 'text-muted': kind === 'saved' }]}>{kind === 'secret' ? '••••••••••••' : value}</span>
+          {kind === 'copy' && <span class="inline-flex items-center gap-1 text-xs text-muted"><Icon name="copy" size={12} />Copy</span>}
+          {kind === 'saved' && <span class="text-xs font-medium text-ink">Change</span>}
+        </dd>
+      </div>
+    ))}
+  </dl>
+  <div class="flex items-center gap-2 border-t border-line px-4 py-3 text-[13px] text-ink">
+    <i class="size-2 rounded-full bg-ok"></i>{status}
+  </div>
+</div>

@@ -1,0 +1,188 @@
+---
+// Product page: Ask, the Operations agent the owner talks to. Questions from the shop's own data, files in
+// and out, many changes on one card with undo, plans for big jobs, products from photos and market trends.
+// Facts: docs run/ask.md, grow/trends.md, team/safety.md. Sample shop: Linden & Thread.
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+
+const recent = ['Sales by category', 'Black Friday prep', 'Supplier prices', 'Unpaid orders', 'Price list PDF']
+const cats = [['Jackets', 0.92, '$2,184'], ['Shoes', 0.71, '$1,680'], ['Shirts', 0.52, '$1,248'], ['Dresses', 0.41, '$972'], ['Knitwear', 0.24, '$560']] as const
+const compare = [
+  ['Denim jacket', '$41', '$78', '47%'],
+  ['Linen shirt', '$22', '$48', '54%'],
+  ['Wool beanie', '$9', '$24', '62%'],
+  ['Court sneaker', '$52', '$84', '38%'],
+]
+const prices = [['Wrap dress · Sage', '$64', '$68'], ['Slip dress · Black', '$72', '$76'], ['Shirt dress · Blue', '$58', '$61'], ['Midi dress · Rust', '$80', '$84']]
+const plan = [
+  ['Restock 4 jackets that sold out last Black Friday', 'Stock'],
+  ['15% off knitwear, 31 items', 'Prices'],
+  ['Draft 3 Black Friday posts', 'Posts'],
+  ['Tell 12 customers who asked about jackets', 'Messages'],
+]
+const findings = [
+  { name: 'Overshirts in heavy cotton', dir: 'Rising', act: 'Worth trying', sure: 'Strong signal', src: ['3 fashion sites', 'Your shop'] },
+  { name: 'Washed-blue denim', dir: 'Steady', act: 'Stock up', sure: 'Strong signal', src: ['2 trade sites', 'Your shop'] },
+  { name: 'Neon knitwear', dir: 'Fading', act: 'Clear stock', sure: 'Some signal', src: ['1 fashion site'] },
+]
+
+const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-card'
+const bar = 'flex h-11 items-center gap-2.5 border-b border-line bg-bg px-4 text-[13.5px] text-muted'
+const me = 'max-w-[85%] self-end rounded-2xl rounded-br-md bg-ink px-3.5 py-2.5 text-sm text-white'
+const btn = 'inline-flex h-8 items-center rounded-lg px-3.5 text-[13px] font-medium'
+---
+<Base title="Ask your shop · Harbor" description="Ask about sales, stock and customers, get files made, change many things on one card and hand over big jobs as a plan you approve.">
+  <PageHero label="Ask" lead="Questions answered from your own numbers. Files made for you. Fifty changes on one card. Nothing changes until you approve." more={{ label: 'See a plan', href: '#plans' }}>
+    <span slot="title">Ask your shop.<br /><em>Approve what changes.</em></span>
+
+    <div class="app grid grid-cols-[220px_minmax(0,1fr)] max-[860px]:grid-cols-1">
+      <aside class="grid content-start gap-1 border-r border-line bg-bg p-3 text-[13px] max-[860px]:hidden">
+        <span class:list={[btn, 'mb-2 justify-center border border-line-2 bg-surface text-ink']}>New chat</span>
+        <span class="k px-2 pb-1">Recent</span>
+        {recent.map((r, i) => <span class:list={['truncate rounded-lg px-2.5 py-1.5', i === 0 ? 'bg-sunk font-medium text-ink' : 'text-muted']}>{r}</span>)}
+      </aside>
+      <div class="flex flex-col gap-3 p-6 max-[560px]:p-4" data-play>
+        <p class={me}>Chart my sales by category this month</p>
+        <p class="flex items-center gap-2 text-[15px] text-ink [&>svg]:text-accent" data-step="500"><Icon name="bot" size={17} />Jackets lead with $2,184. Knitwear is slow; it may need a push before winter.</p>
+        <div class="grid gap-2.5 rounded-xl border border-line p-4" data-step="400">
+          {cats.map(([name, w, sum]) => (
+            <div class="grid grid-cols-[80px_minmax(0,1fr)_64px] items-center gap-3 text-sm"><span class="text-ink">{name}</span><i class="h-2.5 overflow-hidden rounded-full bg-accent-soft"><i class="block h-full rounded-full bg-accent" style={`width:${w * 100}%`}></i></i><b class="text-right font-medium text-muted tabular-nums">{sum}</b></div>
+          ))}
+        </div>
+        <div class="flex flex-wrap gap-2" data-step="400">
+          <span class="chip"><Icon name="image" size={13} />sales-by-category.png</span><span class="chip"><Icon name="file-text" size={13} />november-sales.xlsx</span>
+        </div>
+      </div>
+    </div>
+  </PageHero>
+
+  <Feature id="files" label="Files" layout="split"
+    points={[
+      { icon: 'paperclip', name: 'Bring your own', line: 'A supplier’s Excel, a CSV, a PDF price list.' },
+      { icon: 'download', name: 'Get files back', line: 'Charts, Excel for your accountant, a PDF price list.' },
+      { icon: 'database', name: 'From your data', line: 'Numbers come from your orders and catalogue, never guessed.' },
+    ]}>
+    <span slot="title">Your files in. <em>Answers out.</em></span>
+    <div class:list={[card, 'grid w-full gap-3 p-5']} data-play>
+      <div class="grid justify-items-end gap-1.5">
+        <span class="chip"><Icon name="paperclip" size={13} />supplier-prices-dec.xlsx</span>
+        <p class={me}>Compare these prices with mine</p>
+      </div>
+      <p class="text-sm text-ink" data-step="500">Your margins hold everywhere. The sneaker is thinnest at 38%.</p>
+      <div class="rounded-xl border border-line" data-step="400">
+        <div class="grid grid-cols-[minmax(0,1fr)_64px_64px_64px] gap-2 border-b border-line px-3.5 py-2 text-xs text-muted"><span>Item</span><span>Cost</span><span>Yours</span><span>Margin</span></div>
+        {compare.map(([n, c, y, m]) => <div class="grid grid-cols-[minmax(0,1fr)_64px_64px_64px] gap-2 border-b border-line px-3.5 py-2 text-sm last:border-0"><span class="text-ink">{n}</span><span class="text-muted">{c}</span><span class="text-ink">{y}</span><b class:list={['font-medium', m === '38%' ? 'text-wait' : 'text-ok']}>{m}</b></div>)}
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="changes" label="Changes"
+    points={[
+      { icon: 'list-checks', name: 'One card, every change', line: 'Old and new, side by side. Approve, or decline and say what to change.' },
+      { icon: 'undo-2', name: 'Undo for 7 days', line: 'One tap puts back everything a card changed, even 50 prices.' },
+      { icon: 'send', name: 'On Telegram too', line: 'The same card, with the same buttons.' },
+    ]}>
+    <span slot="title">Fifty prices. <em>One card.</em></span>
+    <div class:list={[card, 'grid w-full max-w-[720px] gap-3 p-5']} data-play>
+      <p class={me}>Raise all dress prices 5%, round up to the dollar</p>
+      <div class="grid gap-3 rounded-xl border border-line p-4" data-step="500">
+        <div class="flex items-center justify-between gap-3"><b class="text-[15px] font-semibold text-ink">12 prices will change</b><span class="tag tag--wait"><i></i>Waiting for you</span></div>
+        <ul class="grid text-sm">
+          {prices.map(([n, from, to]) => <li class="grid grid-cols-[1fr_52px_52px] gap-3 border-t border-line py-2"><span class="text-ink">{n}</span><s class="text-faint">{from}</s><b class="font-medium text-ok">{to}</b></li>)}
+          <li class="border-t border-line py-2 text-[13px] text-muted">and 8 more</li>
+        </ul>
+        <div class="flex items-center gap-2"><span class:list={[btn, 'bg-ink text-white']}>Approve</span><span class:list={[btn, 'border border-line-2 text-ink']}>Decline</span><span class="ml-auto inline-flex items-center gap-1.5 text-[13px] text-muted"><Icon name="undo-2" size={14} />Undo for 7 days</span></div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="plans" label="Plans" layout="split" flip
+    points={[
+      { icon: 'target', name: 'Say the goal', line: 'Add a date, a budget or what to leave alone.' },
+      { icon: 'clipboard-list', name: 'Approve the plan', line: 'Or tap Change it and say what to change. Ignoring it changes nothing.' },
+      { icon: 'hand', name: 'Each change still asks', line: 'Approving a plan only lets it start. Prices and posts come as their own cards.' },
+    ]}>
+    <span slot="title">Big jobs start <em>with a plan.</em></span>
+    <div class:list={[card, 'grid w-full gap-3 p-5']} data-play>
+      <p class={me}>Get my shop ready for Black Friday. No discounts over 20%.</p>
+      <p class="flex items-center gap-2 text-[13px] text-muted" data-step="400"><Icon name="bot" size={15} />Looked at stock, last year’s sales, your posts and 38 chats.</p>
+      <div class="grid gap-2 rounded-xl border border-line p-4" data-step="400">
+        <b class="text-sm font-semibold text-ink">Plan · Black Friday</b>
+        <ol>
+          {plan.map(([step, what], i) => (
+            <li class="flex items-center gap-3 border-t border-line py-2 text-[13px]" data-step="250">
+              <span class="font-mono text-xs text-faint">{i + 1}</span><span class="flex-1 text-ink">{step}</span><span class="chip !text-[11.5px]">{what}</span>
+            </li>
+          ))}
+        </ol>
+        <div class="flex gap-2"><span class:list={[btn, 'bg-ink text-white']}>Approve plan</span><span class:list={[btn, 'border border-line-2 text-ink']}>Change it</span></div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="photos" label="New products"
+    points={[
+      { icon: 'images', name: 'One to four photos', line: 'Attach them in Ask, or tap From photos on Products.' },
+      { icon: 'pen-line', name: 'It writes the rest', line: 'Name and description from the photos. Sizes and stock from you.' },
+      { icon: 'tag', name: 'Never the price', line: 'You say the price. The AI never sets one.' },
+    ]}>
+    <span slot="title">Photos in. <em>Product out.</em></span>
+    <div class="grid w-full max-w-[860px] grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-3 max-[860px]:grid-cols-1" data-play>
+      <div class:list={[card, 'grid content-start gap-3 p-4']}>
+        <div class="grid grid-cols-2 gap-2">
+          <img class="aspect-square w-full rounded-xl object-cover" src="/photos/denim-jacket.jpg" alt="Denim jacket, front" width="160" height="160" />
+          <img class="aspect-square w-full rounded-xl object-cover object-top" src="/photos/denim-jacket.jpg" alt="Denim jacket, detail" width="160" height="160" style="transform:scaleX(-1)" />
+        </div>
+        <p class="rounded-2xl rounded-br-md bg-ink px-3.5 py-2.5 text-sm text-white">Denim jacket, light wash, 82. Sizes S M L, 4 each.</p>
+      </div>
+      <div class:list={[card, 'grid content-start gap-3 p-4']} data-step="500">
+        <div class="flex items-center justify-between"><b class="text-sm font-semibold text-ink">New product</b><span class="tag tag--wait"><i></i>Waiting for you</span></div>
+        <dl class="grid text-sm">
+          {[['Name', 'Light-wash denim jacket'], ['Description', 'Classic trucker cut in soft, light-wash cotton denim, with chest pockets and metal buttons.'], ['Price', '$82 · from you'], ['Sizes', 'S 4 · M 4 · L 4']].map(([k, v]) => <div class="grid grid-cols-[96px_1fr] gap-3 border-t border-line py-2"><dt class="text-muted">{k}</dt><dd class="text-ink">{v}</dd></div>)}
+        </dl>
+        <div class="flex gap-2"><span class:list={[btn, 'bg-ink text-white']}>Approve</span><span class:list={[btn, 'border border-line-2 text-ink']}>Decline</span></div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="trends" label="Trends" tone="sunk"
+    points={[
+      { icon: 'scan-search', name: 'Plan first', line: 'You see what it will look into, and untick what you don’t want.' },
+      { icon: 'link', name: 'Every quote checked', line: 'Word for word against its page. A claim the page doesn’t make is dropped.' },
+      { icon: 'lightbulb', name: 'Ideas you can act on', line: 'Add a product, restock, a post or a price check, each as a card to approve.' },
+    ]}>
+    <span slot="title">What’s selling <em>out there.</em></span>
+    <div class:list={[card, 'w-full']}>
+      <div class={bar}><Icon name="trending-up" size={15} />Trends<span class="text-faint">/</span><b class="font-medium text-ink">What’s in for winter jackets?</b><span class="ml-auto text-xs">Read 14 pages · 38 of your chats</span></div>
+      <ul>
+        {findings.map((f) => (
+          <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-line px-5 py-3.5 last:border-0 max-[640px]:grid-cols-1 max-[640px]:gap-2">
+            <span class="grid gap-1">
+              <b class="text-sm font-medium text-ink">{f.name}</b>
+              <span class="flex flex-wrap gap-1.5 text-xs text-muted">{f.src.map((s) => <span class="inline-flex items-center gap-1 rounded-md bg-sunk px-1.5 py-0.5">{s === 'Your shop' ? <Icon name="store" size={11} /> : <Icon name="link" size={11} />}{s}</span>)}</span>
+            </span>
+            <span class="flex flex-wrap items-center gap-1.5">
+              <span class:list={['tag', f.dir === 'Rising' ? 'tag--ok' : f.dir === 'Fading' ? 'tag--wait' : '']}>{f.dir}</span>
+              <span class="tag">{f.sure}</span>
+              <span class:list={[btn, 'h-7 border border-line-2 text-ink']}>{f.act}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </Feature>
+
+  <section class="feature" aria-labelledby="anywhere-h">
+    <div class="wrap grid justify-items-center gap-6 text-center">
+      <h2 id="anywhere-h" class="!max-w-[20ch]">Ask from Claude, ChatGPT <em>or Telegram too.</em></h2>
+      <div class="flex gap-3">
+        {[['claude', 'Claude'], ['openai', 'ChatGPT'], ['googlegemini', 'Gemini'], ['telegram', 'Telegram']].map(([b, l]) => <span class="grid size-12 place-items-center rounded-xl border border-line bg-surface shadow-card"><Brand name={b} label={l} size={22} /></span>)}
+      </div>
+      <a href="/claude-and-chatgpt" class="group inline-flex items-center gap-1.5 text-[15px] font-medium text-ink">Use it from your AI app<span class="transition group-hover:translate-x-0.5"><Icon name="arrow-right" size={14} /></span></a>
+    </div>
+  </section>
+</Base>

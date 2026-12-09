@@ -1,0 +1,29 @@
+---
+// A phone showing a channel's own app from the customer's side. Messages go in the slot; use
+// `theme[t].me` / `theme[t].them` from data/channelTheme for their bubbles. Add data-play to the slot
+// content's steps to have them arrive in turn.
+import { type ChannelTheme, theme } from '../../data/channelTheme'
+import Brand from '../Brand.astro'
+import Logo from '../Logo.astro'
+
+interface Props {
+  of: ChannelTheme
+  name?: string
+  sub?: string
+  class?: string
+}
+const { of, name = 'Linden & Thread', sub = 'Business account', class: extra } = Astro.props
+const t = theme[of]
+---
+<div class:list={['w-[300px] max-w-full shrink-0 rounded-[40px] border border-line bg-[#111] p-2.5 shadow-float', extra]}>
+  <div class:list={['flex h-[560px] flex-col overflow-hidden rounded-[32px]', t.screen]}>
+    <div class:list={['flex items-center gap-2.5 px-4 pt-9 pb-3', t.head]}>
+      <span class="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-white [&>svg]:size-4"><Logo /></span>
+      <span class="grid min-w-0 flex-1 leading-tight"><b class="truncate text-[13.5px] font-semibold">{name}</b><small class="text-[11px] opacity-75">{sub}</small></span>
+      <Brand name={of} label="" size={18} />
+    </div>
+    <div class="flex flex-1 flex-col gap-2 overflow-hidden p-3 text-[13px] leading-snug" data-play>
+      <slot />
+    </div>
+  </div>
+</div>

@@ -1,0 +1,140 @@
+---
+// Product page: use the shop from Claude, ChatGPT or Gemini. Connect once, ask anything, make changes that
+// are confirmed in that app. Facts: docs connect/claude-and-chatgpt.md. Sample shop: Linden & Thread.
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
+import Logo from '../components/Logo.astro'
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+
+const apps = [['claude', 'Claude'], ['openai', 'ChatGPT'], ['googlegemini', 'Gemini']]
+const look = [
+  ['How were sales this week?', '$6,940 from 87 orders, up 12% on last week.'],
+  ['Who are my best customers?', 'Emma Clarke, Tom Becker and Hana Sato, with $312, $256 and $240.'],
+  ['What’s low on stock?', 'Denim jacket in M (3 left) and the linen shirt in S (2).'],
+]
+const change = [
+  ['Mark the linen shirt in L back in stock, 6 of them', 'Stock'],
+  ['Tell Daniel his shirt is back', 'Message'],
+  ['Schedule the jacket post for Friday 6pm', 'Post'],
+]
+
+const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-card'
+const btn = 'inline-flex h-8 items-center rounded-lg px-3.5 text-[13px] font-medium'
+const linked = 'ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-normal'
+---
+<Base title="Claude and ChatGPT · Harbor" description="Ask about your shop and make changes from Claude, ChatGPT or Gemini. Changes are confirmed in that app before they happen.">
+  <PageHero label="Claude & ChatGPT" lead="Ask about sales, orders and stock from the AI app you already use. Changes happen only after you confirm them there." more={{ label: 'How to connect', href: '#connect' }}>
+    <span slot="title">Your shop, inside<br /><em>Claude and ChatGPT.</em></span>
+
+    <div class="app bg-[#faf9f5]">
+      <div class="flex h-12 items-center gap-2.5 border-b border-[#ebe8df] px-5 text-[13.5px] font-medium text-ink">
+        <Brand name="claude" label="Claude" size={18} />Claude
+        <span class:list={[linked, 'bg-[#efece3] text-muted']}><span class="size-3.5 text-ink [&>svg]:size-full"><Logo /></span>Harbor connected</span>
+      </div>
+      <div class="mx-auto grid max-w-[720px] gap-3 px-6 py-6 max-[560px]:px-4" data-play>
+        <p class="max-w-[80%] justify-self-end rounded-2xl bg-[#efece3] px-4 py-2.5 text-[15px] text-ink">How were sales this week, and what should I restock?</p>
+        <span class="inline-flex items-center gap-2 justify-self-start rounded-lg border border-[#ebe8df] bg-white px-3 py-1.5 text-[13px] text-muted" data-step="500"><span class="size-3.5 text-ink [&>svg]:size-full"><Logo /></span>Looked up sales and stock in Linden &amp; Thread</span>
+        <div class="grid gap-2 text-[15px] text-ink" data-step="600">
+          <p><b class="font-semibold">$6,940</b> from 87 orders, up 12% on last week. Denim jackets led again.</p>
+          <p>Restock the denim jacket in M (3 left, about 4 days at this pace) and the linen shirt in S (2 left).</p>
+        </div>
+        <p class="max-w-[80%] justify-self-end rounded-2xl bg-[#efece3] px-4 py-2.5 text-[15px] text-ink" data-step="700">Raise the denim jacket to $82</p>
+        <div class="grid gap-2.5 rounded-xl border border-[#ebe8df] bg-white p-4" data-step="600">
+          <div class="flex items-center justify-between gap-3"><b class="text-sm font-semibold text-ink">Harbor will change 1 price</b><span class="tag tag--wait"><i></i>Confirm first</span></div>
+          <p class="flex gap-3 text-sm"><span class="text-ink">Denim jacket · all sizes</span><s class="text-faint">$78</s><b class="font-medium text-ok">$82</b></p>
+          <div class="flex gap-2"><span class:list={[btn, 'bg-[#c96442] text-white']}>Confirm</span><span class:list={[btn, 'border border-[#ebe8df] text-ink']}>Cancel</span></div>
+        </div>
+      </div>
+    </div>
+  </PageHero>
+
+  <Feature id="connect" label="Connect" layout="split"
+    points={[
+      { icon: 'plug', name: 'Add or paste', line: 'Add to Claude in one click, or copy one address into your app’s connector settings.' },
+      { icon: 'store', name: 'Pick the shop', line: 'Sign in, choose the shop, and whether it may make changes.' },
+      { icon: 'user-round', name: 'It acts as you', line: 'In that shop, with your role. Nothing more.' },
+    ]}>
+    <span slot="title">Connected <em>in a minute.</em></span>
+    <div class="grid w-full gap-3">
+      <div class:list={[card, 'p-4']}>
+        <div class="mb-3 flex gap-1 text-[13px]">
+          {apps.map(([b, l], i) => <span class:list={['inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5', i === 0 ? 'bg-sunk font-medium text-ink' : 'text-muted']}><Brand name={b} label="" size={14} />{l}</span>)}
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class:list={[btn, 'bg-ink text-white']}><Brand name="claude" label="" size={14} /><span class="ml-2">Add to Claude</span></span>
+          <span class="text-[13px] text-muted">or</span>
+          <span class="inline-flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-bg px-3 font-mono text-xs text-muted"><span class="truncate">https://shop.lindenandthread.com/mcp</span><Icon name="copy" size={13} /></span>
+        </div>
+      </div>
+      <div class:list={[card, 'mx-auto grid w-full max-w-[400px] justify-items-center gap-4 p-6 text-center']}>
+        <div class="flex items-center gap-3"><span class="grid size-10 place-items-center rounded-xl bg-ink text-white [&>svg]:size-5"><Logo /></span><Icon name="arrow-right" size={14} /><span class="grid size-10 place-items-center rounded-xl border border-line"><Brand name="claude" label="" size={20} /></span></div>
+        <b class="text-[15px] font-semibold text-ink">Let Claude use your shop?</b>
+        <div class="grid w-full gap-2 text-left text-sm">
+          <span class="flex items-center justify-between rounded-lg border border-line px-3 py-2"><span class="text-muted">Shop</span><span class="inline-flex items-center gap-1 text-ink">Linden &amp; Thread<Icon name="chevron-down" size={13} /></span></span>
+          <label class="flex items-center gap-2.5 rounded-lg border border-line px-3 py-2 text-ink"><span class="grid size-4 place-items-center rounded bg-ink text-white"><Icon name="check" size={11} /></span>Allow changes</label>
+        </div>
+        <span class:list={[btn, 'w-full justify-center bg-ink text-white']}>Allow</span>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="can-do" label="What it can do"
+    points={[
+      { icon: 'search', name: 'Look things up', line: 'Sales, orders, customers, chats, stock and posts.' },
+      { icon: 'pen-line', name: 'Make changes', line: 'Stock, a price, an order, a message to a customer, a post.' },
+      { icon: 'eye', name: 'Read-only if you like', line: 'Leave Allow changes unticked and it can only look.' },
+    ]}>
+    <span slot="title">Anything you’d ask <em>in Harbor.</em></span>
+    <div class="grid w-full grid-cols-2 gap-3 max-[860px]:grid-cols-1">
+      <div class:list={[card, 'grid content-start']}>
+        <div class="flex h-11 items-center gap-2 border-b border-line bg-bg px-4 text-[13.5px] font-medium text-ink"><Icon name="search" size={15} />Look things up</div>
+        {look.map(([q, a]) => <div class="grid gap-1 border-b border-line px-4 py-3 text-sm last:border-0"><b class="font-medium text-ink">{q}</b><span class="text-muted">{a}</span></div>)}
+      </div>
+      <div class:list={[card, 'grid content-start']}>
+        <div class="flex h-11 items-center gap-2 border-b border-line bg-bg px-4 text-[13.5px] font-medium text-ink"><Icon name="pen-line" size={15} />Make changes</div>
+        {change.map(([q, k]) => <div class="flex items-center gap-3 border-b border-line px-4 py-3 text-sm last:border-0"><b class="flex-1 font-medium text-ink">{q}</b><span class="chip">{k}</span></div>)}
+        <div class="flex items-center gap-2 px-4 py-3 text-[13px] text-muted"><Icon name="shield-check" size={14} />Each one shows what will change first</div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="confirm" label="Confirm" layout="split" flip
+    points={[
+      { icon: 'eye', name: 'See it first', line: 'The exact change, before anything happens.' },
+      { icon: 'check', name: 'Agree there', line: 'Confirm in Claude or ChatGPT. Only then does it go through.' },
+      { icon: 'user-round', name: 'Your role', line: 'It can only do what your role in the shop allows.' },
+    ]}>
+    <span slot="title">Changes wait <em>for your yes.</em></span>
+    <div class:list={[card, 'w-full bg-white']} data-play>
+      <div class="flex h-12 items-center gap-2.5 border-b border-line px-5 text-[13.5px] font-medium text-ink"><Brand name="openai" label="ChatGPT" size={17} />ChatGPT<span class:list={[linked, 'bg-sunk text-muted']}><span class="size-3.5 text-ink [&>svg]:size-full"><Logo /></span>Harbor connected</span></div>
+      <div class="grid gap-3 p-5">
+        <p class="max-w-[85%] justify-self-end rounded-2xl bg-sunk px-4 py-2.5 text-[15px] text-ink">Put the linen shirt on 20% off</p>
+        <div class="grid gap-2.5 rounded-xl border border-line p-4" data-step="500">
+          <b class="text-sm font-semibold text-ink">This will change 4 prices</b>
+          <ul class="grid text-sm">
+            {['S', 'M', 'L', 'XL'].map((s) => <li class="grid grid-cols-[1fr_52px_52px] gap-3 border-t border-line py-1.5"><span class="text-ink">Linen shirt · {s}</span><s class="text-faint">$48</s><b class="font-medium text-ok">$38</b></li>)}
+          </ul>
+          <div class="flex gap-2"><span class:list={[btn, 'bg-ink text-white']}>Confirm</span><span class:list={[btn, 'border border-line-2 text-ink']}>Cancel</span></div>
+        </div>
+        <p class="text-sm text-ink" data-step="700">Done. The linen shirt is now $38 in every size.</p>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="tokens" label="Other tools" tone="sunk"
+    points={[
+      { icon: 'key-round', name: 'Personal tokens', line: 'For other tools: look things up, or look up and make changes.' },
+      { icon: 'globe', name: 'Public address', line: 'Your Harbor needs a public HTTPS address for any of this to work.' },
+    ]}>
+    <span slot="title">Other AI tools <em>too.</em></span>
+    <div class:list={[card, 'w-full max-w-[720px]']}>
+      <div class="flex h-11 items-center gap-2 border-b border-line bg-bg px-4 text-[13.5px] text-muted"><Icon name="key-round" size={15} />Personal tokens<span class:list={[btn, 'ml-auto h-7 border border-line-2 bg-surface text-ink']}>New token</span></div>
+      {[['My laptop', 'Look things up', 'Used 2h ago'], ['Shop dashboard script', 'Look up and make changes', 'Used yesterday']].map(([n, k, u]) => (
+        <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-4 py-3 text-sm last:border-0"><span class="grid"><b class="font-medium text-ink">{n}</b><small class="text-[13px] text-muted">{u}</small></span><span class="chip">{k}</span></div>
+      ))}
+    </div>
+  </Feature>
+</Base>

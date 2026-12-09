@@ -7,7 +7,6 @@ import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
-import '../styles/pages/posts.css'
 
 type Post = { time: string; title: string; photo?: string; on: string[]; state: 'posted' | 'set' | 'ok' }
 type Day = { day: string; date: string; posts: Post[]; best?: string; today?: boolean }
@@ -42,40 +41,66 @@ const links = [
   { name: 'Shop window poster', qr: true, chats: 38, orders: 9, sales: '$702' },
   { name: 'Packaging insert', qr: true, chats: 14, orders: 6, sales: '$468' },
 ]
+
+// class sets the mocks below use more than once
+const field = 'grid gap-2'
+const acts = 'flex flex-wrap gap-2'
+const btn = 'inline-flex h-[30px] items-center justify-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-medium'
+const btnLine = `${btn} border-line-2 text-ink`
+const btnGo = `${btn} border-transparent bg-ink text-white`
+const toChip = 'chip inline-flex items-center gap-1.5'
+const stripes = 'bg-[repeating-linear-gradient(135deg,var(--accent-soft)_0_5px,transparent_5px_10px)]'
+const day = 'flex min-w-0 flex-col gap-2 border-line p-[10px_8px_16px] max-[1080px]:border-b'
+const dh = 'px-1 pb-0.5 text-[12px] text-muted'
+const ev = 'grid min-w-0 gap-1.5 rounded-[9px] border bg-surface p-1.5'
+const evTag = 'tag justify-self-start px-[7px] py-0.5 text-[11px]'
+const resCell = 'border-line px-3 py-2.5'
+const resDt = 'text-[12px] text-muted'
+const resDd = 'font-sans text-[19px] leading-[1.3] font-semibold tracking-[-.01em] tabular-nums'
+const trItem = 'rounded-lg px-2.5 py-2 text-[13.5px] leading-[1.4]'
+const idea = 'flex items-center gap-2.5 rounded-[10px] border border-line py-2 pr-2 pl-2.5 max-[560px]:flex-wrap'
+const ideaText = 'min-w-0 flex-1 text-[14px] text-ink max-[560px]:-order-1 max-[560px]:flex-[1_1_100%]'
+const ideaX = 'grid size-7 place-items-center rounded-[7px] text-faint'
+const spItem = 'grid gap-0.5 overflow-hidden rounded-xl border border-line pb-2.5'
+const spImg = 'mb-1.5 h-[104px] w-full object-cover max-[560px]:h-[88px]'
+const spName = 'px-2.5 text-[13.5px] font-medium text-ink'
+const spPrice = 'px-2.5 text-[12.5px] text-muted'
+const spBtn = 'mx-2.5 mt-1.5 flex h-7 items-center justify-center gap-1.5 rounded-[7px] bg-ink text-[12.5px] font-medium text-white'
+const lnRow = 'grid grid-cols-[minmax(0,1fr)_56px_56px_72px] items-center gap-2.5 border-b border-line text-right max-[560px]:grid-cols-[minmax(0,1fr)_40px_44px_56px] max-[560px]:gap-2'
 ---
 <Base title="Posts · Harbor" description="Posts written and scheduled in your shop’s voice, broadcasts you send, market research with sources, a shop page for your bio, and links that show what sold.">
   <PageHero label="Posts" lead="Plan the week, let the AI draft in your shop’s voice, and see which posts actually sold. Nothing goes out until you say so." more={{ label: 'See how it works', href: '#write' }}>
     <span slot="title">Posts that sell,<br /><em>in your shop’s voice</em></span>
 
-    <div class="app posts-cal" data-ui="posts-calendar">
+    <div class="app" data-ui="posts-calendar">
       <div class="pa-top">
         <b>Posts</b>
         <nav class="pa-tabs" aria-hidden="true"><span>Posts</span><span class="is-on">Calendar</span><span>Comments</span><span>Insights</span><span>Accounts</span></nav>
         <span class="pa-new">New post</span>
       </div>
-      <div class="posts-bar">
-        <b>December 7 – 13</b>
-        <span class="posts-seg"><span class="is-on">Week</span><span>Month</span></span>
-        <span class="posts-key"><i></i>Your best times</span>
+      <div class="flex items-center gap-3.5 border-b border-line px-6 py-2.5 text-[13px] max-[860px]:px-4">
+        <b class="text-[14px] font-medium text-ink">December 7 – 13</b>
+        <span class="inline-flex rounded-lg bg-sunk p-0.5 text-muted"><span class="rounded-md bg-surface px-2.5 py-[3px] text-ink [box-shadow:0_1px_2px_rgba(20,30,20,.08)]">Week</span><span class="rounded-md px-2.5 py-[3px]">Month</span></span>
+        <span class="ml-auto inline-flex items-center gap-2 text-muted max-[860px]:hidden"><i class:list={['size-3.5 rounded-sm border border-dashed border-accent-line', stripes]}></i>Your best times</span>
       </div>
-      <div class="posts-week">
-        {week.map((d) => (
-          <div class:list={['posts-day', { 'is-today': d.today, 'is-empty': !d.posts.length }]}>
-            <span class="posts-dh">{d.day} <b>{d.date}</b></span>
+      <div class="grid min-h-[300px] grid-cols-8 max-[1080px]:grid-cols-4 max-[560px]:min-h-0 max-[560px]:grid-cols-2">
+        {week.map((d, i) => (
+          <div class:list={[day, 'border-r', { 'max-[1080px]:border-r-0': i === 3, 'max-[560px]:hidden': [0, 1, 5, 6].includes(i) }]}>
+            <span class={dh}>{d.day} <b class={d.today ? 'inline-grid h-[22px] min-w-[22px] place-items-center rounded-[50%] bg-accent font-medium text-white' : 'font-medium text-ink'}>{d.date}</b></span>
             {d.posts.map((p) => (
-              <div class:list={['posts-ev', `posts-ev--${p.state}`]}>
-                {p.photo && <img src={p.photo} alt="" width="120" height="64" loading="lazy" />}
-                <span class="posts-ev-t"><small>{p.time}</small><b>{p.title}</b></span>
-                <span class="posts-nets">{p.on.map((n) => n === 'instagram' ? <Brand name="instagram" label="Instagram" size={13} /> : <span class="posts-net">{netName[n]}</span>)}</span>
-                <span class={`tag ${stateTag[p.state]}`}>{stateLabel[p.state]}</span>
+              <div class:list={[ev, p.state === 'ok' ? '[border-color:color-mix(in_oklab,var(--wait-dot)_45%,var(--line))]' : 'border-line']}>
+                {p.photo && <img class="h-14 w-full rounded-md object-cover" src={p.photo} alt="" width="120" height="64" loading="lazy" />}
+                <span class="min-w-0 px-0.5"><small class="block font-mono text-[11px] leading-[normal] font-normal text-faint">{p.time}</small><b class="block text-[12.5px] leading-[1.35] font-medium text-ink">{p.title}</b></span>
+                <span class="flex flex-wrap items-center gap-1 px-0.5">{p.on.map((n) => n === 'instagram' ? <Brand name="instagram" label="Instagram" size={13} /> : <span class="rounded-sm border border-line px-1 text-[10.5px] text-faint">{netName[n]}</span>)}</span>
+                <span class:list={[evTag, stateTag[p.state]]}>{stateLabel[p.state]}</span>
               </div>
             ))}
-            {d.best && <span class="posts-best">{d.best} · best time</span>}
+            {d.best && <span class:list={['block rounded-[9px] border border-dashed border-accent-line px-1.5 py-2.5 text-center font-mono text-[11px] leading-[normal] font-normal text-accent', stripes]}>{d.best} · best time</span>}
           </div>
         ))}
-        <div class="posts-day posts-day--none">
-          <span class="posts-dh">No date</span>
-          {undated.map((t) => <div class="posts-ev posts-ev--draft"><span class="posts-ev-t"><b>{t}</b></span><span class="tag">Draft</span></div>)}
+        <div class:list={[day, 'bg-bg']}>
+          <span class={dh}>No date</span>
+          {undated.map((t) => <div class:list={[ev, 'border-line']}><span class="min-w-0 px-0.5"><b class="block text-[12.5px] leading-[1.35] font-medium text-ink">{t}</b></span><span class={evTag}>Draft</span></div>)}
         </div>
       </div>
     </div>
@@ -88,44 +113,44 @@ const links = [
       { icon: 'message-circle', name: 'Comments become chats', line: 'A comment rule turns “Price?” under a post into a private chat.' },
     ]}>
     <span slot="title">One composer, six networks, <em>your voice</em></span>
-    <div class="app posts-comp" data-ui="composer">
-      <div class="posts-form">
-        <div class="posts-field">
+    <div class="app grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] max-[860px]:grid-cols-1" data-ui="composer">
+      <div class="grid content-start gap-4 border-r border-line p-[22px] max-[860px]:border-r-0 max-[860px]:border-b max-[560px]:p-4">
+        <div class={field}>
           <span class="k">Post to</span>
-          <div class="posts-to">
-            <span class="chip"><Brand name="instagram" label="" size={13} />Instagram</span>
-            <span class="chip">Facebook</span>
-            <span class="chip">X</span>
-            <span class="chip posts-add">+ Threads, Telegram, Pinterest</span>
+          <div class="flex flex-wrap gap-1.5">
+            <span class={toChip}><Brand name="instagram" label="" size={13} />Instagram</span>
+            <span class={toChip}>Facebook</span>
+            <span class={toChip}>X</span>
+            <span class={`${toChip} border border-dashed border-line-2 bg-transparent text-muted`}>+ Threads, Telegram, Pinterest</span>
           </div>
         </div>
-        <div class="posts-field">
+        <div class={field}>
           <span class="k">Photos</span>
-          <div class="posts-photos">
-            <img src="/photos/denim-jacket.jpg" alt="Washed denim jacket" width="72" height="72" loading="lazy" />
-            <img src="/photos/boutique.jpg" alt="The shop" width="72" height="72" loading="lazy" />
-            <span class="posts-drop">+</span>
+          <div class="flex gap-2">
+            <img class="size-14 rounded-lg object-cover" src="/photos/denim-jacket.jpg" alt="Washed denim jacket" width="72" height="72" loading="lazy" />
+            <img class="size-14 rounded-lg object-cover" src="/photos/boutique.jpg" alt="The shop" width="72" height="72" loading="lazy" />
+            <span class="grid size-14 place-items-center rounded-lg border border-dashed border-line-2 object-cover text-[18px] text-faint">+</span>
           </div>
         </div>
-        <div class="posts-field">
+        <div class={field}>
           <span class="k">Products</span>
-          <div class="posts-to"><span class="chip chip--rule">Denim jacket · $78</span></div>
+          <div class="flex flex-wrap gap-1.5"><span class={`${toChip} chip--rule`}>Denim jacket · $78</span></div>
         </div>
-        <div class="posts-field">
+        <div class={field}>
           <span class="k">Words</span>
-          <p class="posts-words">The jacket you asked for is back. Washed blue, $78, sizes S to XL.</p>
-          <span class="posts-warn">X takes 280 characters. <u>Shorten to fit</u></span>
+          <p class="rounded-[10px] border border-line px-3 py-2.5 text-[14.5px] leading-[1.5] text-ink">The jacket you asked for is back. Washed blue, $78, sizes S to XL.</p>
+          <span class="text-[12.5px] text-wait">X takes 280 characters. <u class="underline-offset-3">Shorten to fit</u></span>
         </div>
-        <div class="posts-acts">
-          <span class="posts-btn">Save draft</span>
-          <span class="posts-btn">Schedule · Fri 18:00</span>
-          <span class="posts-btn posts-btn--go">Post now</span>
+        <div class={`${acts} justify-end`}>
+          <span class={btnLine}>Save draft</span>
+          <span class={btnLine}>Schedule · Fri 18:00</span>
+          <span class={btnGo}>Post now</span>
         </div>
       </div>
-      <div class="posts-ai">
+      <div class="grid content-start gap-3 bg-bg p-[22px] max-[560px]:p-4">
         <span class="k">Write with AI</span>
-        <ol class="posts-vers" data-play>
-          {versions.map((v, i) => <li class:list={{ 'is-pick': i === 1 }} data-step={i ? 350 : 500}>{v}</li>)}
+        <ol class="grid gap-2" data-play>
+          {versions.map((v, i) => <li class:list={['rounded-[10px] border bg-surface px-3 py-2.5 text-[13.5px] leading-[1.5]', i === 1 ? 'border-accent text-ink [box-shadow:0_0_0_1px_var(--accent)]' : 'border-line text-text']} data-step={i ? 350 : 500}>{v}</li>)}
         </ol>
         <div class="ins-chips">
           {['Shorter', 'Longer', 'More casual', 'More formal', 'Try again'].map((c) => <span class="chip">{c}</span>)}
@@ -141,25 +166,25 @@ const links = [
       { icon: 'chart-column', name: 'Counts what sold', line: 'Delivered, read, replies, and orders within seven days.' },
     ]}>
     <span slot="title">The right customers, <em>sent by you</em></span>
-    <div class="app posts-bc" data-ui="broadcast">
+    <div class="app grid gap-3.5 p-[20px_22px_22px] max-[560px]:p-4" data-ui="broadcast">
       <div class="mem-top"><b>New broadcast</b><small>WhatsApp</small></div>
-      <div class="posts-field">
+      <div class={field}>
         <span class="k">Who gets it</span>
-        <p class="posts-who"><span class="chip chip--rule">VIP customers</span>in<span class="chip chip--rule">Austin</span>who<span class="chip chip--rule">haven’t ordered for 60 days</span></p>
-        <small class="posts-reach"><Brand name="whatsapp" label="" size={13} />Reaches 240 customers · 18 heard from you enough this week</small>
+        <p class="flex flex-wrap items-center gap-1.5 text-[14px] text-muted"><span class="chip chip--rule">VIP customers</span>in<span class="chip chip--rule">Austin</span>who<span class="chip chip--rule">haven’t ordered for 60 days</span></p>
+        <small class="inline-flex items-center gap-1.5 text-[12.5px] text-muted"><Brand name="whatsapp" label="" size={13} />Reaches 240 customers · 18 heard from you enough this week</small>
       </div>
-      <div class="posts-field">
+      <div class={field}>
         <span class="k">Message</span>
-        <div class="posts-tpl"><b>Back in your size</b><small>Marketing</small><span class="tag tag--ok">Approved</span></div>
-        <p class="bubble posts-bubble"><mark>Emma</mark>, the washed denim jacket is back in your size. Reply here and we’ll keep one for you.</p>
+        <div class="flex items-center gap-2 rounded-[10px] border border-line px-3 py-[9px]"><b class="text-[14px] font-medium text-ink">Back in your size</b><small class="text-[12.5px] text-muted">Marketing</small><span class="tag tag--ok ml-auto">Approved</span></div>
+        <p class="bubble"><mark class="rounded-sm bg-[rgba(255,255,255,.7)] px-[3px] text-inherit [box-shadow:inset_0_-1px_0_var(--accent-line)]">Emma</mark>, the washed denim jacket is back in your size. Reply here and we’ll keep one for you.</p>
       </div>
-      <div class="posts-acts"><span class="posts-btn">Schedule</span><span class="posts-btn posts-btn--go">Send now</span></div>
+      <div class={`${acts} justify-end`}><span class={btnLine}>Schedule</span><span class={btnGo}>Send now</span></div>
       <span class="k">Last broadcast · New arrivals</span>
-      <dl class="posts-res">
-        <div><dt>Delivered</dt><dd>412</dd></div>
-        <div><dt>Read</dt><dd>351</dd></div>
-        <div><dt>Replies</dt><dd>63</dd></div>
-        <div><dt>Sold</dt><dd>19</dd></div>
+      <dl class="-mt-1.5 grid grid-cols-[repeat(4,1fr)] rounded-[10px] border border-line max-[560px]:grid-cols-[1fr_1fr]">
+        <div class={`${resCell} border-r max-[560px]:border-b`}><dt class={resDt}>Delivered</dt><dd class={`${resDd} text-ink`}>412</dd></div>
+        <div class={`${resCell} border-r max-[560px]:border-r-0 max-[560px]:border-b`}><dt class={resDt}>Read</dt><dd class={`${resDd} text-ink`}>351</dd></div>
+        <div class={`${resCell} border-r`}><dt class={resDt}>Replies</dt><dd class={`${resDd} text-ink`}>63</dd></div>
+        <div class={resCell}><dt class={resDt}>Sold</dt><dd class={`${resDd} text-accent`}>19</dd></div>
       </dl>
     </div>
   </Feature>
@@ -171,38 +196,38 @@ const links = [
       { icon: 'lightbulb', name: 'Ideas you can act on', line: 'Add a product, restock, a post or a price check, each on a card you approve.' },
     ]}>
     <span slot="title">Market research, <em>with sources</em></span>
-    <div class="app posts-tr" data-ui="trends">
-      <aside class="posts-tr-list">
-        <span class="posts-tr-new"><Icon name="trending-up" size={14} />New report</span>
+    <div class="app grid grid-cols-[220px_minmax(0,1fr)] max-[860px]:grid-cols-1" data-ui="trends">
+      <aside class="border-r border-line bg-bg px-3 py-4 max-[860px]:hidden">
+        <span class="mb-3 ml-1 inline-flex h-[30px] items-center gap-1.5 rounded-lg bg-ink px-3 text-[13px] font-medium text-white"><Icon name="trending-up" size={14} />New report</span>
         <ul>
-          <li class="is-on">What’s selling in denim this month?</li>
-          <li>Which colours are in for spring?</li>
-          <li>Is linen still growing?</li>
+          <li class={`${trItem} bg-surface text-ink [box-shadow:0_0_0_1px_var(--line)]`}>What’s selling in denim this month?</li>
+          <li class={`${trItem} text-muted`}>Which colours are in for spring?</li>
+          <li class={`${trItem} text-muted`}>Is linen still growing?</li>
         </ul>
       </aside>
-      <div class="posts-tr-main">
-        <div class="posts-tr-q"><b>What’s selling in denim this month?</b><small>News from the last 30 days</small></div>
-        <ol class="posts-steps" data-play>
-          {['Searched the web', 'Read the pages', 'Your own data', 'Wrote the findings'].map((s) => <li data-step="450"><Icon name="check" size={13} />{s}</li>)}
+      <div class="grid min-w-0 gap-3 p-[20px_24px_22px] max-[560px]:p-4">
+        <div><b class="block text-[16px] font-semibold tracking-[-.01em] text-ink">What’s selling in denim this month?</b><small class="text-[13px] text-muted">News from the last 30 days</small></div>
+        <ol class="flex flex-wrap gap-x-[18px] gap-y-1.5 pb-1.5" data-play>
+          {['Searched the web', 'Read the pages', 'Your own data', 'Wrote the findings'].map((s) => <li class="inline-flex items-center gap-1.5 font-mono text-[12.5px] leading-[normal] font-normal text-muted" data-step="450"><Icon name="check" size={13} class="text-accent" />{s}</li>)}
         </ol>
         <span class="k">What we found</span>
-        <ul class="posts-finds">
+        <ul>
           {findings.map((f) => (
-            <li>
-              <b>{f.name}</b>
-              <span class="posts-tags">
+            <li class="grid grid-cols-[minmax(0,1fr)_auto_128px] items-center gap-3.5 border-b border-line py-2.5 first:border-t max-[560px]:grid-cols-1 max-[560px]:gap-1.5">
+              <b class="text-[14px] font-medium text-ink">{f.name}</b>
+              <span class="flex items-center gap-1.5 max-[560px]:flex-wrap">
                 <span class:list={['tag', { 'tag--work': f.where === 'Rising', 'tag--bad': f.where === 'Fading' }]}>{f.where}</span>
                 <span class="chip">{f.todo}</span>
-                <span class="posts-sure">{f.sure}</span>
+                <span class="text-[12px] whitespace-nowrap text-faint">{f.sure}</span>
               </span>
-              <span class="posts-src">{f.sources.map((s) => <u>{s}</u>)}</span>
+              <span class="flex flex-wrap justify-end gap-x-2.5 gap-y-1 text-[12.5px] text-accent max-[560px]:justify-start">{f.sources.map((s) => <u class="decoration-accent-line underline-offset-3">{s}</u>)}</span>
             </li>
           ))}
         </ul>
         <span class="k">Ideas</span>
-        <ul class="posts-ideas">
-          <li><span class="chip chip--rule">Restock</span><span>Order 12 more washed denim jackets</span><span class="posts-btn posts-btn--go">Do it</span><span class="posts-x"><Icon name="x" size={13} /></span></li>
-          <li><span class="chip chip--rule">Post idea</span><span>Three ways to wear light denim</span><span class="posts-btn posts-btn--go">Do it</span><span class="posts-x"><Icon name="x" size={13} /></span></li>
+        <ul class="grid gap-2">
+          <li class={idea}><span class="chip chip--rule">Restock</span><span class={ideaText}>Order 12 more washed denim jackets</span><span class={btnGo}>Do it</span><span class={ideaX}><Icon name="x" size={13} /></span></li>
+          <li class={idea}><span class="chip chip--rule">Post idea</span><span class={ideaText}>Three ways to wear light denim</span><span class={btnGo}>Do it</span><span class={ideaX}><Icon name="x" size={13} /></span></li>
         </ul>
       </div>
     </div>
@@ -215,23 +240,23 @@ const links = [
       { icon: 'globe', name: 'Found by Google', line: 'Carries what search engines and AI shopping assistants read, with a Google Merchant Center feed.' },
     ]}>
     <span slot="title">A shop page for your bio, <em>no website needed</em></span>
-    <div class="app posts-sp" data-ui="shop-page">
-      <div class="posts-sp-page">
-        <div class="posts-sp-head"><b>Linden &amp; Thread</b><small>Clothes and shoes · Austin</small></div>
-        <ul class="posts-sp-grid">
-          <li><img src="/photos/denim-jacket.jpg" alt="Denim jacket" width="160" height="120" loading="lazy" /><b>Denim jacket</b><small>$78 · 6 left</small><span class="posts-sp-btn"><Brand name="whatsapp" label="" size={12} />Order in chat</span></li>
-          <li><img src="/photos/sneakers.jpg" alt="Court sneaker" width="160" height="120" loading="lazy" /><b>Court sneaker</b><small>$84 · 2 left</small><span class="posts-sp-btn"><Brand name="whatsapp" label="" size={12} />Order in chat</span></li>
+    <div class="app grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] max-[860px]:grid-cols-1" data-ui="shop-page">
+      <div class="grid content-start gap-3.5 p-5">
+        <div><b class="block text-[16px] font-semibold tracking-[-.01em] text-ink">Linden &amp; Thread</b><small class="text-[12.5px] text-muted">Clothes and shoes · Austin</small></div>
+        <ul class="grid grid-cols-[1fr_1fr] gap-2.5">
+          <li class={spItem}><img class={spImg} src="/photos/denim-jacket.jpg" alt="Denim jacket" width="160" height="120" loading="lazy" /><b class={spName}>Denim jacket</b><small class={spPrice}>$78 · 6 left</small><span class={spBtn}><Brand name="whatsapp" label="" size={12} />Order in chat</span></li>
+          <li class={spItem}><img class={spImg} src="/photos/sneakers.jpg" alt="Court sneaker" width="160" height="120" loading="lazy" /><b class={spName}>Court sneaker</b><small class={spPrice}>$84 · 2 left</small><span class={spBtn}><Brand name="whatsapp" label="" size={12} />Order in chat</span></li>
         </ul>
       </div>
-      <div class="posts-sp-ask">
-        <span class="k">Ask</span>
-        <div class="msgs" data-play>
-          <div class="msg msg--out" data-step="400">Put the new arrivals first</div>
-          <div class="posts-card" data-step="800">
-            <span class="posts-card-h"><Icon name="store" size={14} /><b>Shop page</b><span class="tag">Low risk</span></span>
-            <p>Show 4 new arrivals at the top</p>
-            <small>Can undo for 7 days</small>
-            <span class="posts-acts"><span class="posts-btn">Decline</span><span class="posts-btn posts-btn--go">Approve</span></span>
+      <div class="flex flex-col border-l border-line bg-bg pt-5 max-[860px]:border-l-0 max-[860px]:border-t">
+        <span class="k px-5">Ask</span>
+        <div class="msgs p-[12px_16px_20px]" data-play>
+          <div class="msg msg--out text-[14px]" data-step="400">Put the new arrivals first</div>
+          <div class="grid w-[min(280px,94%)] gap-1.5 self-end rounded-xl border border-line bg-surface p-3" data-step="800">
+            <span class="flex items-center gap-2 text-accent"><Icon name="store" size={14} /><b class="text-[13.5px] font-medium text-ink">Shop page</b><span class="tag ml-auto">Low risk</span></span>
+            <p class="text-[14px] text-ink">Show 4 new arrivals at the top</p>
+            <small class="text-[12.5px] text-faint">Can undo for 7 days</small>
+            <span class={`${acts} mt-1 justify-start`}><span class={btnLine}>Decline</span><span class={btnGo}>Approve</span></span>
           </div>
         </div>
       </div>
@@ -245,22 +270,22 @@ const links = [
       { icon: 'layout-grid', name: 'Sale pages', line: 'Up to 24 products, an optional code and an end date. Ask for one and approve it.' },
     ]}>
     <span slot="title">Know what brought <em>each sale</em></span>
-    <div class="app posts-ln" data-ui="links">
+    <div class="app grid gap-1 p-[20px_22px_22px] max-[560px]:p-4" data-ui="links">
       <div class="mem-top"><b>Chat links</b><small>30 days</small></div>
-      <ul class="posts-ln-rows">
-        <li class="posts-ln-h"><span>Link</span><span>Chats</span><span>Orders</span><span>Sales</span></li>
+      <ul>
+        <li class={`${lnRow} pt-3 pb-[9px] font-mono text-[11px] leading-[normal] font-medium tracking-[.05em] text-faint uppercase`}><span class="text-left">Link</span><span>Chats</span><span>Orders</span><span>Sales</span></li>
         {links.map((l) => (
-          <li>
-            <span class="posts-ln-name"><span class="ic"><Icon name={l.qr ? 'qr-code' : 'link'} size={14} /></span><b>{l.name}</b></span>
-            <span>{l.chats}</span><span>{l.orders}</span><b>{l.sales}</b>
+          <li class={`${lnRow} py-[9px] text-[14px] tabular-nums last:border-b-0 max-[560px]:text-[13px]`}>
+            <span class="flex min-w-0 items-center gap-2.5 text-left"><span class="ic size-7 rounded-lg text-accent max-[560px]:hidden"><Icon name={l.qr ? 'qr-code' : 'link'} size={14} /></span><b class="font-medium text-ink">{l.name}</b></span>
+            <span>{l.chats}</span><span>{l.orders}</span><b class="font-medium text-ink">{l.sales}</b>
           </li>
         ))}
       </ul>
-      <div class="mem-top posts-ln-top"><b>Discount codes</b></div>
-      <div class="posts-code">
-        <span class="posts-code-c">WINTER15</span>
-        <span class="posts-code-d"><b>15% off</b><small>Items over $60 · Until Dec 31 · 1 per customer</small></span>
-        <span class="posts-code-u"><small>23 of 100 used</small><span class="bar"><i style="--w: 23%"></i></span></span>
+      <div class="mem-top mt-3.5"><b>Discount codes</b></div>
+      <div class="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)_130px] items-center gap-3.5 rounded-[10px] border border-line px-3.5 py-3 max-[560px]:grid-cols-[auto_minmax(0,1fr)]">
+        <span class="rounded-md bg-accent-soft px-2 py-1 font-mono text-[13px] leading-[normal] font-semibold tracking-[.03em] text-accent">WINTER15</span>
+        <span><b class="block text-[14px] font-medium text-ink">15% off</b><small class="text-[12.5px] text-muted">Items over $60 · Until Dec 31 · 1 per customer</small></span>
+        <span class="grid gap-1.5 max-[560px]:col-span-full"><small class="text-[12px] text-muted">23 of 100 used</small><span class="bar"><i style="--w: 23%"></i></span></span>
       </div>
     </div>
   </Feature>

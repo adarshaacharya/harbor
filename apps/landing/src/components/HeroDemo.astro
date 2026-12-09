@@ -1,0 +1,543 @@
+---
+// The hero's product tour (after Attio: the whole app under the headline, with the work spilling out of
+// the window as small cards). Five screens of the real app play in turn: a sale in the Inbox, approvals on
+// Today, Orders moving, a plan in Ask and the agent team. A cursor does the clicks. The tabs under the window
+// and the sidebar both switch screens; picking one stops the tour.
+// Facts: docs sell/inbox.md, run/today.md, sell/orders.md, run/ask.md (plans for big jobs), team/agents.md.
+import Brand from './Brand.astro'
+import Icon from './Icon.astro'
+import Logo from './Logo.astro'
+
+const scenes = [
+  { id: 'inbox', label: 'Inbox', icon: 'inbox' },
+  { id: 'today', label: 'Approvals', icon: 'hand' },
+  { id: 'orders', label: 'Orders', icon: 'receipt' },
+  { id: 'ask', label: 'Ask', icon: 'message-circle' },
+  { id: 'posts', label: 'Posts', icon: 'megaphone' },
+  { id: 'routines', label: 'Routines', icon: 'repeat' },
+  { id: 'agents', label: 'Build agents', icon: 'bot' },
+]
+const nav = [
+  { id: 'today', name: 'Today', icon: 'layout-grid', badge: '3' },
+  { id: 'inbox', name: 'Inbox', icon: 'inbox', badge: '12' },
+  { id: 'orders', name: 'Orders', icon: 'receipt' },
+  { name: 'Customers', icon: 'users' },
+  { name: 'Products', icon: 'shopping-bag' },
+  { id: 'posts', name: 'Posts', icon: 'megaphone' },
+  { id: 'routines', name: 'Routines', icon: 'repeat' },
+  { name: 'Reports', icon: 'chart-column' },
+  { id: 'agents', name: 'Agents', icon: 'bot' },
+]
+const chats = [
+  { brand: 'instagram', name: 'Emma Clarke', line: 'Do you have this in M?', at: 'now', on: true },
+  { brand: 'whatsapp', name: 'Lucas Meyer', line: 'Perfect, I’ll take them', at: '2m', tag: 'Paid' },
+  { brand: 'gmail', name: 'Sofia Rossi', line: 'The parcel arrived torn', at: '8m', tag: 'Needs you' },
+  { icon: 'globe', name: 'Website visitor', line: 'Do you ship to Canada?', at: '12m' },
+  { brand: 'messenger', name: 'Daniel Kim', line: 'Is the linen shirt back?', at: '20m' },
+  { brand: 'whatsapp', name: 'Priya Shah', line: 'Can I pay half now?', at: '1h' },
+]
+const orders = [
+  { id: '#4835', who: 'Emma Clarke', what: 'Denim jacket · M', sum: '$78', via: 'instagram', state: 'Paid', tone: 'ok' },
+  { id: '#4834', who: 'Arjun Rao', what: 'Court sneaker · 42', sum: '$84', via: 'whatsapp', state: 'Cash · confirmed', tone: '' },
+  { id: '#4833', who: 'Lucas Meyer', what: 'Wool beanie ×2', sum: '$48', via: 'whatsapp', state: 'Packed', tone: 'wait', move: true },
+  { id: '#4831', who: 'Maya Patel', what: 'Wrap dress · S', sum: '$64', via: 'messenger', state: 'Link sent twice', tone: 'wait' },
+  { id: '#4830', who: 'Hana Sato', what: 'Linen shirt · L', sum: '$48', via: 'gmail', state: 'Delivered', tone: '' },
+  { id: '#4828', who: 'Tom Becker', what: 'Denim jacket · L', sum: '$78', via: 'instagram', state: 'Delivered', tone: '' },
+  { id: '#4826', who: 'Lena Fischer', what: 'Slip dress · S', sum: '$72', via: 'messenger', state: 'Exchange · size M', tone: 'wait' },
+  { id: '#4825', who: 'Omar Haddad', what: 'Court sneaker · 44', sum: '$84', via: 'whatsapp', state: 'Delivered', tone: '' },
+]
+const plan = [
+  ['Restock 4 jackets that sold out last Black Friday', 'Stock'],
+  ['15% off knitwear, 31 items', 'Prices'],
+  ['Draft 3 Black Friday posts', 'Posts'],
+  ['Tell 12 customers who asked about jackets', 'Messages'],
+]
+const week = ['Mon 14', 'Tue 15', 'Wed 16', 'Thu 17', 'Fri 18', 'Sat 19', 'Sun 20']
+const posts = [
+  { day: 0, name: 'Linen is back', at: 'Posted 18:00', sold: 'Sold 7 · $336' },
+  { day: 2, name: 'Behind the seams', at: '12:30 · scheduled' },
+  { day: 3, name: 'Styling the court', at: '19:00 · scheduled' },
+  { day: 5, name: 'Weekend edit', at: '10:00 · draft' },
+]
+const jobs = [
+  ['clipboard-list', 'Morning check', 'Every day 07:30', '3 sizes low', 'work'],
+  ['wallet', 'Unpaid orders', 'Every day 09:00', '$64 from Maya', 'wait'],
+  ['megaphone', 'Plan next week’s posts', 'Fridays 10:00', '3 drafts ready', 'wait'],
+  ['file-text', 'Weekly sales PDF', 'Sundays 08:00', 'Sent on Telegram', 'work'],
+  ['rotate-ccw', 'Open returns check', 'Every day 10:00', 'All calm', ''],
+]
+const team = [
+  { name: 'Shop assistant', now: 'In 4 chats · sold $412 today', tests: '98%', spent: '$9.20', live: true },
+  { name: 'Operations agent', now: 'Working on your Black Friday plan', tests: '—', spent: '$4.10', live: true },
+  { name: 'Stock agent', now: 'Checking sizes after 3 sales', tests: '100%', spent: '$1.30' },
+  { name: 'Marketing agent', now: 'Drafting 3 posts for your OK', tests: '—', spent: '$2.60' },
+  { name: 'Money agent', now: 'Following 2 unpaid orders', tests: '—', spent: '$0.90' },
+]
+
+// One beat of a screen: hidden until its turn, then rises in.
+const beat = 'transition duration-500 ease-out-soft [.is-armed_&:not(.is-on)]:translate-y-2 [.is-armed_&:not(.is-on)]:opacity-0'
+const scene = 'absolute inset-0 transition-opacity duration-500 not-[.is-on]:pointer-events-none not-[.is-on]:opacity-0'
+const head = 'flex h-12 shrink-0 items-center gap-3 border-b border-line px-5 text-[13.5px]'
+const btn = 'inline-flex h-7 items-center rounded-md px-3 text-[12.5px] font-medium transition-colors'
+const toast = 'flex items-center gap-2.5 rounded-xl border border-line bg-white/90 px-3 py-2.5 shadow-float backdrop-blur-md transition-[opacity,translate,scale] duration-500 ease-out-soft not-[.is-on]:translate-y-3 not-[.is-on]:scale-95 not-[.is-on]:opacity-0'
+const toastText = 'min-w-0 [&_b]:block [&_b]:text-[13.5px] [&_b]:font-medium [&_b]:text-ink [&_small]:text-xs [&_small]:text-muted'
+---
+<div class="relative mx-auto max-w-[1120px]" data-tour>
+  <div class="relative grid h-[620px] grid-cols-[212px_minmax(0,1fr)] overflow-hidden rounded-[16px] border border-line bg-surface text-left shadow-float max-[860px]:h-[540px] max-[860px]:grid-cols-1" data-window>
+
+    <!-- sidebar -->
+    <aside class="flex flex-col gap-4 border-r border-line bg-bg p-3 max-[860px]:hidden">
+      <div class="flex items-center gap-2 px-1.5 pt-1 text-[13.5px] font-semibold text-ink">
+        <span class="grid size-6 place-items-center rounded-md bg-ink text-white [&>svg]:size-3.5"><Logo /></span>Linden &amp; Thread<Icon name="chevron-down" size={13} />
+      </div>
+      <button type="button" class="flex h-8 cursor-pointer font-[inherit] items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-muted hover:text-ink" data-go="ask">
+        <Icon name="search" size={14} />Ask anything<kbd class="ml-auto font-mono text-[11px] text-faint">⌘K</kbd>
+      </button>
+      <ul class="grid gap-0.5">
+        {nav.map((n) => (
+          <li>
+            {n.id ? (
+              <button type="button" data-go={n.id} class="flex h-8 w-full cursor-pointer border-0 bg-transparent font-[inherit] items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-text transition-colors hover:bg-sunk aria-[current=true]:bg-sunk aria-[current=true]:font-medium aria-[current=true]:text-ink">
+                <Icon name={n.icon} size={15} />{n.name}{n.badge && <span class="ml-auto text-[11.5px] text-muted tabular-nums">{n.badge}</span>}
+              </button>
+            ) : (
+              <span class="flex h-8 items-center gap-2.5 px-2.5 text-[13px] text-muted"><Icon name={n.icon} size={15} />{n.name}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div class="mt-auto grid gap-1.5 rounded-lg border border-line bg-surface p-2.5 text-xs text-muted">
+        <span class="flex justify-between"><span>AI this month</span><b class="font-medium text-ink">$18.40 of $50</b></span>
+        <i class="h-1 overflow-hidden rounded-full bg-sunk"><i class="block h-full w-[37%] rounded-full bg-accent"></i></i>
+      </div>
+    </aside>
+
+    <div class="relative min-w-0">
+
+      <!-- INBOX -->
+      <section class:list={[scene, 'is-on grid grid-cols-[250px_minmax(0,1fr)_220px] max-[1180px]:grid-cols-[230px_minmax(0,1fr)] max-[640px]:grid-cols-1']} data-scene="inbox" aria-label="Inbox">
+        <div class="flex min-h-0 flex-col border-r border-line max-[640px]:hidden">
+          <div class={head}><b class="font-semibold text-ink">Inbox</b><span class="ml-auto inline-flex gap-1 text-xs text-muted"><span class="rounded-md bg-sunk px-2 py-0.5 text-ink">All</span><span class="px-2 py-0.5">Needs you</span></span></div>
+          <ul class="overflow-hidden">
+            {chats.map((c) => (
+              <li class:list={['grid grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-x-2.5 border-b border-line px-4 py-3 text-[13px]', { 'bg-accent-soft/60': c.on }]}>
+                <span class="pt-0.5">{c.brand ? <Brand name={c.brand} label="" size={16} /> : <span class="text-muted"><Icon name={c.icon!} size={15} /></span>}</span>
+                <span class="grid min-w-0"><b class="truncate font-medium text-ink">{c.name}</b><small class="truncate text-[12.5px] text-muted">{c.line}</small></span>
+                <span class="grid justify-items-end gap-1"><small class="text-[11.5px] text-faint">{c.at}</small>{c.tag && <span class:list={['tag !h-5 !text-[11px]', c.tag === 'Paid' ? 'tag--ok' : 'tag--wait']}>{c.tag}</span>}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div class="flex min-h-0 min-w-0 flex-col">
+          <div class={head}>
+            <Brand name="instagram" label="Instagram" size={16} /><b class="font-semibold whitespace-nowrap text-ink">Emma Clarke</b><small class="text-muted max-[640px]:hidden">Regular · 4 orders</small>
+            <span class="ml-auto inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent"><i class="size-1.5 animate-pulse-dot rounded-full bg-accent motion-reduce:animate-none"></i><span class="max-[640px]:hidden">Shop assistant</span><span class="min-[641px]:hidden">AI</span></span>
+          </div>
+          <div class="flex flex-1 flex-col gap-2.5 overflow-hidden p-5">
+            <div class:list={[beat, 'grid max-w-[240px] gap-1.5 self-start rounded-2xl rounded-bl-md bg-sunk p-1.5 pb-2.5 text-sm text-ink']} data-d="400">
+              <img class="h-[110px] w-full rounded-xl object-cover" src="/photos/denim-jacket.jpg" alt="Light blue denim jacket on a hanger" width="228" height="110" />
+              <span class="px-2">Do you have this in M?</span>
+            </div>
+            <ol class="grid gap-1 border-l-2 border-accent-line py-0.5 pl-3 text-[12.5px] text-muted">
+              <li class={beat} data-d="500"><b class="font-medium text-accent">Worked for 4s</b> · 3 steps</li>
+              <li class={beat} data-d="350">Matched the photo: Denim jacket · Washed blue</li>
+              <li class={beat} data-d="350">Checked stock: 3 left in M</li>
+              <li class={beat} data-d="350">Her last jacket was an M and fit well</li>
+            </ol>
+            <p class:list={[beat, 'max-w-[78%] self-end rounded-2xl rounded-br-md bg-ink px-3.5 py-2.5 text-sm text-white']} data-d="700">Yes, 3 left in M. Your last jacket was an M too, so it should fit the same.</p>
+            <div class:list={[beat, 'grid w-[300px] max-w-full grid-cols-[52px_1fr_auto] items-center gap-3 self-end rounded-xl border border-line p-2 shadow-card']} data-d="500">
+              <img class="size-[52px] rounded-lg object-cover" src="/photos/denim-jacket.jpg" alt="" width="52" height="52" />
+              <span class="grid text-[13px]"><b class="font-medium text-ink">Denim jacket · M</b><small class="text-muted">3 left · <b class="font-semibold text-ink">$78</b></small></span>
+              <span class="rounded-md bg-ink px-2.5 py-1.5 text-xs font-medium text-white">Buy now</span>
+            </div>
+            <span class:list={[beat, 'self-center inline-flex items-center gap-1.5 rounded-full bg-ok-soft px-3 py-1 text-xs font-medium text-ok']} data-d="1100"><Icon name="check" size={12} />Emma paid $78 · Order #4835</span>
+          </div>
+        </div>
+
+        <aside class="grid content-start gap-4 border-l border-line p-4 text-[13px] max-[1180px]:hidden">
+          <div class="grid justify-items-start gap-2">
+            <span class="grid size-10 place-items-center rounded-full bg-[#f4e7df] text-sm font-semibold text-[#9a5b3c]">EC</span>
+            <b class="text-[14px] font-semibold text-ink">Emma Clarke</b><small class="-mt-1.5 text-muted">Instagram · Berlin</small>
+          </div>
+          <dl class="grid grid-cols-2 gap-2">
+            {[['Orders', '4'], ['Spent', '$312'], ['Size', 'M'], ['Since', 'March']].map(([k, v]) => <div class="rounded-lg bg-sunk px-2.5 py-1.5"><dt class="text-[11.5px] text-muted">{k}</dt><dd class="font-medium text-ink">{v}</dd></div>)}
+          </dl>
+          <div class="grid gap-1.5"><span class="k">Remembers</span><p class="text-text">Likes washed blues. Prefers fast delivery.</p></div>
+          <div class="grid gap-1.5"><span class="k">Last order</span><p class="flex justify-between text-text"><span>Linen shirt · M</span><span class="text-muted">Oct 2</span></p></div>
+        </aside>
+      </section>
+
+      <!-- TODAY -->
+      <section class:list={[scene, 'flex flex-col']} data-scene="today" aria-label="Today">
+        <div class={head}><b class="font-semibold text-ink">Today</b><small class="text-muted">Fri, Dec 11</small></div>
+        <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_260px] gap-5 overflow-hidden p-5 max-[1180px]:grid-cols-1">
+          <div class="grid content-start gap-4">
+            <dl class="grid grid-cols-4 gap-2 max-[640px]:grid-cols-2">
+              {[['Sold overnight', '$1,362'], ['Orders', '23'], ['Answered by AI', '91%'], ['Waiting for you', '3']].map(([k, v]) => <div class="rounded-xl border border-line px-3.5 py-2.5"><dt class="text-xs text-muted">{k}</dt><dd class="text-xl font-semibold tracking-tight text-ink tabular-nums">{v}</dd></div>)}
+            </dl>
+            <span class="k">Waiting for you</span>
+            <ul class="grid gap-2">
+              <li class:list={[beat, 'group/card grid gap-2 rounded-xl border border-line p-3.5 transition-colors [&.is-done]:border-ok/40 [&.is-done]:bg-ok-soft/40']} data-d="300" data-card>
+                <div class="flex items-center gap-2"><span class="tag tag--wait">Money</span><b class="text-sm font-medium text-ink">Refund $48 to Sofia Rossi</b><small class="ml-auto text-xs text-muted">Email</small></div>
+                <p class="text-[13px] text-muted">Order #4821 arrived torn. She sent a photo; the Returns desk checked it against the order.</p>
+                <div class="flex items-center gap-2">
+                  <span class:list={[btn, 'bg-ink text-white group-[.is-done]/card:hidden']} data-click>Approve</span>
+                  <span class:list={[btn, 'border border-line-2 text-ink group-[.is-done]/card:hidden']}>Decline</span>
+                  <span class="hidden items-center gap-1.5 text-[13px] font-medium text-ok group-[.is-done]/card:inline-flex"><Icon name="check" size={14} />Approved · Sofia was told</span>
+                </div>
+              </li>
+              <li class:list={[beat, 'grid gap-2 rounded-xl border border-line p-3.5']} data-d="250">
+                <div class="flex items-center gap-2"><span class="tag">Draft</span><b class="text-sm font-medium text-ink">Reply to Daniel Kim</b><small class="ml-auto text-xs text-muted">Messenger</small></div>
+                <p class="text-[13px] text-text">“Yes, the linen shirt is back in L. Want me to keep one for you?”</p>
+              </li>
+              <li class:list={[beat, 'flex items-center gap-2 rounded-xl border border-line p-3.5']} data-d="250">
+                <span class="tag">Change</span><b class="text-sm font-medium text-ink">6 dress prices, +5%</b><small class="ml-auto text-xs text-muted">From Ask</small>
+              </li>
+            </ul>
+          </div>
+          <div class="grid content-start gap-3 max-[1180px]:hidden">
+            <span class="k">While you slept</span>
+            <ol class="grid gap-3 border-l border-line pl-4 text-[13px]">
+              {[['11:42 PM', 'Order #4830 · $84 · paid'], ['2:16 AM', 'Answered 14 chats, 2 in German'], ['4:30 AM', 'Reminded Maya about #4831'], ['6:05 AM', 'Morning check: 3 sizes low']].map(([at, what]) => (
+                <li class="relative grid before:absolute before:top-1.5 before:-left-[21px] before:size-2 before:rounded-full before:border-2 before:border-surface before:bg-line-strong"><small class="font-mono text-[11.5px] text-faint">{at}</small><span class="text-ink">{what}</span></li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- ORDERS -->
+      <section class:list={[scene, 'flex flex-col']} data-scene="orders" aria-label="Orders">
+        <div class={head}>
+          <b class="font-semibold text-ink">Orders</b>
+          <span class="inline-flex gap-1 text-xs text-muted max-[640px]:hidden">{['All', 'To pack · 4', 'On the way · 7', 'Unpaid · 2'].map((t, i) => <span class:list={['rounded-md px-2 py-0.5', { 'bg-sunk text-ink': i === 0 }]}>{t}</span>)}</span>
+          <span class="ml-auto text-xs text-muted">Today <b class="font-medium text-ink">$1,362</b></span>
+        </div>
+        <div class="overflow-hidden">
+          <div class="grid grid-cols-[70px_minmax(0,1.1fr)_minmax(0,1.2fr)_64px_150px] gap-3 border-b border-line px-5 py-2 text-xs text-muted max-[640px]:grid-cols-[58px_minmax(0,1fr)_120px]">
+            <span>Order</span><span>Customer</span><span class="max-[640px]:hidden">Items</span><span class="max-[640px]:hidden">Total</span><span>Status</span>
+          </div>
+          <ul>
+            <li class:list={[beat, 'grid grid-cols-[70px_minmax(0,1.1fr)_minmax(0,1.2fr)_64px_150px] items-center gap-3 border-b border-line bg-accent-soft/50 px-5 py-2.5 text-[13px] max-[640px]:grid-cols-[58px_minmax(0,1fr)_120px]']} data-d="500">
+              <b class="font-medium text-ink">#4836</b><span class="flex min-w-0 items-center gap-2 truncate text-ink"><Brand name="whatsapp" label="" size={14} />Priya Shah</span><span class="truncate text-text max-[640px]:hidden">Wrap dress · M</span><span class="text-ink tabular-nums max-[640px]:hidden">$64</span><span class="tag tag--ok justify-self-start"><i></i>Paid · just now</span>
+            </li>
+            {orders.map((o) => (
+              <li class="grid grid-cols-[70px_minmax(0,1.1fr)_minmax(0,1.2fr)_64px_150px] items-center gap-3 border-b border-line px-5 py-2.5 text-[13px] max-[640px]:grid-cols-[58px_minmax(0,1fr)_120px]">
+                <b class="font-medium text-ink">{o.id}</b>
+                <span class="flex min-w-0 items-center gap-2 truncate text-ink"><Brand name={o.via} label="" size={14} />{o.who}</span>
+                <span class="truncate text-text max-[640px]:hidden">{o.what}</span>
+                <span class="text-ink tabular-nums max-[640px]:hidden">{o.sum}</span>
+                {o.move ? (
+                  <span class="group/st relative justify-self-start" data-d="900" data-flip>
+                    <span class="tag tag--wait group-[.is-on]/st:hidden"><i></i>{o.state}</span>
+                    <span class="tag tag--work hidden group-[.is-on]/st:inline-flex"><i></i>On the way · tracked</span>
+                  </span>
+                ) : (
+                  <span class:list={['tag justify-self-start', o.tone && `tag--${o.tone}`]}>{o.tone && <i></i>}{o.state}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <!-- ASK -->
+      <section class:list={[scene, 'flex flex-col']} data-scene="ask" aria-label="Ask">
+        <div class={head}><Icon name="message-circle" size={15} /><b class="font-semibold text-ink">Ask</b><small class="text-muted">Operations agent</small></div>
+        <div class="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-3 overflow-hidden p-5">
+          <p class="max-w-[85%] self-end rounded-2xl rounded-br-md bg-ink px-3.5 py-2.5 text-sm text-white empty:hidden" data-type="Get my shop ready for Black Friday. No discounts over 20%."></p>
+          <p class:list={[beat, 'flex items-center gap-2 text-[13px] text-muted']} data-d="500"><Icon name="bot" size={15} />Looked at stock, last year’s sales, your posts and 38 chats.</p>
+          <div class:list={[beat, 'group/plan grid gap-2.5 rounded-xl border border-line p-4 shadow-card']} data-d="500" data-card>
+            <div class="flex items-center justify-between"><b class="text-sm font-semibold text-ink">Plan · Black Friday</b><span class="text-xs text-muted">4 steps</span></div>
+            <ol class="grid">
+              {plan.map(([step, what], i) => (
+                <li class="flex items-center gap-3 border-t border-line py-2 text-[13px]">
+                  <span class="grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px] border-line-2 text-white transition-colors [&>svg]:opacity-0 group-[.is-done]/plan:border-ok group-[.is-done]/plan:bg-ok group-[.is-done]/plan:[&>svg]:opacity-100" style={`transition-delay:${0.3 + i * 0.45}s`}><Icon name="check" size={11} /></span>
+                  <span class="flex-1 text-ink">{step}</span><span class="chip !text-[11.5px]">{what}</span>
+                </li>
+              ))}
+            </ol>
+            <div class="flex items-center gap-2">
+              <span class:list={[btn, 'bg-ink text-white group-[.is-done]/plan:hidden']} data-click>Approve plan</span>
+              <span class:list={[btn, 'border border-line-2 text-ink group-[.is-done]/plan:hidden']}>Change it</span>
+              <span class="hidden text-[13px] text-muted group-[.is-done]/plan:inline">Working on it. Each change still comes to you first.</span>
+            </div>
+          </div>
+          <div class="mt-auto flex items-center gap-2 rounded-xl border border-line bg-bg px-3.5 py-2.5 text-[13px] text-faint">
+            <Icon name="paperclip" size={15} />Ask anything about your shop<span class="ml-auto grid size-7 place-items-center rounded-lg bg-ink text-white"><Icon name="arrow-right" size={14} /></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- POSTS -->
+      <section class:list={[scene, 'group/posts flex flex-col']} data-scene="posts" aria-label="Posts">
+        <div class={head}>
+          <b class="font-semibold text-ink">Posts</b>
+          <span class="inline-flex gap-1 text-xs text-muted max-[640px]:hidden">{['Calendar', 'Comments', 'Accounts'].map((t, i) => <span class:list={['rounded-md px-2 py-0.5', { 'bg-sunk text-ink': i === 0 }]}>{t}</span>)}</span>
+          <span class:list={[btn, 'ml-auto border border-line-2 text-ink']}>New post</span>
+        </div>
+        <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_290px] max-[1180px]:grid-cols-1">
+          <div class="grid grid-cols-7 border-r border-line max-[1180px]:hidden">
+            {week.map((d, i) => (
+              <div class:list={['relative flex flex-col gap-1.5 border-r border-line p-1.5 last:border-0', { 'bg-accent-soft/40': i === 3 || i === 4 }]}>
+                <span class="px-1 pb-1 text-[11.5px] text-muted">{d}</span>
+                {posts.filter((p) => p.day === i).map((p) => (
+                  <span class:list={['grid gap-0.5 rounded-md border border-line bg-surface p-1.5 text-[11.5px] leading-tight', { 'border-ok/50': p.sold }]}>
+                    <b class="font-medium text-ink">{p.name}</b><small class="text-muted">{p.at}</small>{p.sold && <small class="font-medium text-ok">{p.sold}</small>}
+                  </span>
+                ))}
+                {i === 4 && <span class="hidden gap-0.5 rounded-md border border-accent bg-surface p-1.5 text-[11.5px] leading-tight group-has-[.is-done]/posts:grid"><b class="font-medium text-ink">Denim is back</b><small class="text-muted">18:00 · scheduled</small></span>}
+                {(i === 3 || i === 4) && <small class="mt-auto px-1 text-[10.5px] text-accent">Best time</small>}
+              </div>
+            ))}
+          </div>
+          <div class="grid content-start gap-3 p-4">
+            <span class="k">Needs your OK</span>
+            <div class:list={[beat, 'group/card grid gap-2.5 rounded-xl border border-line p-3']} data-d="400" data-card>
+              <span class="flex items-center gap-1.5 text-xs text-muted"><Brand name="instagram" label="" size={13} /><Brand name="messenger" label="" size={13} />Instagram, Facebook · by Marketing agent</span>
+              <img class="h-28 w-full rounded-lg object-cover" src="/photos/denim-jacket.jpg" alt="" width="258" height="112" />
+              <p class="text-[13px] text-text">Washed blue, made to last. The denim jacket is back in every size, ready to be your favourite layer all winter.</p>
+              <span class="flex flex-wrap gap-1.5"><span class="chip !text-[11.5px]">Denim jacket · $78</span><span class="chip !text-[11.5px]">Fri 18:00 · your best time</span></span>
+              <div class="flex items-center gap-2">
+                <span class:list={[btn, 'bg-ink text-white group-[.is-done]/card:hidden']} data-click>Approve</span>
+                <span class:list={[btn, 'border border-line-2 text-ink group-[.is-done]/card:hidden']}>Edit</span>
+                <span class="hidden items-center gap-1.5 text-[13px] font-medium text-ok group-[.is-done]/card:inline-flex"><Icon name="check" size={14} />Scheduled for Fri 18:00</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROUTINES -->
+      <section class:list={[scene, 'group/jobs flex flex-col']} data-scene="routines" aria-label="Routines">
+        <div class={head}>
+          <b class="font-semibold text-ink">Routines</b>
+          <span class="inline-flex gap-1 text-xs text-muted max-[640px]:hidden">{['Updates · 2', 'Yours', 'Templates'].map((t, i) => <span class:list={['rounded-md px-2 py-0.5', { 'bg-sunk text-ink': i === 1 }]}>{t}</span>)}</span>
+          <span class="ml-auto inline-flex items-center gap-1.5 text-xs text-muted"><Icon name="pause" size={12} />Pause all</span>
+        </div>
+        <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_320px] max-[1180px]:grid-cols-1">
+          <ul class="border-r border-line max-[1180px]:hidden">
+            <li class="hidden grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-b border-line bg-accent-soft/50 px-5 py-3 text-[13px] group-has-[.is-done]/jobs:grid">
+              <span class="grid size-7 place-items-center rounded-lg border border-line text-ink"><Icon name="trending-up" size={14} /></span>
+              <span class="grid min-w-0"><b class="font-medium text-ink">Slow sellers</b><small class="text-[12px] text-muted">Fridays at 18:00</small></span><span class="tag">New</span>
+            </li>
+            {jobs.map(([icon, name, when, last, tone]) => (
+              <li class="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-5 py-3 text-[13px]">
+                <span class="grid size-7 place-items-center rounded-lg border border-line text-ink"><Icon name={icon!} size={14} /></span>
+                <span class="grid min-w-0"><b class="font-medium text-ink">{name}</b><small class="truncate text-[12px] text-muted">{when} · {last}</small></span>
+                <span class:list={['tag', tone && `tag--${tone}`]}>{tone && <i></i>}{tone === 'wait' ? 'Needs you' : tone === 'work' ? 'Found something' : 'Nothing to do'}</span>
+              </li>
+            ))}
+          </ul>
+          <div class="grid content-start gap-3 p-4">
+            <span class="k">New job</span>
+            <p class="rounded-xl border border-line bg-bg px-3 py-2.5 text-[13px] text-ink empty:hidden" data-type="Every Friday at 6pm, tell me what sold slowly this week"></p>
+            <div class:list={[beat, 'group/card grid gap-2 rounded-xl border border-line p-3 text-[13px]']} data-d="500" data-card>
+              {[['Agent', 'Operations agent'], ['When', 'Fridays · 18:00'], ['Goal', 'Find what sold slowly this week'], ['Report', 'The slowest five, with an idea for each']].map(([k, v]) => <span class="grid grid-cols-[64px_1fr] gap-2"><span class="text-muted">{k}</span><span class="text-ink">{v}</span></span>)}
+              <div class="flex items-center gap-2 border-t border-line pt-2.5">
+                <span class:list={[btn, 'bg-ink text-white group-[.is-done]/card:hidden']} data-click>Add job</span>
+                <span class="hidden items-center gap-1.5 font-medium text-ok group-[.is-done]/card:inline-flex"><Icon name="check" size={14} />Added · first run Fri, Dec 18</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AGENTS: build one, test it, put it live -->
+      <section class:list={[scene, 'group/agents flex flex-col']} data-scene="agents" aria-label="Agents">
+        <div class={head}>
+          <b class="font-semibold text-ink">Agents</b>
+          <span class="inline-flex gap-4 text-xs text-muted max-[640px]:hidden"><span><b class="font-medium text-ink">412</b> handled alone, 7 days</span><span><b class="font-medium text-ink">96%</b> tests passing</span></span>
+        </div>
+        <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_340px] max-[1180px]:grid-cols-1">
+          <ul class="border-r border-line max-[1180px]:hidden">
+            <li class="hidden grid-cols-[30px_minmax(0,1fr)_60px] items-center gap-3 border-b border-line bg-ok-soft/50 px-5 py-3 text-[13px] group-has-[.is-done]/agents:grid">
+              <span class="relative grid size-[30px] place-items-center rounded-lg border border-line text-ink"><Icon name="bot" size={15} /><i class="absolute -top-0.5 -right-0.5 size-2 rounded-full border-2 border-surface bg-ok"></i></span>
+              <span class="grid min-w-0"><b class="font-medium text-ink">Returns desk</b><small class="truncate text-[12.5px] text-muted">Live · waiting for its first chat</small></span>
+              <span class="tag tag--ok justify-self-end">New</span>
+            </li>
+            {team.map((a) => (
+              <li class="grid grid-cols-[30px_minmax(0,1fr)_60px] items-center gap-3 border-b border-line px-5 py-3 text-[13px]">
+                <span class="relative grid size-[30px] place-items-center rounded-lg border border-line text-ink">
+                  <Icon name="bot" size={15} />
+                  <i class:list={['absolute -top-0.5 -right-0.5 size-2 rounded-full border-2 border-surface', a.live ? 'animate-pulse-dot bg-accent motion-reduce:animate-none' : 'bg-ok']}></i>
+                </span>
+                <span class="grid min-w-0"><b class="font-medium text-ink">{a.name}</b><small class="truncate text-[12.5px] text-muted">{a.now}</small></span>
+                <span class="text-right text-ink tabular-nums">{a.spent}</span>
+              </li>
+            ))}
+          </ul>
+          <div class="grid content-start gap-3 p-4">
+            <span class="k">New agent · talks to customers</span>
+            <p class="rounded-xl border border-line bg-bg px-3 py-2.5 text-[13px] text-ink empty:hidden" data-type="A returns desk. Offer an exchange first. Refunds go to me. Never on sale items."></p>
+            <div class:list={[beat, 'grid gap-1.5 rounded-xl border border-line p-3 text-[13px]']} data-d="500">
+              <span class="flex items-center gap-1.5 text-xs font-medium text-accent"><Icon name="bot" size={13} />Built it from your words</span>
+              {[['Steps in', 'Returns and swaps'], ['Steps', '3, exchange first'], ['Hands to you', 'Every refund'], ['Never', 'Returns on sale items']].map(([k, v]) => <span class="grid grid-cols-[86px_1fr] gap-2"><span class="text-muted">{k}</span><span class="text-ink">{v}</span></span>)}
+            </div>
+            <div class:list={[beat, 'flex items-center gap-2 rounded-xl border border-line p-3 text-[13px]']} data-d="600">
+              <span class="grid size-[18px] place-items-center rounded-full bg-ok text-white"><Icon name="check" size={11} /></span><span class="flex-1 text-ink">Wrote 8 tests · all pass</span><span class="tag">2 safety</span>
+            </div>
+            <div class:list={[beat, 'group/card flex items-center gap-2']} data-d="300" data-card>
+              <span class:list={[btn, 'bg-ink text-white group-[.is-done]/card:hidden']} data-click>Go live</span>
+              <span class="hidden items-center gap-1.5 text-[13px] font-medium text-ok group-[.is-done]/card:inline-flex"><Icon name="check" size={14} />Returns desk is live</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- the cursor that does the clicks -->
+      <svg class="pointer-events-none absolute top-0 left-0 z-30 size-5 opacity-0 drop-shadow-[0_2px_3px_rgba(0,0,0,.25)] transition-[translate,opacity,scale] duration-700 ease-out-soft [&.is-down]:scale-85" viewBox="0 0 20 20" aria-hidden="true" data-cursor>
+        <path d="M3 2l13 7.5-5.6 1.4L7.6 17z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round" />
+      </svg>
+    </div>
+  </div>
+
+  <!-- the work spilling out of the window -->
+  <div class="pointer-events-none absolute -left-24 bottom-12 z-10 w-[188px] max-[1240px]:hidden" aria-hidden="true">
+    <div class="rounded-[26px] border border-line bg-white p-2 shadow-float transition-[opacity,translate] duration-700 ease-out-soft not-[.is-on]:-translate-x-3 not-[.is-on]:opacity-0" data-of="inbox">
+      <div class="flex items-center gap-1.5 px-2 pt-1 pb-2 text-[11.5px] font-medium text-ink"><Brand name="instagram" label="" size={13} />lindenandthread</div>
+      <div class="grid gap-1.5 rounded-[18px] bg-sunk p-2 text-[11.5px]">
+        <img class="h-12 w-full rounded-xl object-cover" src="/photos/denim-jacket.jpg" alt="" width="160" height="48" />
+        <span class="justify-self-end rounded-xl bg-[#3b82f6] px-2.5 py-1.5 text-white">Do you have this in M?</span>
+        <span class="justify-self-start rounded-xl bg-white px-2.5 py-1.5 text-ink">Yes, 3 left in M 🙌</span>
+      </div>
+    </div>
+  </div>
+  <ul class="pointer-events-none absolute -right-16 bottom-8 z-10 grid w-[270px] gap-2.5 max-[1240px]:right-4 max-[1240px]:bottom-4 max-[860px]:hidden" aria-hidden="true">
+    <li class={toast} data-of="inbox"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Icon name="shopping-bag" size={15} /></span><span class={toastText}><b>New order #4835 · $78</b><small>Instagram · paid by card</small></span></li>
+    <li class={toast} data-of="today"><Brand name="telegram" label="" size={28} /><span class={toastText}><b>Sold $1,362 overnight</b><small>Telegram · morning check, 7:30 AM</small></span></li>
+    <li class={toast} data-of="orders"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"><Icon name="truck" size={15} /></span><span class={toastText}><b>Tracking sent to Lucas</b><small>WhatsApp · arrives tomorrow</small></span></li>
+    <li class={toast} data-of="ask"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"><Icon name="megaphone" size={15} /></span><span class={toastText}><b>3 posts drafted</b><small>Waiting for your OK</small></span></li>
+    <li class={toast} data-of="posts"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Icon name="trending-up" size={15} /></span><span class={toastText}><b>“Linen is back” sold 7</b><small>$336 from Instagram this week</small></span></li>
+    <li class={toast} data-of="routines"><Brand name="telegram" label="" size={28} /><span class={toastText}><b>Weekly sales PDF sent</b><small>Telegram · Sunday 08:00</small></span></li>
+    <li class={toast} data-of="agents"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Icon name="bot" size={15} /></span><span class={toastText}><b>Returns desk is live</b><small>8 of 8 tests passed</small></span></li>
+  </ul>
+
+  <!-- the tour's tabs -->
+  <div class="mt-5 flex justify-center gap-1.5 overflow-x-auto [scrollbar-width:none] max-[640px]:justify-start" role="tablist" aria-label="Tour">
+    {scenes.map((s, i) => (
+      <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-tab={s.id}
+        class="group relative inline-flex h-9 shrink-0 cursor-pointer bg-transparent font-[inherit] items-center gap-2 overflow-hidden rounded-full border border-transparent px-3.5 text-[13.5px] text-muted transition hover:text-ink aria-selected:border-line aria-selected:bg-surface aria-selected:text-ink aria-selected:shadow-card">
+        <Icon name={s.icon} size={15} />{s.label}
+        <i class="absolute inset-x-3 bottom-0 h-0.5 origin-left scale-x-0 rounded-full bg-accent group-aria-selected:scale-x-[var(--t,0)]"></i>
+      </button>
+    ))}
+  </div>
+</div>
+
+<script>
+  // The tour: each screen plays its beats in order ([data-d] waits then shows, [data-type] types,
+  // [data-click] sends the cursor to press it), then the cards outside the window show and the next
+  // screen starts. Picking a tab or a sidebar item plays that screen and stops the tour.
+  const root = document.querySelector<HTMLElement>('[data-tour]')
+  if (root) {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const win = root.querySelector<HTMLElement>('[data-window]')!
+    const cursor = root.querySelector<SVGElement>('[data-cursor]')!
+    const scenes = [...root.querySelectorAll<HTMLElement>('[data-scene]')]
+    const tabs = [...root.querySelectorAll<HTMLElement>('[data-tab]')]
+    const gos = [...root.querySelectorAll<HTMLElement>('[data-go]')]
+    const order = tabs.map((t) => t.dataset.tab!)
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+    let run = 0
+    let auto = !still
+    let seen = false
+    let timer = 0
+
+    const point = (el: HTMLElement) => {
+      const w = cursor.parentElement!.getBoundingClientRect()
+      const r = el.getBoundingClientRect()
+      cursor.style.translate = `${r.left - w.left + r.width * 0.6}px ${r.top - w.top + r.height * 0.6}px`
+    }
+
+    const reset = (s: HTMLElement) => {
+      s.querySelectorAll('.is-on').forEach((e) => e.classList.remove('is-on'))
+      s.querySelectorAll('.is-done').forEach((e) => e.classList.remove('is-done'))
+      const t = s.querySelector<HTMLElement>('[data-type]')
+      if (t) t.textContent = ''
+    }
+
+    const finish = (s: HTMLElement) => {
+      s.querySelectorAll('[data-d]').forEach((e) => e.classList.add('is-on'))
+      s.querySelectorAll('[data-card]:has([data-click])').forEach((e) => e.classList.add('is-done'))
+      const t = s.querySelector<HTMLElement>('[data-type]')
+      if (t) t.textContent = t.dataset.type!
+    }
+
+    const play = async (id: string) => {
+      const mine = ++run
+      clearInterval(timer)
+      const s = scenes.find((x) => x.dataset.scene === id)!
+      scenes.forEach((x) => x.classList.toggle('is-on', x === s))
+      tabs.forEach((t) => { t.setAttribute('aria-selected', String(t.dataset.tab === id)); t.style.setProperty('--t', auto ? '0' : '1') })
+      gos.forEach((g) => g.setAttribute('aria-current', String(g.dataset.go === id)))
+      root.querySelectorAll<HTMLElement>('[data-of]').forEach((o) => o.classList.remove('is-on'))
+      cursor.style.opacity = '0'
+      if (still) { finish(s); root.querySelectorAll<HTMLElement>(`[data-of="${id}"]`).forEach((o) => o.classList.add('is-on')); return }
+
+      reset(s)
+      root.querySelectorAll<HTMLElement>(`[data-of="${id}"]:not(li)`).forEach((o) => o.classList.add('is-on'))
+      const beats = [...s.querySelectorAll<HTMLElement>('[data-d], [data-type], [data-click]')]
+      for (const b of beats) {
+        if (mine !== run) return
+        if (b.dataset.type !== undefined) {
+          const text = b.dataset.type
+          for (let i = 1; i <= text.length; i++) {
+            if (mine !== run) return
+            b.textContent = text.slice(0, i)
+            await sleep(22)
+          }
+        } else if (b.dataset.click !== undefined) {
+          await sleep(500)
+          if (mine !== run) return
+          cursor.style.transition = 'none'
+          cursor.style.translate = `${win.clientWidth * 0.55}px ${win.clientHeight * 0.92}px`
+          cursor.getBoundingClientRect()
+          cursor.style.transition = ''
+          cursor.style.opacity = '1'
+          point(b)
+          await sleep(800)
+          if (mine !== run) return
+          cursor.classList.add('is-down')
+          await sleep(160)
+          cursor.classList.remove('is-down')
+          b.closest('[data-card]')?.classList.add('is-done')
+          b.classList.add('is-on')
+          await sleep(600)
+          cursor.style.opacity = '0'
+        } else {
+          await sleep(Number(b.dataset.d))
+          if (mine !== run) return
+          b.classList.add('is-on')
+        }
+      }
+      await sleep(400)
+      if (mine !== run) return
+      root.querySelectorAll<HTMLElement>(`li[data-of="${id}"]`).forEach((o) => o.classList.add('is-on'))
+      if (!auto) return
+      // the tab's bar fills while the screen rests, then the next screen plays
+      const tab = tabs.find((t) => t.dataset.tab === id)!
+      const start = performance.now()
+      timer = window.setInterval(() => {
+        const t = Math.min(1, (performance.now() - start) / 3500)
+        tab.style.setProperty('--t', String(t))
+        if (t < 1 || !seen) return
+        clearInterval(timer)
+        play(order[(order.indexOf(id) + 1) % order.length]!)
+      }, 50)
+    }
+
+    const pick = (id: string) => { auto = false; play(id) }
+    tabs.forEach((t) => t.addEventListener('click', () => pick(t.dataset.tab!)))
+    gos.forEach((g) => g.addEventListener('click', () => pick(g.dataset.go!)))
+
+    // ready the first screen before it is seen, so nothing vanishes when the tour starts
+    if (!still) { scenes.forEach((s) => s.classList.add('is-armed')); reset(scenes[0]!) }
+    new IntersectionObserver(([e]) => {
+      const was = seen
+      seen = !!e?.isIntersecting
+      if (seen && !was && run === 0) play('inbox')
+    }, { threshold: 0.3 }).observe(win)
+  }
+</script>

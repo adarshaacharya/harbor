@@ -1,0 +1,189 @@
+---
+// The parts of the product the rest of the home page doesn't show (inbox, agents, posts, routines
+// and languages live in the hero demo and the shop band), as one grid of small working pieces
+// (after Stripe). Every card's picture is the same height, so rows line up with no gaps.
+// Facts: docs run/customers.md, sell/follow-ups.md, sell/products.md, sell/bookings.md,
+// run/reports.md, grow/shop-page.md, connect/claude-and-chatgpt.md, self-host/install.md.
+import Brand from './Brand.astro'
+import Icon from './Icon.astro'
+
+const groups = [
+  { name: 'VIP', n: 42, w: 0.14, tone: 'bg-accent' },
+  { name: 'Regular', n: 318, w: 1, tone: 'bg-ink' },
+  { name: 'Lead', n: 96, w: 0.3, tone: 'bg-line-strong' },
+  { name: 'At risk', n: 27, w: 0.09, tone: 'bg-wait-dot' },
+]
+const follow = [
+  { name: 'Chase unpaid orders', on: true },
+  { name: 'Back-in-stock alerts', on: true },
+  { name: 'Save a missed delivery', on: true },
+  { name: 'Win back quiet leads', on: false },
+]
+const sizes = [['S', 0.12, 1], ['M', 0.35, 3], ['L', 0.9, 8]] as const
+const slots = [
+  { at: '10:00', what: 'Fitting', who: 'Priya Shah', tag: 'Booked', tone: 'work' },
+  { at: '11:30', what: '', who: '', tag: '', tone: '' },
+  { at: '14:00', what: 'Hem trousers', who: 'Tom Becker', tag: 'Reminded', tone: 'ok' },
+]
+const bars = [38, 52, 44, 61, 58, 76, 92]
+const apps = [['claude', 'Claude'], ['openai', 'ChatGPT'], ['googlegemini', 'Gemini']]
+
+const cards = [
+  { href: '/inbox', name: 'Customers', line: 'Sorted into groups by how they buy. Sizes and notes come from the chat.', id: 'cust', wide: true },
+  { href: '/orders', name: 'Follow-ups', line: 'The messages you mean to send and never have time for.', id: 'follow' },
+  { href: '/catalogue', name: 'Catalogue', line: 'Prices and stock come from here, never made up.', id: 'cat' },
+  { href: '/bookings', name: 'Bookings', line: 'Fittings and appointments, booked in the chat.', id: 'book' },
+  { href: '/reports', name: 'Reports', line: 'What sold, and what needs you, every morning.', id: 'reports' },
+  { href: '/shop-page', name: 'Shop page', line: 'One link for your bio. Every button opens a chat.', id: 'page' },
+  { href: '/claude-and-chatgpt', name: 'Claude & ChatGPT', line: 'Ask about your shop from the AI app you already use.', id: 'ai' },
+  { href: '/self-host', name: 'Self-host', line: 'Free and open source. One command on your own server.', id: 'host' },
+]
+
+const bc = 'bc group relative flex flex-col gap-5 overflow-hidden rounded-2xl border border-line bg-surface p-[22px] transition duration-300 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-card'
+const vis = 'mt-auto h-[188px]'
+const small = '[&_b]:block [&_b]:text-[13.5px] [&_b]:font-medium [&_b]:text-ink [&_small]:block [&_small]:truncate [&_small]:text-xs [&_small]:text-muted'
+---
+<section id="everything" aria-labelledby="bento-h">
+  <div class="wrap">
+    <div class="head">
+      <h2 id="bento-h">Everything around the sale. <em>Built in.</em></h2>
+    </div>
+
+    <div class="bento grid grid-cols-6 gap-4">
+      {cards.map((c) => (
+        <a class:list={[bc, c.wide ? 'col-span-4 max-[1080px]:col-span-6' : 'col-span-2 max-[1080px]:col-span-3 max-[640px]:col-span-6']} href={c.href}>
+          <div>
+            <b class="block text-base font-semibold text-ink">{c.name}</b>
+            <p class="mt-1 max-w-[34ch] text-[14.5px] text-muted">{c.line}</p>
+          </div>
+          <span class="absolute top-[20px] right-[20px] text-muted opacity-0 transition duration-300 -translate-x-1 group-hover:translate-x-0 group-hover:text-ink group-hover:opacity-100 [&>svg]:-rotate-45" aria-hidden="true"><Icon name="arrow-right" size={16} /></span>
+
+          {c.id === 'cust' && (
+            <div class:list={[vis, 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-6 max-[640px]:grid-cols-1']}>
+              <div class="grid content-start gap-3 rounded-xl border border-line bg-bg p-3.5">
+                <div class:list={['flex items-center gap-2.5', small]}>
+                  <span class="grid size-[34px] place-items-center rounded-full bg-accent-soft text-[12.5px] font-semibold text-accent">EC</span>
+                  <span><b>Emma Clarke</b><small>Instagram · WhatsApp</small></span>
+                  <span class="tag tag--work ml-auto">VIP</span>
+                </div>
+                <dl class="grid gap-2 text-[13.5px] [&>div]:grid [&>div]:grid-cols-[52px_1fr] [&_dt]:text-faint [&_dd]:text-ink">
+                  <div><dt>Size</dt><dd>M, shoes 38</dd></div>
+                  <div><dt>Spent</dt><dd>$412 · 4 orders</dd></div>
+                  <div><dt>Note</dt><dd class="flex items-center gap-2">Linen shirt ran big <span class="rounded-full bg-sunk px-1.5 text-[11px] text-muted">from chat</span></dd></div>
+                </dl>
+              </div>
+              <ul class="grid content-end gap-3 max-[640px]:hidden">
+                {groups.map((g) => (
+                  <li class="grid grid-cols-[72px_1fr_36px] items-center gap-3 text-[13.5px]">
+                    <span class="text-ink">{g.name}</span>
+                    <i class="h-1.5 overflow-hidden rounded-full bg-sunk"><i class:list={['grow-x block h-full rounded-full', g.tone]} style={`width:${g.w * 100}%`}></i></i>
+                    <span class="text-right font-mono text-xs text-muted tabular-nums">{g.n}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {c.id === 'follow' && (
+            <ul class:list={[vis, 'grid content-end']}>
+              {follow.map((f) => (
+                <li class="flex items-center justify-between gap-3 border-t border-line py-[10px] text-[13.5px] first:border-0">
+                  <span class:list={[f.on ? 'text-ink' : 'text-muted']}>{f.name}</span>
+                  <i class:list={['relative h-[18px] w-8 shrink-0 rounded-full', f.on ? 'bg-ok' : 'bg-line-2']}>
+                    <i class:list={['absolute top-0.5 left-0.5 size-3.5 rounded-full bg-white shadow', { 'translate-x-3.5': f.on }]}></i>
+                  </i>
+                </li>
+              ))}
+              <li class="pt-1 text-xs text-faint">Quiet from 21:00 to 08:00</li>
+            </ul>
+          )}
+
+          {c.id === 'cat' && (
+            <div class:list={[vis, 'grid content-end gap-4']}>
+              <div class="grid grid-cols-[64px_1fr] items-center gap-3">
+                <img class="size-16 rounded-[10px] object-cover" src="/photos/denim-jacket.jpg" alt="" width="64" height="64" loading="lazy" />
+                <span class:list={['grid gap-1.5 justify-items-start', small]}>
+                  <span><b>Denim jacket</b><small>Washed blue · $78</small></span>
+                  <span class="inline-flex items-center gap-1.5 text-[11.5px] text-muted"><Brand name="shopify" label="" size={12} />Synced from Shopify</span>
+                </span>
+              </div>
+              <ul class="grid gap-2 font-mono text-xs text-muted">
+                {sizes.map(([s, w, n]) => (
+                  <li class="grid grid-cols-[16px_1fr_16px] items-center gap-2.5">
+                    <span>{s}</span>
+                    <i class="h-1.5 overflow-hidden rounded-full bg-sunk"><i class="grow-x block h-full rounded-full bg-ink" style={`width:${w * 100}%`}></i></i>
+                    <span class="text-right">{n}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {c.id === 'book' && (
+            <div class:list={[vis, 'grid content-end gap-2']}>
+              <span class="k">Thursday</span>
+              {slots.map((s) => s.what ? (
+                <div class="grid grid-cols-[44px_1fr_auto] items-center gap-3 rounded-[10px] border border-line bg-bg px-3 py-2.5">
+                  <span class="font-mono text-xs text-muted">{s.at}</span>
+                  <span class:list={['min-w-0', small]}><b>{s.what}</b><small>{s.who}</small></span>
+                  <span class={`tag tag--${s.tone}`}><i></i>{s.tag}</span>
+                </div>
+              ) : (
+                <div class="grid grid-cols-[44px_1fr] items-center gap-3 rounded-[10px] border border-dashed border-line-2 px-3 py-2 text-xs text-faint">
+                  <span class="font-mono">{s.at}</span>Free
+                </div>
+              ))}
+            </div>
+          )}
+
+          {c.id === 'reports' && (
+            <div class:list={[vis, 'grid content-end gap-1.5']}>
+              <span class="k">Sold this week</span>
+              <b class="text-[30px] font-semibold tracking-[-0.03em] text-ink tabular-nums">$6,940</b>
+              <div class="flex h-[88px] items-end gap-1.5">
+                {bars.map((h, i) => <i class:list={['grow-y flex-1 rounded-t-[4px] rounded-b-[2px]', i === bars.length - 1 ? 'bg-accent' : 'bg-accent-line']} style={`height:${h}%`}></i>)}
+              </div>
+            </div>
+          )}
+
+          {c.id === 'page' && (
+            <div class:list={[vis, 'grid content-end gap-2.5']}>
+              <div class="grid grid-cols-2 gap-2.5">
+                {[['/photos/denim-jacket.jpg', 'Denim jacket', '$78'], ['/photos/sneakers.jpg', 'Court sneaker', '$84']].map(([src, name, price]) => (
+                  <div class:list={['grid gap-2 rounded-xl border border-line bg-bg p-2', small]}>
+                    <img class="h-[72px] w-full rounded-lg object-cover" src={src} alt="" width="120" height="72" loading="lazy" />
+                    <span class="px-0.5"><b>{name}</b><small>{price}</small></span>
+                    <span class="flex h-7 items-center justify-center gap-1.5 rounded-lg bg-ink text-xs font-medium text-white"><Icon name="message-circle" size={12} />Order</span>
+                  </div>
+                ))}
+              </div>
+              <span class="inline-flex items-center gap-1.5 justify-self-start rounded-full bg-sunk px-2.5 py-1 text-xs text-muted"><Icon name="link" size={12} />shop.lindenandthread.com</span>
+            </div>
+          )}
+
+          {c.id === 'ai' && (
+            <div class:list={[vis, 'grid content-end gap-2.5']}>
+              <div class="flex gap-1.5">
+                {apps.map(([b, n]) => <span class="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-muted"><Brand name={b} label="" size={12} />{n}</span>)}
+              </div>
+              <span class="max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-sunk px-3.5 py-2 text-sm text-ink">Which sizes are running low?</span>
+              <span class="max-w-[90%] justify-self-start rounded-2xl rounded-bl-md border border-line bg-bg px-3.5 py-2 text-sm text-ink">Linen shirt in M and L. Two left of each. Reorder?</span>
+            </div>
+          )}
+
+          {c.id === 'host' && (
+            <div class:list={[vis, 'grid']}>
+              <div class="flex flex-col justify-end gap-1.5 rounded-xl bg-night p-4 font-mono text-[12px] leading-[1.5] text-[#aab0ba]">
+                <span class="mb-auto flex items-center gap-1.5" aria-hidden="true"><i class="size-2.5 rounded-full bg-white/15"></i><i class="size-2.5 rounded-full bg-white/15"></i><i class="size-2.5 rounded-full bg-white/15"></i><span class="ml-2 text-[11px] text-[#6b717c]">~/harbor</span></span>
+                <span class="truncate"><span class="text-[#6b717c]">$</span> curl -fsSL …/install.sh | sh</span>
+                <span><span class="text-[#4ade80]">✓</span> Database ready</span>
+                <span><span class="text-[#4ade80]">✓</span> Worker started</span>
+                <span class="truncate text-white">→ Open https://shop.example.com</span>
+              </div>
+            </div>
+          )}
+        </a>
+      ))}
+    </div>
+  </div>
+</section>

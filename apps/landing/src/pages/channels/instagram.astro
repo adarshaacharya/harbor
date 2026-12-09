@@ -1,0 +1,85 @@
+---
+// Channel page: Instagram. Facts: docs channels/instagram.md, grow/posts.md (comment rules).
+// Sample shop: Linden & Thread.
+import Icon from '../../components/Icon.astro'
+import Connect from '../../components/channel/Connect.astro'
+import Others from '../../components/channel/Others.astro'
+import Phone from '../../components/channel/Phone.astro'
+import Feature from '../../components/page/Feature.astro'
+import PageHero from '../../components/page/PageHero.astro'
+import { theme } from '../../data/channelTheme'
+import Base from '../../layouts/Base.astro'
+import '../../styles/product.css'
+
+const t = theme.instagram
+const comments = [
+  { who: 'emma.clarke', text: 'Price? 😍', reply: 'Sent you a message!', tag: 'Messaged', tone: 'ok' },
+  { who: 'lucas.meyer', text: 'Do you have it in black?', reply: 'Only washed blue for now, in S to XL.', tag: 'Replied', tone: 'ok' },
+  { who: 'free.followers.now', text: 'Get 10k followers free, link in bio', tag: 'Hidden', tone: '' },
+]
+const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-card'
+---
+<Base title="Instagram · Harbor" description="Instagram direct messages and comments in one inbox. The AI reads shared posts and reels and answers in seconds.">
+  <PageHero label="Instagram" lead="Direct messages, shared reels and comments on your posts, all in one inbox. The AI answers in seconds, any time of night." more={{ label: 'Set it up', href: '#setup' }}>
+    <span slot="title">Turn DMs<br /><em>into orders.</em></span>
+    <div class="relative mx-auto flex w-[min(1060px,100%-2*var(--side))] justify-center gap-10 max-[860px]:gap-0">
+      <Phone of="instagram" name="lindenandthread" sub="Active now" class="translate-y-10 rounded-b-none border-b-0">
+        <div class="grid max-w-[75%] gap-1 self-end overflow-hidden rounded-[20px] border border-line">
+          <img class="h-36 w-full object-cover" src="/photos/denim-jacket.jpg" alt="A shared reel showing a denim jacket" width="200" height="144" />
+          <span class="flex items-center gap-1.5 px-3 pb-2 text-[11.5px] text-muted"><Icon name="image" size={12} />lindenandthread · reel</span>
+        </div>
+        <p class:list={[t.me, 'max-w-[78%] px-3 py-2']}>Is this still available in M?</p>
+        <p class:list={[t.them, 'max-w-[78%] px-3 py-2']} data-step="700">Yes! The washed-blue denim jacket, 3 left in M. $78, ships tomorrow. Want one?</p>
+        <div class="flex gap-1.5 self-start" data-step="400">
+          {['Yes, M', 'Other sizes', 'Shipping?'].map((c) => <span class:list={[t.chip, 'rounded-full px-3 py-1.5 text-xs font-medium']}>{c}</span>)}
+        </div>
+        <p class:list={[t.me, 'max-w-[78%] px-3 py-2']} data-step="800">Yes, M</p>
+      </Phone>
+      <div class="mt-16 grid w-[280px] content-start gap-3 max-[860px]:hidden" data-play>
+        <div class:list={[card, 'grid gap-1.5 p-4 text-[13px]']} data-step="900">
+          <span class="k">What the AI did</span>
+          <span class="text-ink">Opened the reel</span><span class="text-ink">Found: Denim jacket · Washed blue</span><span class="text-ink">Checked stock: 3 left in M</span>
+        </div>
+      </div>
+    </div>
+  </PageHero>
+
+  <Feature id="comments" label="Comments"
+    points={[
+      { icon: 'message-circle', name: 'Rules in your words', line: '“Price?” or “how much” turns into a private chat by itself.' },
+      { icon: 'reply', name: 'A public reply too', line: 'A short one under the post, like “Sent you a message!”.' },
+      { icon: 'eye-off', name: 'One tab for all', line: 'Reply, hide or take any comment private.' },
+    ]}>
+    <span slot="title">Every comment, <em>answered.</em></span>
+    <div class:list={[card, 'grid w-full max-w-[860px] grid-cols-[240px_minmax(0,1fr)] max-[720px]:grid-cols-1']}>
+      <img class="h-full min-h-[220px] w-full object-cover max-[720px]:h-48" src="/photos/denim-jacket.jpg" alt="Post: the denim jacket" width="240" height="300" />
+      <ul class="grid content-start">
+        {comments.map((c) => (
+          <li class="grid gap-1.5 border-b border-line px-4 py-3 text-sm last:border-0">
+            <span class="flex items-center gap-2"><b class="font-semibold text-ink">{c.who}</b><span class="flex-1 text-text">{c.text}</span><span class:list={['tag', c.tone && `tag--${c.tone}`]}>{c.tone && <i></i>}{c.tag}</span></span>
+            {c.reply && <span class="flex items-center gap-2 pl-3 text-[13px] text-muted"><Icon name="reply" size={13} /><b class="font-semibold text-ink">lindenandthread</b>{c.reply}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  </Feature>
+
+  <Feature id="setup" label="Set up" layout="split" flip tone="sunk"
+    points={[
+      { icon: 'user-round', name: 'A professional account', line: 'Business or creator, linked to a Facebook Page.' },
+      { icon: 'clock', name: 'A strict 24 hours', line: 'After a day of silence, nothing can be sent until they write again.' },
+      { icon: 'key-round', name: 'One app secret', line: 'Already connected WhatsApp or Messenger? It’s reused.' },
+    ]}>
+    <span slot="title">Your account. <em>Your Meta app.</em></span>
+    <Connect title="Connect Instagram" brand="instagram" status="Connected · messages and comments"
+      fields={[
+        ['Callback URL', 'https://shop.lindenandthread.com/webhooks/instagram', 'copy'],
+        ['Verify token', 'lt-91bd04aa', 'copy'],
+        ['Instagram account ID', '17841405822304914'],
+        ['Access token', '', 'secret'],
+        ['App secret', 'Saved, ending 1234', 'saved'],
+      ]} />
+  </Feature>
+
+  <Others current="instagram" />
+</Base>

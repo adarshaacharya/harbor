@@ -1,0 +1,151 @@
+---
+// Start from where you sell: three kinds of shop, one orbit. Harbor sits in the middle like an eclipse;
+// chat channels circle close, catalogue sources further out (orbit after Magic UI's Orbiting Circles,
+// beams after its Animated Beam). Each tab lights the nodes that shop uses and sends light along their
+// beams: messages in from the channels, orders out to the store.
+// Facts: docs connect/store-or-sheet.md, sell/products.md (CSV up to 500), grow/shop-page.md, sell/payments.md.
+import Brand from './Brand.astro'
+import Icon from './Icon.astro'
+import Logo from './Logo.astro'
+
+type Path = 'social' | 'store' | 'sheet'
+const paths: { id: Path; name: string; hint: string; lines: string[]; link: [string, string]; event: { brand: string; title: string; small: string } }[] = [
+  {
+    id: 'social', name: 'You sell in chats', hint: 'Instagram, WhatsApp, Facebook',
+    lines: ['Connect WhatsApp, Instagram and Messenger.', 'Add products, or upload a spreadsheet of up to 500.', 'Get a shop page for your bio link.'],
+    link: ['Shop page', '/shop-page'],
+    event: { brand: 'instagram', title: 'New order #4835', small: 'From an Instagram chat · $78 paid' },
+  },
+  {
+    id: 'store', name: 'You have a store', hint: 'Shopify or WooCommerce',
+    lines: ['Your store stays the master copy. Changes arrive in seconds.', 'Chat orders go into your store, with its own checkout and codes.', 'Add the chat box to your site with one line.'],
+    link: ['Website chat', '/channels/website-chat'],
+    event: { brand: 'shopify', title: 'Order #4835 added to Shopify', small: 'From a WhatsApp chat' },
+  },
+  {
+    id: 'sheet', name: 'Your stock is in a sheet', hint: 'Google Sheets',
+    lines: ['Link the sheet. The AI sells what’s in it, at its prices.', 'It syncs every 15 minutes.', 'Confirmed orders can go back into it.'],
+    link: ['Your catalogue', '/catalogue'],
+    event: { brand: 'googlesheets', title: '214 products synced', small: 'From your sheet · 2 min ago' },
+  },
+]
+
+// [brand or icon, label, angle in degrees, the tabs that light it]
+type Node = { brand?: string; icon?: string; label: string; a: number; on: Path[] }
+const inner: Node[] = [
+  { brand: 'whatsapp', label: 'WhatsApp', a: -90, on: ['social', 'store', 'sheet'] },
+  { brand: 'instagram', label: 'Instagram', a: -18, on: ['social', 'sheet'] },
+  { brand: 'messenger', label: 'Messenger', a: 54, on: ['social'] },
+  { brand: 'gmail', label: 'Email', a: 126, on: ['store'] },
+  { icon: 'globe', label: 'Website chat', a: 198, on: ['store'] },
+]
+const outer: Node[] = [
+  { brand: 'shopify', label: 'Shopify', a: -54, on: ['store'] },
+  { brand: 'woo', label: 'WooCommerce', a: 18, on: ['store'] },
+  { brand: 'googlesheets', label: 'Google Sheets', a: 90, on: ['sheet'] },
+  { icon: 'store', label: 'Shop page', a: 162, on: ['social'] },
+  { brand: 'stripe', label: 'Stripe', a: 234, on: ['social', 'sheet'] },
+]
+const rings = [
+  { nodes: inner, r: '--r1', spin: 'animate-orbit [animation-duration:80s]', back: 'animate-orbit [animation-duration:80s] [animation-direction:reverse]', inward: true },
+  { nodes: outer, r: '--r2', spin: 'animate-orbit [animation-duration:120s] [animation-direction:reverse]', back: 'animate-orbit [animation-duration:120s]', inward: false },
+]
+const lit = (n: Node) => n.on.join(' ')
+---
+<section id="where" aria-labelledby="where-h" class="overflow-hidden" data-where>
+  <div class="wrap grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-center gap-12 max-[1080px]:grid-cols-1">
+    <div class="grid gap-9">
+      <div class="head !mb-0">
+        <h2 id="where-h" class="!max-w-[13ch]">Start from where <em>you already sell.</em></h2>
+        <p class="lead">Only on social, with a store, or from a spreadsheet. Harbor fits in around it.</p>
+      </div>
+      <div class="grid" role="tablist" aria-label="How you sell">
+        {paths.map((p, i) => (
+          <div class:list={['group grid border-t border-line last:border-b', { 'is-on': i === 0 }]} data-path={p.id}>
+            <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} class="grid cursor-pointer gap-0.5 border-0 bg-transparent py-4 text-left font-[inherit]">
+              <b class="text-[17px] font-medium text-faint transition-colors group-hover:text-ink group-[.is-on]:text-ink">{p.name}</b>
+              <small class="text-[13.5px] text-faint">{p.hint}</small>
+            </button>
+            <div class="grid max-h-0 gap-2 overflow-hidden opacity-0 transition-all duration-500 group-[.is-on]:max-h-56 group-[.is-on]:pb-4 group-[.is-on]:opacity-100">
+              <ul class="grid gap-2">
+                {p.lines.map((l) => <li class="flex gap-2.5 text-[15px] text-text"><span class="mt-1 text-accent"><Icon name="check" size={14} /></span>{l}</li>)}
+              </ul>
+              <a href={p.link[1]} class="group/a inline-flex items-center gap-1.5 pt-1 text-[14.5px] font-medium text-ink">{p.link[0]}<span class="transition group-hover/a:translate-x-0.5"><Icon name="arrow-right" size={13} /></span></a>
+            </div>
+            <span class="block h-px overflow-hidden"><i class="block h-full w-full origin-left scale-x-[var(--t,0)] bg-ink"></i></span>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <!-- the orbit -->
+    <div class="relative mx-auto grid size-[560px] place-items-center [--hub:60px] [--node:56px] [--r1:150px] [--r2:244px] max-[560px]:size-[336px] max-[560px]:[--hub:38px] max-[560px]:[--node:40px] max-[560px]:[--r1:88px] max-[560px]:[--r2:146px]" aria-hidden="true">
+      <div class="absolute inset-[8%] rounded-full bg-[radial-gradient(closest-side,rgb(47_91_211/.12),transparent)]"></div>
+      <span class="absolute size-[calc(var(--r1)*2)] rounded-full border border-line-2"></span>
+      <span class="absolute size-[calc(var(--r2)*2)] rounded-full border border-dashed border-line-2"></span>
+
+      {rings.map((g) => (
+        <div class:list={['absolute inset-0 motion-reduce:animate-none', g.spin]}>
+          {g.nodes.map((n) => (
+            <span class="group/b absolute top-1/2 left-1/2 h-px origin-left" style={`width:calc(var(${g.r}) - var(--node)/2 - var(--hub));transform:rotate(${n.a}deg) translateX(var(--hub))`} data-on={lit(n)}>
+              <span class="absolute inset-0 bg-line-2 transition-colors duration-500 group-[.is-on]/b:bg-accent-line"></span>
+              <span class:list={['absolute inset-0 overflow-hidden opacity-0 transition-opacity duration-500 group-[.is-on]/b:opacity-100', { '-scale-x-100': g.inward }]}>
+                <i class="absolute inset-y-[-1px] left-0 w-16 animate-beam bg-linear-to-r from-transparent via-accent to-transparent motion-reduce:hidden" style={`--len:calc(var(${g.r}) - var(--node)/2 - var(--hub));animation-delay:${(n.a + 90) * 4}ms`}></i>
+              </span>
+            </span>
+          ))}
+          {g.nodes.map((n) => (
+            <span class="group/n absolute top-1/2 left-1/2" style={`translate:-50% -50%;transform:rotate(${n.a}deg) translateX(var(${g.r})) rotate(${-n.a}deg)`} data-on={lit(n)}>
+              <span class:list={['grid size-(--node) place-items-center rounded-2xl border border-line bg-surface text-ink shadow-card transition duration-500 motion-reduce:animate-none not-group-[.is-on]/n:scale-90 not-group-[.is-on]/n:opacity-40 not-group-[.is-on]/n:grayscale group-[.is-on]/n:border-accent-line group-[.is-on]/n:shadow-[0_0_0_5px_rgb(47_91_211/.08),var(--shadow)] max-[560px]:rounded-xl [&_img]:size-[45%] [&_svg]:size-[45%]', g.back]} title={n.label}>
+                {n.brand ? <Brand name={n.brand} label="" size={24} /> : <Icon name={n.icon!} size={22} />}
+              </span>
+            </span>
+          ))}
+        </div>
+      ))}
+
+      <!-- Harbor, the eclipse -->
+      <span class="relative grid size-24 place-items-center rounded-full bg-ink text-white shadow-[0_0_0_1px_rgb(255_255_255/.06),0_0_40px_6px_rgb(47_91_211/.35),0_0_110px_28px_rgb(47_91_211/.16)] animate-corona motion-reduce:animate-none max-[560px]:size-16 [&>svg]:size-10 max-[560px]:[&>svg]:size-7"><Logo /></span>
+
+      <!-- what just happened, per tab -->
+      {paths.map((p, i) => (
+        <span class:list={['absolute bottom-[4%] left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-xl border border-line bg-surface py-2 pr-4 pl-2.5 whitespace-nowrap shadow-float transition duration-500 not-[.is-on]:translate-y-2 not-[.is-on]:opacity-0 max-[560px]:-bottom-6', { 'is-on': i === 0 }]} data-event={p.id}>
+          <Brand name={p.event.brand} label="" size={22} />
+          <span class="grid leading-tight"><b class="text-[13.5px] font-medium text-ink">{p.event.title}</b><small class="text-xs text-muted">{p.event.small}</small></span>
+        </span>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  // Tabs light up the shop's own setup. They take turns on their own while on screen, until a click.
+  const root = document.querySelector<HTMLElement>('[data-where]')
+  if (root) {
+    const tabs = [...root.querySelectorAll<HTMLElement>('[data-path]')]
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const STEP = 6000
+    let at = 0, auto = !still, timer = 0, start = 0, raf = 0
+    const show = (i: number) => {
+      at = i
+      const id = tabs[i]!.dataset.path!
+      tabs.forEach((t, k) => { t.classList.toggle('is-on', k === i); t.querySelector('[role=tab]')!.setAttribute('aria-selected', String(k === i)); t.style.setProperty('--t', '0') })
+      root.querySelectorAll<HTMLElement>('[data-on]').forEach((n) => n.classList.toggle('is-on', n.dataset.on!.split(' ').includes(id)))
+      root.querySelectorAll<HTMLElement>('[data-event]').forEach((e) => e.classList.toggle('is-on', e.dataset.event === id))
+    }
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / STEP)
+      tabs[at]!.style.setProperty('--t', String(p))
+      if (p < 1) raf = requestAnimationFrame(tick)
+    }
+    const run = () => {
+      if (!auto) return
+      start = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick)
+      timer = window.setTimeout(() => { show((at + 1) % tabs.length); run() }, STEP)
+    }
+    const stop = () => { clearTimeout(timer); cancelAnimationFrame(raf) }
+    tabs.forEach((t, i) => t.querySelector('button')!.addEventListener('click', () => { auto = false; stop(); show(i) }))
+    show(0)
+    new IntersectionObserver(([e]) => { if (e?.isIntersecting) run(); else stop() }, { threshold: 0.4 }).observe(root)
+  }
+</script>

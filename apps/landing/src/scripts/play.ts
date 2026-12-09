@@ -56,6 +56,9 @@ if (!still) {
   const rows: [string, string][] = [
     ['.scale-grid', ':scope > *'],
     ['.charge-points', ':scope > li'],
+    ['.shops-points', ':scope > li'],
+    ['.bento', ':scope > .bc'],
+    ['.night', ':scope > li'],
     ['.faq', ':scope > details'],
     ['.roster', '.mate'],
     ['.asks', '.ask'],

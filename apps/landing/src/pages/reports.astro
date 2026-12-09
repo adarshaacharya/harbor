@@ -8,7 +8,6 @@ import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
-import '../styles/pages/reports.css'
 
 const needs = [
   { kind: 'Money', title: 'Refund Emma Clarke', detail: 'Order #4821 · arrived torn', amount: '$48', left: '3 hours', act: 'Refund $48', risk: true },
@@ -61,36 +60,59 @@ const people = [
   { name: 'Sofia Rossi', ini: 'SR', stage: 'At risk', tone: 'wait', spent: '$224', last: '74d' },
   { name: 'Olivia Brown', ini: 'OB', stage: 'Window shopper', tone: '', spent: '$0', last: '3d' },
 ]
+
+// class sets the mocks below use more than once
+const what = 'min-w-0 max-[560px]:row-2 max-[560px]:col-span-full'
+const whatB = 'block truncate text-[14px] font-medium text-ink'
+const whatS = 'block truncate text-[12.5px] text-muted'
+const btn = 'inline-flex items-center justify-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-medium'
+const line = 'border-line-2 text-ink'
+const go = 'border-transparent bg-ink text-white'
+const btnLine = `${btn} h-7 ${line}`
+const btnGo = `${btn} h-7 ${go}`
+const chart = 'm-0 min-w-0 p-[18px_24px_22px] max-[560px]:p-4'
+const caption = 'mb-3.5 flex items-baseline gap-2'
+const axis = 'mt-2 flex justify-between font-mono text-[11.5px] leading-[normal] font-normal text-faint'
+const paneH = 'flex items-center gap-2 border-b border-line px-4 py-3'
+const paneB = 'text-[14px] font-semibold whitespace-nowrap text-ink'
+const paneS = 'ml-auto min-w-0 truncate text-[12px] text-muted'
+const paneMsgs = 'msgs gap-2 p-[14px_14px_16px]'
+const paneMsg = 'max-w-[88%] px-3 py-2 text-[13.5px]'
+const mark = 'inline-flex items-center gap-1.5 self-start font-mono text-[12px] leading-[normal] font-normal'
+const av = 'grid place-items-center rounded-[50%] font-semibold'
+const kv = 'rounded-[10px] border border-line bg-surface px-2.5 py-2'
+const kvDt = 'text-[12px] text-muted'
+const kvDd = 'text-[15px] font-semibold text-ink max-[560px]:text-[14px]'
 ---
 <Base title="Reports · Harbor" description="One page each morning, honest numbers on what the AI did, targets with a plan, and your shop answering questions in plain words, from the app, Telegram, Claude or ChatGPT.">
   <PageHero label="Reports" lead="Open Today each morning: what sold, what waits for you, riskiest first. Ask for any other number in plain words." more={{ label: 'See how it works', href: '#reports' }}>
     <span slot="title">What sold, and<br /><em>what needs you</em></span>
 
-    <div class="app rep-today" data-ui="today">
+    <div class="app" data-ui="today">
       <div class="pa-top">
         <b>Today</b>
-        <span class="rep-date">Tuesday, December 8</span>
+        <span class="text-[13px] text-muted">Tuesday, December 8</span>
       </div>
-      <p class="rep-sum"><b>$1,240 sold since yesterday,</b> up 12% on last Tuesday</p>
-      <div class="rep-today-body">
-        <div class="rep-needs">
+      <p class="p-[18px_24px_0] text-[20px] leading-[1.35] tracking-[-.01em] text-muted max-[560px]:p-[16px_16px_0] max-[560px]:text-[17px]"><b class="font-semibold text-ink">$1,240 sold since yesterday,</b> up 12% on last Tuesday</p>
+      <div class="grid grid-cols-[minmax(0,1fr)_230px] max-[860px]:grid-cols-1">
+        <div class="p-[16px_24px_18px] max-[560px]:p-[14px_16px_16px]">
           <span class="k">Needs you</span>
-          <ul class="rep-need">
-            {needs.map((n) => (
-              <li>
-                <span class:list={['rep-kind', { 'rep-kind--money': n.risk }]}>{n.kind}</span>
-                <span class="rep-what"><b>{n.title}</b><small>{n.detail}</small></span>
-                <span class="rep-amt">{n.amount}</span>
-                <span class="rep-left"><Icon name="clock" size={12} />{n.left}</span>
-                <span class:list={['rep-btn', { 'rep-btn--go': n.act !== 'Answer' }]}>{n.act}</span>
+          <ul class="mt-1.5">
+            {needs.map((n, i) => (
+              <li class:list={['grid grid-cols-[84px_minmax(0,1fr)_52px_84px_96px] items-center gap-3 border-b border-line py-2.5 text-[14px] max-[560px]:grid-cols-[minmax(0,1fr)_auto] max-[560px]:gap-2', { 'max-[560px]:hidden': i >= 3 }]}>
+                <span class:list={['justify-self-start rounded-md px-2 py-0.5 text-[12px] max-[560px]:col-1 max-[560px]:row-1', n.risk ? 'bg-wait-soft text-wait' : 'bg-sunk text-text']}>{n.kind}</span>
+                <span class={what}><b class={whatB}>{n.title}</b><small class={whatS}>{n.detail}</small></span>
+                <span class="text-right font-mono text-[13px] leading-[normal] font-medium text-ink max-[560px]:col-1 max-[560px]:row-3 max-[560px]:text-left">{n.amount}</span>
+                <span class="inline-flex items-center gap-[5px] text-[12.5px] whitespace-nowrap text-muted max-[560px]:col-2 max-[560px]:row-1 max-[560px]:justify-self-end"><Icon name="clock" size={12} />{n.left}</span>
+                <span class:list={[n.act !== 'Answer' ? btnGo : btnLine, 'justify-self-end max-[560px]:col-2 max-[560px]:row-3']}>{n.act}</span>
               </li>
             ))}
           </ul>
-          <small class="rep-more">2 more</small>
+          <small class="block pt-2.5 text-[13px] text-muted">2 more</small>
         </div>
-        <div class="rep-since">
+        <div class="border-l border-line bg-bg px-5 py-4 max-[860px]:border-t max-[860px]:border-l-0 max-[560px]:px-4 max-[560px]:py-3.5">
           <span class="k">Since yesterday</span>
-          <dl>{since.map((t) => <div><dt>{t.k}</dt><dd>{t.v}{t.s && <small>{t.s}</small>}</dd></div>)}</dl>
+          <dl class="max-[860px]:grid max-[860px]:grid-cols-[1fr_1fr] max-[860px]:gap-x-4">{since.map((t) => <div class="border-b border-line py-2.5 last:border-b-0 max-[860px]:last:border-b"><dt class="text-[12px] text-muted">{t.k}</dt><dd class="font-sans text-[20px] leading-[1.3] font-semibold tracking-[-.01em] text-ink tabular-nums">{t.v}{t.s && <small class="ml-2 font-sans text-[12.5px] leading-[normal] font-normal tracking-normal normal-nums text-muted">{t.s}</small>}</dd></div>)}</dl>
         </div>
       </div>
     </div>
@@ -103,29 +125,29 @@ const people = [
       { icon: 'truck', name: 'Deliveries', line: 'Cash on delivery, parcels that came back, and the towns they come back from.' },
     ]}>
     <span slot="title">Every number, <em>AI and team apart</em></span>
-    <div class="app rep-rep" data-ui="reports">
+    <div class="app" data-ui="reports">
       <div class="pa-top">
         <b>Reports</b>
         <nav class="pa-tabs" aria-hidden="true"><span class="is-on">Overview</span><span>AI results</span></nav>
-        <span class="rep-range">30 days<Icon name="chevron-down" size={13} /></span>
+        <span class="ml-auto inline-flex h-[30px] items-center gap-1 rounded-lg border border-line-2 px-2.5 text-[13px] text-ink">30 days<Icon name="chevron-down" size={13} /></span>
       </div>
-      <dl class="pa-stats rep-tiles">
-        {tiles.map((t) => <div><dt>{t.k}</dt><dd>{t.v}{t.d && <span class="rep-up">{t.d}</span>}</dd>{t.s && <small>{t.s}</small>}</div>)}
+      <dl class="pa-stats">
+        {tiles.map((t) => <div><dt>{t.k}</dt><dd>{t.v}{t.d && <span class="ml-2 align-middle font-sans text-[12.5px] leading-[normal] font-medium tracking-normal normal-nums text-ok">{t.d}</span>}</dd>{t.s && <small class="mt-0.5 block text-[12.5px] text-muted">{t.s}</small>}</div>)}
       </dl>
-      <div class="rep-charts">
-        <figure class="rep-chart">
-          <figcaption><b>Sales</b><small>by day</small></figcaption>
-          <div class="rep-bars" aria-hidden="true">
-            {sales.map((v, i) => <i class:list={{ 'is-now': i >= 23 }} style={`--h: ${(v / top) * 100}%`}></i>)}
+      <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] max-[860px]:grid-cols-1">
+        <figure class={`${chart} border-r border-line max-[860px]:border-r-0 max-[860px]:border-b`}>
+          <figcaption class={caption}><b class="text-[14px] font-semibold text-ink">Sales</b><small class="text-[12.5px] text-muted">by day</small></figcaption>
+          <div class="flex h-[132px] items-end gap-[3px] border-b border-line max-[560px]:h-[110px] max-[560px]:gap-0.5" aria-hidden="true">
+            {sales.map((v, i) => <i class:list={['h-(--h) min-h-1 flex-1 origin-bottom rounded-t-[3px]', i >= 23 ? 'bg-accent' : 'bg-accent-line']} style={`--h: ${(v / top) * 100}%`}></i>)}
           </div>
-          <span class="rep-axis"><span>Nov 9</span><span>Dec 8</span></span>
+          <span class={axis}><span>Nov 9</span><span>Dec 8</span></span>
         </figure>
-        <figure class="rep-chart">
-          <figcaption><b>Busiest hours</b><small>chats</small></figcaption>
-          <div class="rep-heat" aria-hidden="true">
-            {hours.map((v) => <i style={`--a: ${v * 20}%`}></i>)}
+        <figure class={chart}>
+          <figcaption class={caption}><b class="text-[14px] font-semibold text-ink">Busiest hours</b><small class="text-[12.5px] text-muted">chats</small></figcaption>
+          <div class="grid h-[132px] grid-cols-13 gap-[3px] max-[560px]:h-[72px] max-[560px]:gap-0.5" aria-hidden="true">
+            {hours.map((v) => <i class="rounded-sm [background:color-mix(in_oklab,var(--accent)_var(--a),var(--sunk))]" style={`--a: ${v * 20}%`}></i>)}
           </div>
-          <span class="rep-axis"><span>8 am</span><span>2 pm</span><span>8 pm</span></span>
+          <span class={axis}><span>8 am</span><span>2 pm</span><span>8 pm</span></span>
         </figure>
       </div>
     </div>
@@ -138,20 +160,20 @@ const people = [
       { icon: 'check', name: 'Nothing goes out by itself', line: 'Each step opens Ask with the request ready, for you to send.' },
     ]}>
     <span slot="title">Set a target. <em>Get a plan to hit it.</em></span>
-    <div class="app rep-tg" data-ui="target">
-      <div class="rep-tg-h">
+    <div class="app grid gap-[18px] p-[20px_22px_22px] max-[560px]:p-4" data-ui="target">
+      <div class="flex items-center gap-3">
         <span class="ic"><Icon name="target" size={16} /></span>
-        <span class="rep-what"><b>December sales</b><small>$20,000 by Dec 31</small></span>
-        <span class="tag tag--wait"><i></i>Behind</span>
+        <span class={what}><b class={whatB}>December sales</b><small class={whatS}>$20,000 by Dec 31</small></span>
+        <span class="tag tag--wait ml-auto"><i></i>Behind</span>
       </div>
-      <div class="rep-tg-bar">
-        <span class="rep-tg-v"><b>$8,240</b><small>of $20,000</small></span>
-        <span class="rep-track"><i style="--w: 41%"></i><span class="rep-pace" style="--p: 48%"><small>Even pace</small></span></span>
+      <div class="grid gap-2.5 pb-[18px]">
+        <span><b class="text-[28px] font-semibold tracking-[-.02em] text-ink">$8,240</b><small class="ml-2 text-muted">of $20,000</small></span>
+        <span class="relative block h-2 rounded-[999px] bg-sunk"><i class="block h-full w-(--w) rounded-[inherit] bg-accent" style="--w: 41%"></i><span class="absolute -top-1 -bottom-1 left-(--p) w-0.5 rounded-[1px] bg-ink" style="--p: 48%"><small class="absolute top-5 left-1/2 font-mono text-[11.5px] leading-[normal] font-normal whitespace-nowrap text-faint [transform:translateX(-50%)]">Even pace</small></span></span>
       </div>
-      <div class="rep-plan">
+      <div class="grid gap-2.5">
         <span class="k">Plan · from the last 60 days</span>
-        <ol data-play>
-          {plan.map((p) => <li data-step="350"><span class="chip chip--rule">{p.kind}</span><span>{p.line}</span><Icon name="arrow-right" size={14} /></li>)}
+        <ol class="grid gap-2" data-play>
+          {plan.map((p) => <li class="flex items-center gap-2.5 rounded-[10px] border border-line px-3 py-[9px] max-[560px]:flex-wrap max-[560px]:gap-x-2.5 max-[560px]:gap-y-1.5" data-step="350"><span class="chip chip--rule min-w-[84px] text-center">{p.kind}</span><span class="min-w-0 flex-1 text-[14px] text-ink">{p.line}</span><Icon name="arrow-right" size={14} class="flex-none text-faint max-[560px]:hidden" /></li>)}
         </ol>
       </div>
     </div>
@@ -164,19 +186,19 @@ const people = [
       { icon: 'undo-2', name: 'Approve, then undo', line: 'Fifty price changes on one card. Undo puts them all back, for 7 days.' },
     ]}>
     <span slot="title">Ask your shop <em>in plain words</em></span>
-    <div class="app rep-ask" data-ui="ask">
+    <div class="app p-[20px_22px_4px] max-[560px]:p-[16px_16px_2px]" data-ui="ask">
       <div class="mem-top"><b>Ask</b><small>Operations agent</small></div>
-      <div class="msgs" data-play>
-        <div class="msg msg--out" data-step="300">Which products sold best to new customers last month?</div>
-        <div class="msg msg--in rep-ans" data-step="800" data-typing>
-          <span>Denim led, from 41 new customers:</span>
-          <ol class="rep-best">{best.map((b) => <li><span>{b.name}</span><small>{b.n} sold</small><b>{b.v}</b></li>)}</ol>
+      <div class="msgs p-[16px_0_18px]" data-play>
+        <div class="msg msg--out text-[14px]" data-step="300">Which products sold best to new customers last month?</div>
+        <div class="msg msg--in max-w-[88%] text-[14px]" data-step="800" data-typing>
+          <span class="mb-2 block">Denim led, from 41 new customers:</span>
+          <ol>{best.map((b) => <li class="grid grid-cols-[minmax(0,1fr)_auto_58px] gap-2.5 border-t border-line-2 py-[5px] text-[13.5px]"><span>{b.name}</span><small class="text-[12.5px] text-muted">{b.n} sold</small><b class="text-right font-mono text-[13px] leading-[normal] font-medium">{b.v}</b></li>)}</ol>
         </div>
-        <div class="msg msg--out" data-step="700">Raise linen prices 5%, round up to the dollar</div>
-        <div class="rep-card" data-step="800">
-          <span class="rep-card-h"><b>Change 3 prices</b><span class="tag">Can undo</span></span>
-          <ul>{prices.map((p) => <li><span>{p.name}</span><s>{p.was}</s><b>{p.now}</b></li>)}</ul>
-          <span class="rep-card-acts"><span class="rep-btn">Decline</span><span class="rep-btn rep-btn--go">Approve</span></span>
+        <div class="msg msg--out text-[14px]" data-step="700">Raise linen prices 5%, round up to the dollar</div>
+        <div class="grid w-[min(320px,92%)] gap-2 self-end rounded-xl border border-line bg-surface px-3.5 py-3" data-step="800">
+          <span class="flex items-center gap-2"><b class="text-[14px] font-medium text-ink">Change 3 prices</b><span class="tag ml-auto">Can undo</span></span>
+          <ul>{prices.map((p) => <li class="grid grid-cols-[minmax(0,1fr)_40px_40px] gap-2 py-1 text-[13.5px] text-text"><span>{p.name}</span><s class="text-right font-mono text-[12.5px] leading-[normal] font-normal text-faint">{p.was}</s><b class="text-right font-mono text-[13px] leading-[normal] font-medium text-ink">{p.now}</b></li>)}</ul>
+          <span class="mt-1 flex gap-2"><span class={btnLine}>Decline</span><span class={btnGo}>Approve</span></span>
         </div>
       </div>
     </div>
@@ -189,36 +211,36 @@ const people = [
       { icon: 'lock', name: 'Read-only if you like', line: 'Each change is confirmed in that app first. Leave Allow changes off to only ask.' },
     ]}>
     <span slot="title">Ask from Telegram, Claude <em>or ChatGPT</em></span>
-    <div class="rep-any" data-ui="anywhere">
-      <div class="app rep-pane">
-        <div class="rep-pane-h"><span class="rep-tg-ic"><Icon name="send" size={13} /></span><b>Telegram</b><small>Operations agent</small></div>
-        <div class="msgs rep-tgm">
-          <div class="msg msg--out">How were sales this week?</div>
-          <div class="msg msg--in">$7,960 from 112 orders, up 9% on last week. Denim jacket sold most.</div>
-          <div class="msg msg--out">Set the linen shirt to $45</div>
-          <div class="rep-tgcard"><p>Linen shirt: <s>$48</s> → <b>$45</b></p><span class="rep-tgbtns"><span>Approve</span><span>Decline</span></span></div>
+    <div class="grid w-full grid-cols-3 items-start gap-4 max-[1080px]:grid-cols-2 max-[860px]:grid-cols-1" data-ui="anywhere">
+      <div class="app">
+        <div class={paneH}><span class="grid size-[22px] place-items-center rounded-[50%] bg-[#2aabee] text-white"><Icon name="send" size={13} /></span><b class={paneB}>Telegram</b><small class={paneS}>Operations agent</small></div>
+        <div class={paneMsgs}>
+          <div class={`msg msg--out ${paneMsg}`}>How were sales this week?</div>
+          <div class={`msg msg--in ${paneMsg}`}>$7,960 from 112 orders, up 9% on last week. Denim jacket sold most.</div>
+          <div class={`msg msg--out ${paneMsg}`}>Set the linen shirt to $45</div>
+          <div class="w-[88%] self-start overflow-hidden rounded-[14px] bg-sunk"><p class="px-3 py-[9px] text-[13.5px] text-ink">Linen shirt: <s class="text-faint">$48</s> → <b>$45</b></p><span class="grid grid-cols-[1fr_1fr] gap-px border-t border-line bg-line"><span class="bg-surface p-[7px] text-center text-[13px] font-medium text-ink">Approve</span><span class="bg-surface p-[7px] text-center text-[13px] font-medium text-ink">Decline</span></span></div>
         </div>
       </div>
-      <div class="app rep-pane">
-        <div class="rep-pane-h"><Brand name="claude" label="" size={16} /><b>Claude</b><small>Linden &amp; Thread connected</small></div>
-        <div class="msgs">
-          <div class="msg msg--out">Mark the return on #4821 as received</div>
-          <span class="rep-tool"><Icon name="wrench" size={12} />Linden &amp; Thread · mark return received</span>
-          <div class="msg msg--in">This marks the return on order #4821, Emma Clarke’s denim jacket, as received. Go ahead?</div>
-          <div class="msg msg--out">Yes</div>
-          <span class="rep-done"><Icon name="check" size={12} />Done in your shop</span>
+      <div class="app">
+        <div class={paneH}><Brand name="claude" label="" size={16} /><b class={paneB}>Claude</b><small class={paneS}>Linden &amp; Thread connected</small></div>
+        <div class={paneMsgs}>
+          <div class={`msg msg--out ${paneMsg}`}>Mark the return on #4821 as received</div>
+          <span class={`${mark} rounded-md border border-line px-2 py-[3px] text-muted`}><Icon name="wrench" size={12} />Linden &amp; Thread · mark return received</span>
+          <div class={`msg msg--in ${paneMsg}`}>This marks the return on order #4821, Emma Clarke’s denim jacket, as received. Go ahead?</div>
+          <div class={`msg msg--out ${paneMsg}`}>Yes</div>
+          <span class={`${mark} text-ok`}><Icon name="check" size={12} />Done in your shop</span>
         </div>
       </div>
-      <div class="app rep-pane rep-conn">
-        <div class="rep-pane-h"><b>Claude &amp; ChatGPT</b></div>
-        <div class="rep-conn-b">
-          <span class="rep-seg"><span class="is-on">Claude</span><span>ChatGPT</span><span>Gemini</span></span>
-          <span class="rep-btn rep-btn--go rep-wide">Add to Claude</span>
-          <span class="rep-btn rep-wide">Copy address</span>
-          <div class="rep-allow">
+      <div class="app max-[1080px]:hidden">
+        <div class={paneH}><b class={paneB}>Claude &amp; ChatGPT</b></div>
+        <div class="grid gap-2.5 p-4">
+          <span class="flex rounded-lg bg-sunk p-0.5 text-[12.5px] text-muted"><span class="flex-1 rounded-md bg-surface px-2 py-1 text-center text-ink [box-shadow:0_1px_2px_rgba(20,30,20,.1)]">Claude</span><span class="flex-1 rounded-md px-2 py-1 text-center">ChatGPT</span><span class="flex-1 rounded-md px-2 py-1 text-center">Gemini</span></span>
+          <span class={`${btn} h-[34px] w-full ${go}`}>Add to Claude</span>
+          <span class={`${btn} h-[34px] w-full ${line}`}>Copy address</span>
+          <div class="mt-1.5 grid gap-2.5 rounded-[10px] border border-line p-3">
             <span class="k">Allow</span>
-            <span class="rep-row"><span>Shop</span><b>Linden &amp; Thread</b></span>
-            <span class="rep-row"><span class="box is-done"></span><b>Allow changes</b></span>
+            <span class="flex items-center gap-2.5 text-[13.5px]"><span class="min-w-10 text-muted">Shop</span><b class="font-medium text-ink">Linden &amp; Thread</b></span>
+            <span class="flex items-center gap-2.5 text-[13.5px]"><span class="box is-done"></span><b class="font-medium text-ink">Allow changes</b></span>
           </div>
         </div>
       </div>
@@ -232,29 +254,29 @@ const people = [
       { icon: 'lock', name: 'Your own fields', line: 'Like “Skin type” or “Pet’s name”. Mark one private and the AI never sees it.' },
     ]}>
     <span slot="title">Customers who <em>sort themselves</em></span>
-    <div class="app rep-cus" data-ui="customers">
-      <ul class="rep-people">
+    <div class="app grid grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] max-[860px]:grid-cols-1" data-ui="customers">
+      <ul>
         {people.map((p) => (
-          <li class:list={{ 'is-sel': p.on }}>
-            <span class="rep-av">{p.ini}</span>
-            <span class="rep-what"><b>{p.name}</b><small>{p.spent} · {p.last}</small></span>
+          <li class:list={['grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-line px-4 py-[11px] last:border-b-0', { 'bg-bg [box-shadow:inset_2px_0_0_var(--accent)]': p.on }]}>
+            <span class={`${av} size-8 bg-sunk text-[12px] text-ink`}>{p.ini}</span>
+            <span class={what}><b class={whatB}>{p.name}</b><small class={whatS}>{p.spent} · {p.last}</small></span>
             <span class={`tag ${p.tone ? `tag--${p.tone}` : ''}`}>{p.stage}</span>
           </li>
         ))}
       </ul>
-      <div class="rep-prof">
-        <div class="rep-prof-h"><span class="rep-av rep-av--lg">EC</span><span class="rep-what"><b>Emma Clarke</b><small>Austin · English</small></span></div>
-        <dl class="rep-kv">
-          <div><dt>Orders</dt><dd>9</dd></div>
-          <div><dt>Spent</dt><dd>$812</dd></div>
-          <div><dt>Buys every</dt><dd>6 weeks</dd></div>
+      <div class="grid content-start gap-2.5 border-l border-line bg-bg p-[18px_20px_20px] max-[860px]:border-t max-[860px]:border-l-0 max-[560px]:p-4">
+        <div class="flex items-center gap-3 pb-1"><span class={`${av} size-10 bg-accent-soft text-[14px] text-accent`}>EC</span><span class={what}><b class={whatB}>Emma Clarke</b><small class={whatS}>Austin · English</small></span></div>
+        <dl class="grid grid-cols-3 gap-2">
+          <div class={kv}><dt class={kvDt}>Orders</dt><dd class={kvDd}>9</dd></div>
+          <div class={kv}><dt class={kvDt}>Spent</dt><dd class={kvDd}>$812</dd></div>
+          <div class={kv}><dt class={kvDt}>Buys every</dt><dd class={kvDd}>6 weeks</dd></div>
         </dl>
         <span class="k">Sizes</span>
         <div class="ins-chips"><span class="chip">Jacket M</span><span class="chip">Shoes 38</span></div>
         <span class="k">Preferences</span>
         <div class="ins-chips"><span class="chip">Washed denim</span><span class="chip">Neutral colours</span></div>
-        <span class="k">Fit <span class="rep-priv"><Icon name="lock" size={11} />Private</span></span>
-        <p class="rep-field">Likes a relaxed fit, sizes up in jackets</p>
+        <span class="k">Fit <span class="ml-2 inline-flex items-center gap-1 font-sans text-[12px] leading-[normal] font-normal tracking-normal normal-case text-faint"><Icon name="lock" size={11} />Private</span></span>
+        <p class="rounded-lg border border-dashed border-line-2 bg-surface px-2.5 py-2 text-[13.5px] text-ink">Likes a relaxed fit, sizes up in jackets</p>
       </div>
     </div>
   </Feature>

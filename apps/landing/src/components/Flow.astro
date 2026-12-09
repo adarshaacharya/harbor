@@ -1,0 +1,189 @@
+---
+// From the first message to the next order, in five chapters (after Lindy): the chapter list stays
+// pinned on the left with a bar that fills as its card scrolls by; each card plays its own chat.
+// Facts: docs sell/payments.md, sell/delivery.md (couriers book only after approval), sell/follow-ups.md
+// (back-in-stock alerts go only to customers who asked), team/safety.md (refunds always wait; silence
+// means no), sell/returns.md (an exchange is offered first).
+import Brand from './Brand.astro'
+import Icon from './Icon.astro'
+
+const chapters = [
+  { id: 'sell', name: 'It sells', line: 'Finds what fits, sends photos and prices from your catalogue, and closes in the chat.', pill: 'Every chat · day or night', icon: 'clock', bg: 'from-[#e6eefd] to-[#c9d8fa]' },
+  { id: 'paid', name: 'It gets paid', line: 'Sends the payment link, matches the payment and marks the order paid.', pill: 'Every order', icon: 'zap', bg: 'from-[#e6f4eb] to-[#c3e4cf]' },
+  { id: 'ship', name: 'It ships', line: 'Books the courier once you approve, then keeps the customer posted.', pill: 'When you approve', icon: 'hand', bg: 'from-[#faeedd] to-[#efd2aa]' },
+  { id: 'back', name: 'It brings them back', line: 'Tells customers when what they asked for is back, and sells it again.', pill: 'When something happens', icon: 'bell', bg: 'from-[#f0e9fb] to-[#d8caf3]' },
+  { id: 'keys', name: 'It asks you first', line: 'Refunds, and anything else you choose, wait for you to tap Approve. No answer means no.', pill: 'When money moves', icon: 'hand', bg: 'from-[#e8edf8] to-[#c6d2ee]' },
+]
+const [sell, paid, ship, back, keys] = chapters as [typeof chapters[number], typeof chapters[number], typeof chapters[number], typeof chapters[number], typeof chapters[number]]
+
+const card = 'fcard relative grid min-h-[640px] place-items-center overflow-hidden rounded-[22px] bg-linear-160 px-8 pt-20 pb-10 transition-opacity duration-500 [&.is-far]:opacity-40 max-[860px]:min-h-0 max-[860px]:px-4 max-[860px]:pt-28 max-[860px]:pb-6'
+const pill = 'absolute top-5 left-5 inline-flex h-7 items-center gap-1.5 rounded-full bg-white/70 px-2.5 text-[12.5px] font-medium text-ink backdrop-blur'
+const cardH = 'absolute top-14 left-5 hidden text-xl font-semibold tracking-tight text-ink max-[1080px]:block'
+const phone = 'phone !w-[min(380px,100%)] !rounded-[34px] !border-[7px] !border-[#17191d] !px-3 !pt-2.5 !pb-4 !shadow-float min-h-[500px] max-[860px]:min-h-0'
+const win = 'grid w-[min(420px,100%)] gap-3 rounded-2xl border border-line bg-surface p-[18px] shadow-float'
+const winH = 'flex items-center justify-between gap-2.5 [&>b]:text-[15px] [&>b]:font-semibold [&>b]:text-ink'
+const btns = 'flex gap-2 [&>span]:inline-flex [&>span]:h-8 [&>span]:items-center [&>span]:rounded-lg [&>span]:border [&>span]:border-line-2 [&>span]:px-3.5 [&>span]:text-[13.5px] [&>span]:font-medium [&>span]:text-ink [&>span:first-child]:border-ink [&>span:first-child]:bg-ink [&>span:first-child]:text-white [&>span]:transition-colors'
+const row = 'grid grid-cols-[16px_minmax(0,1fr)] items-center gap-3 border-t border-line py-2.5 [&_b]:block [&_b]:text-sm [&_b]:font-medium [&_b]:text-ink [&_small]:text-[12.5px] [&_small]:text-muted'
+const dot = 'size-2.5 justify-self-center rounded-full'
+---
+<section class="flow !py-[120px] max-[860px]:!py-20" id="flow" aria-labelledby="flow-h">
+  <div class="wrap grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-16 max-[1080px]:grid-cols-1 max-[1080px]:gap-10">
+    <div class="sticky top-[calc(var(--header)+56px)] grid gap-9 max-[1080px]:static">
+      <h2 id="flow-h" class="!max-w-[12ch]">From first message <em>to front door.</em></h2>
+      <ol class="grid max-[1080px]:hidden">
+        {chapters.map((c, i) => (
+          <li class:list={['group grid gap-1.5 border-t border-line pt-4 pb-3.5', { 'is-on': i === 0 }]} data-flow-link={c.id}>
+            <a href={`#flow-${c.id}`} class="text-[17px] font-medium text-faint transition-colors hover:text-ink group-[.is-on]:text-ink">{c.name}</a>
+            <p class="max-h-0 overflow-hidden text-[15px] text-muted opacity-0 transition-all duration-500 group-[.is-on]:max-h-20 group-[.is-on]:opacity-100">{c.line}</p>
+            <span class="mt-2 block h-0.5 overflow-hidden rounded-full bg-line opacity-0 transition-opacity group-[.is-on]:opacity-100">
+              <i class="block h-full origin-left scale-x-[var(--p,0)] bg-ink"></i>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+
+    <div class="grid gap-5">
+      <article class:list={[card, sell.bg]} id="flow-sell" data-flow>
+        <span class={pill}><Icon name={sell.icon} size={13} />{sell.pill}</span>
+        <h3 class={cardH}>{sell.name}</h3>
+        <div class={phone} data-ui="whatsapp-chat">
+          <div class="phone-top">
+            <Brand name="whatsapp" label="" size={18} />Linden &amp; Thread<small class="ml-auto text-xs font-normal text-muted">11:42 PM</small>
+          </div>
+          <div class="phone-body" data-play>
+            <div class="msg msg--in" data-step="300">White sneakers in 42? Under $90 please</div>
+            <div class="msg msg--out" data-step="900" data-typing>Yes! The Court sneaker in white is $84, and we have two pairs in 42.</div>
+            <div class="pcard" data-step="400">
+              <img src="/photos/sneakers.jpg" alt="White canvas sneakers" width="52" height="52" loading="lazy" />
+              <div><b>Court sneaker · White</b><small>Size 42 · 2 left</small></div>
+              <b class="price">$84</b>
+            </div>
+            <div class="msg msg--in" data-step="900">Perfect, I’ll take them</div>
+            <div class="msg msg--out" data-step="800" data-typing>Done. Here’s your payment link for order #4830.</div>
+            <div class="paylink" data-step="400">Pay $84 · Linden &amp; Thread</div>
+          </div>
+        </div>
+      </article>
+
+      <article class:list={[card, paid.bg]} id="flow-paid" data-flow>
+        <span class={pill}><Icon name={paid.icon} size={13} />{paid.pill}</span>
+        <h3 class={cardH}>{paid.name}</h3>
+        <div class={win} data-play>
+          <div class={winH}><b>Order #4830</b><span class="tag tag--ok" data-step="2300"><i></i>Paid</span></div>
+          <ol class="grid">
+            <li class={row} data-step="300"><span class:list={[dot, 'bg-line-strong']}></span><span><b>Payment link sent</b><small>WhatsApp · 11:43 PM</small></span></li>
+            <li class={row} data-step="700"><Brand name="stripe" label="" size={16} /><span><b>$84.00 received</b><small>Card · 11:45 PM</small></span></li>
+            <li class={row} data-step="600"><span class:list={[dot, 'bg-ok']}></span><span><b>Matched to order #4830</b><small>Court sneaker · White · 42</small></span></li>
+            <li class={row} data-step="600"><span class:list={[dot, 'bg-ok']}></span><span><b>Stock updated</b><small>1 pair left in 42</small></span></li>
+          </ol>
+          <p class="flex items-start gap-2 rounded-[10px] bg-sunk px-3 py-2.5 text-[13px] text-muted [&>svg]:mt-0.5 [&>svg]:shrink-0 [&>svg]:text-accent" data-step="600">
+            <Icon name="banknote" size={15} />Cash on delivery? It asks the customer to confirm before you ship.
+          </p>
+        </div>
+      </article>
+
+      <article class:list={[card, ship.bg]} id="flow-ship" data-flow>
+        <span class={pill}><Icon name={ship.icon} size={13} />{ship.pill}</span>
+        <h3 class={cardH}>{ship.name}</h3>
+        <div class="grid w-[min(420px,100%)] gap-3" data-play>
+          <div class:list={[win, 'group/ask']} data-step="300">
+            <div class={winH}><b>Book a courier for #4830?</b><span class="tag tag--wait"><i></i>Needs you</span></div>
+            <dl class="grid gap-1.5 text-sm [&>div]:grid [&>div]:grid-cols-[70px_1fr] [&_dt]:text-faint [&_dd]:text-ink">
+              <div><dt>To</dt><dd>Lucas Meyer · Berlin</dd></div>
+              <div><dt>Parcel</dt><dd>Shoe box · 1.2 kg</dd></div>
+              <div><dt>Price</dt><dd>$6.40</dd></div>
+            </dl>
+            <div class:list={[btns, 'group-has-[.is-on]/ask:[&>span:first-child]:border-ok group-has-[.is-on]/ask:[&>span:first-child]:bg-ok']}>
+              <span>Approve</span><span>Decline</span><i class="hidden" data-step="1100"></i>
+            </div>
+          </div>
+          <div class={win} data-step="600">
+            <div class={winH}><b>Booked · tracking 4830-DX</b><span class="tag tag--ok"><i></i>Shipped</span></div>
+          </div>
+          <div class={win} data-step="700">
+            <div class={winH}>
+              <span class="inline-flex items-center gap-2 text-[15px] font-semibold text-ink"><Brand name="whatsapp" label="" size={16} />Lucas Meyer</span>
+              <small class="text-[12.5px] text-muted">Order tracking</small>
+            </div>
+            <div class="bubble">Your sneakers are on the way 📦 They should arrive tomorrow.</div>
+          </div>
+        </div>
+      </article>
+
+      <article class:list={[card, back.bg]} id="flow-back" data-flow>
+        <span class={pill}><Icon name={back.icon} size={13} />{back.pill}</span>
+        <h3 class={cardH}>{back.name}</h3>
+        <div class:list={[phone, '!bg-white [&_.msg--out]:!bg-[#0a7cff] [&_.msg--out]:!text-white [&_.msg--in]:!bg-[#f0f0f0]']} data-ui="messenger-chat">
+          <div class="phone-top">
+            <Brand name="messenger" label="" size={18} />Linden &amp; Thread<small class="ml-auto text-xs font-normal text-muted">3 weeks later</small>
+          </div>
+          <div class="phone-body" data-play>
+            <p class="inline-flex items-center gap-1.5 self-center rounded-full bg-sunk px-2.5 py-1 text-[12.5px] text-muted" data-step="300">
+              <Icon name="package" size={14} />Linen shirt in L is back · Daniel asked
+            </p>
+            <div class="msg msg--out" data-step="900" data-typing>Hi Daniel, the linen shirt is back in L. Want me to keep one for you?</div>
+            <div class="msg msg--in" data-step="1000">Yes please! Same address</div>
+            <div class="msg msg--out" data-step="800" data-typing>Kept. Order #4851 is $48, here’s the link.</div>
+            <div class="sold self-end bg-surface" data-step="500"><span class="tag tag--ok"><i></i>Paid</span>Order #4851 · $48</div>
+          </div>
+        </div>
+      </article>
+
+      <article class:list={[card, keys.bg]} id="flow-keys" data-flow>
+        <span class={pill}><Icon name={keys.icon} size={13} />{keys.pill}</span>
+        <h3 class={cardH}>{keys.name}</h3>
+        <div class="grid w-[min(420px,100%)] gap-3" data-play>
+          <div class={win} data-step="300">
+            <div class={winH}>
+              <span class="inline-flex items-center gap-2 text-[15px] font-semibold text-ink"><Brand name="whatsapp" label="" size={16} />Lucas Meyer</span>
+              <small class="text-[12.5px] text-muted">Order #4830 · a week later</small>
+            </div>
+            <div class="bubble bubble--in">One shoe arrived scuffed. Can I get my money back?</div>
+            <div class="bubble" data-step="900">So sorry! Want a new pair, or your $84 back?</div>
+            <div class="bubble bubble--in" data-step="800">The money please</div>
+            <div class="bubble" data-step="800">I’ve asked the owner. You’ll hear today.</div>
+          </div>
+          <div class:list={[win, 'group/ask']} data-step="700">
+            <div class={winH}><b>Refund $84 to Lucas Meyer?</b><span class="tag tag--wait"><i></i>Needs you</span></div>
+            <dl class="grid gap-1.5 text-sm [&>div]:grid [&>div]:grid-cols-[70px_1fr] [&_dt]:text-faint [&_dd]:text-ink">
+              <div><dt>Why</dt><dd>One shoe scuffed · photo attached</dd></div>
+              <div><dt>Tried</dt><dd>A new pair. He chose the refund.</dd></div>
+            </dl>
+            <div class:list={[btns, 'group-has-[.is-on]/ask:[&>span:first-child]:border-ok group-has-[.is-on]/ask:[&>span:first-child]:bg-ok']}>
+              <span>Approve</span><span>Decline</span><i class="hidden" data-step="1300"></i>
+            </div>
+          </div>
+          <div class={win} data-step="600">
+            <div class={winH}><b>Approved · Lucas was told</b><span class="tag tag--ok"><i></i>Refunded</span></div>
+          </div>
+          <p class="flex items-start gap-2 rounded-[10px] bg-white/70 px-3 py-2.5 text-[13px] text-muted [&>svg]:mt-0.5 [&>svg]:shrink-0 [&>svg]:text-accent" data-step="500">
+            <Icon name="pause" size={15} />Not answered by tonight? The answer is no.
+          </p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<script>
+  // The chapter whose card crosses the middle of the screen lights up; its bar fills as the card passes.
+  const cards = [...document.querySelectorAll<HTMLElement>('[data-flow]')]
+  const links = new Map([...document.querySelectorAll<HTMLElement>('[data-flow-link]')].map((li) => [li.dataset.flowLink!, li]))
+  let raf = 0
+  const update = () => {
+    raf = 0
+    const mid = innerHeight / 2
+    for (const card of cards) {
+      const r = card.getBoundingClientRect()
+      const li = links.get(card.id.replace('flow-', ''))
+      card.classList.toggle('is-far', r.bottom < innerHeight * 0.2 || r.top > innerHeight * 0.75)
+      if (!li) continue
+      li.classList.toggle('is-on', r.top <= mid && r.bottom > mid)
+      li.style.setProperty('--p', String(Math.min(1, Math.max(0, (mid - r.top) / r.height))))
+    }
+  }
+  addEventListener('scroll', () => { raf ||= requestAnimationFrame(update) }, { passive: true })
+  addEventListener('resize', update)
+  update()
+</script>

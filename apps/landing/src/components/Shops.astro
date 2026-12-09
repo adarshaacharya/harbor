@@ -1,0 +1,192 @@
+---
+// Every kind of shop, on the page's one dark band (after Linear): real photographs of real shops
+// drift past, captioned by kind of shop (and place, where the photo says), not as customers. It ends in a pixel edge that breaks up
+// into the page below (after Cofounder).
+// Facts: docs start/what-it-is.md (any currency, the customer's language, payments by region).
+// Photos: Unsplash licence (free, credit not required).
+import Icon from './Icon.astro'
+import Brand from './Brand.astro'
+
+// Each card flips to a typical chat for that kind of shop, played out: the message lands, the AI
+// types, the reply lands, it's read. Written examples, not these shops' chats.
+// Outgoing bubbles use each app's own dark-mode colour, so it reads as that app at a glance;
+// the website chat box is Harbor's own, in its blue. Channels: docs start/how-it-works.md.
+const via = {
+  whatsapp: { name: 'WhatsApp', out: '#005c4b', brand: 'whatsapp' },
+  instagram: { name: 'Instagram', out: '#3797f0', brand: 'instagram' },
+  messenger: { name: 'Messenger', out: '#0a7cff', brand: 'messenger' },
+  email: { name: 'Email', out: '#3b4150', brand: 'gmail' },
+  web: { name: 'Website chat', out: '#2f5bd3', brand: '' },
+} as const
+type Shop = {
+  src: string; what: string; where?: string; via: keyof typeof via
+  ask: string; voice?: string; photo?: string; reply: string; icon: string; does: string
+}
+// From a hi-fi shop in Seoul to a fruit boat in Kashmir: different goods, sizes and places.
+// Each chat shows one thing the AI does (docs: language, bargaining, bookings, photos, voice notes).
+const shops: Shop[] = [
+  { src: '/photos/fruit-boat.webp', what: 'Fruit boat', where: 'Dal Lake, Kashmir', via: 'whatsapp',
+    ask: 'Can you bring a kilo of cherries to houseboat 12?', reply: 'Yes, ₹320. Rowing over by 5.', icon: 'truck', does: 'Arranges the delivery' },
+  { src: '/photos/boutique.webp', what: 'Boutique', via: 'web',
+    ask: 'Is the linen blazer true to size?', reply: 'It runs a little big. Most people take one size down.', icon: 'shopping-bag', does: 'Helps pick the size' },
+  { src: '/photos/spice-shop.webp', what: 'Spice shop', where: 'Mexico City', via: 'whatsapp',
+    ask: '¿Me apartas medio kilo de chile ancho?', reply: 'Listo, $85. Te mando el enlace de pago.', icon: 'globe', does: 'Replies in Spanish' },
+  { src: '/photos/electronics.webp', what: 'Electronics', where: 'Chennai', via: 'whatsapp',
+    ask: '', voice: '0:07', reply: 'Yes, the 65W charger fits that laptop. ₹1,450, delivered tomorrow.', icon: 'mic', does: 'Understands voice notes' },
+  { src: '/photos/florist.webp', what: 'Florist', where: 'London', via: 'instagram',
+    ask: 'Peonies for Saturday, around £40?', reply: 'Yes. Peonies and eucalyptus for £40. Pick-up or delivery?', icon: 'receipt', does: 'Takes custom orders' },
+  { src: '/photos/grocer.webp', what: 'Grocer', where: 'Istanbul', via: 'whatsapp',
+    ask: 'Yarın sabah 2 kilo domates getirir misiniz?', reply: 'Tabii, saat 9’da kapınızda. Toplam 80 ₺.', icon: 'globe', does: 'Replies in Turkish' },
+  { src: '/photos/sneaker-store.webp', what: 'Sneaker store', via: 'web',
+    ask: 'Do you have these in 43?', photo: '/photos/sneakers.jpg', reply: 'Yes, two left in 43. $129. Shall I send the payment link?', icon: 'image', does: 'Reads photos' },
+  { src: '/photos/general-store.webp', what: 'General store', where: 'Tokyo', via: 'email',
+    ask: '明日までに届きますか？', reply: 'はい、本日15時までのご注文で明日お届けします。', icon: 'globe', does: 'Replies in Japanese' },
+  { src: '/photos/pottery.webp', what: 'Pottery', where: 'Marrakesh', via: 'instagram',
+    ask: 'Vous livrez en France ?', reply: 'Oui, en 5 jours. Le plat bleu fait 38 € livré.', icon: 'globe', does: 'Replies in French' },
+  { src: '/photos/hifi.webp', what: 'Hi-fi shop', where: 'Seoul', via: 'email',
+    ask: '이 앰프 50만원에 주실 수 있나요?', reply: '52만원까지 가능해요. 오늘 보내드릴까요?', icon: 'handshake', does: 'Bargains within your limit' },
+  { src: '/photos/bangle-shop.webp', what: 'Bangle shop', via: 'whatsapp',
+    ask: 'लाल वाली 2.6 साइज़ में है?', reply: 'हाँ, है। एक दर्जन ₹480 का।', icon: 'globe', does: 'Replies in Hindi' },
+  { src: '/photos/clothing-shop.webp', what: 'Clothing store', via: 'messenger',
+    ask: 'Can I return it if it doesn’t fit?', reply: 'Yes, within 14 days. We’ll swap the size first if you like.', icon: 'rotate-ccw', does: 'Knows your return rules' },
+  { src: '/photos/tailor.webp', what: 'Tailor', via: 'whatsapp',
+    ask: 'Can you take in the waist before Friday?', reply: 'Yes. Come in Thursday at 4 for a fitting?', icon: 'calendar', does: 'Books the fitting' },
+  { src: '/photos/bakery.webp', what: 'Bakery', via: 'web',
+    ask: '30 croissants for Friday at 8?', reply: 'Yes. 30 for $96, ready at 7:45. Name for the order?', icon: 'receipt', does: 'Takes the order' },
+]
+// Two copies: one loop (14 cards, 4200px) is wider than any screen.
+const copies = 2
+const points = [
+  { icon: 'globe', name: 'Every language', line: 'It replies in the language each customer writes in.' },
+  { icon: 'coins', name: 'Any currency', line: 'Prices, totals and reports in your own money.' },
+  { icon: 'wallet', name: 'Local payments', line: 'Providers for South Asia, Southeast Asia, Africa, Europe and the US.' },
+]
+
+// The pixel edge: 3 rows of squares; more of them drop out the lower the row (fixed, so every build matches).
+const cols = 48
+const pix = Array.from({ length: cols * 3 }, (_, i) => {
+  const row = Math.floor(i / cols)
+  const s = Math.sin(i * 91.7) * 10000
+  const r = s - Math.floor(s)
+  return { out: r < 0.12 + row * 0.33, d: Math.round(r * 700) + row * 180 }
+})
+---
+<section class="shops relative z-[4] overflow-hidden !border-t-0 bg-night !pb-0 text-[#aab0ba]" id="shops" aria-labelledby="shops-h">
+  <div class="dot-grid mask-glow absolute inset-0 animate-drift motion-reduce:animate-none" aria-hidden="true"></div>
+  <div class="wrap relative">
+    <div class="head mx-auto justify-items-center text-center">
+      <h2 id="shops-h" class="!max-w-[18ch] !text-white [&>em]:!text-[#6b717c]">From New York to Kashmir. <em>Big brand or corner shop.</em></h2>
+      <p class="lead text-center !text-[#858b96]">If it sells, it sells in chats. Harbor answers them, wherever the shop is.</p>
+    </div>
+  </div>
+
+  <div class="relative mask-x overflow-hidden py-2" aria-label="Kinds of shops">
+    <ul class="shop-strip flex w-max animate-marquee gap-5 pr-5 [animation-duration:200s] hover:[animation-play-state:paused] has-[[aria-pressed=true]]:[animation-play-state:paused] motion-reduce:animate-none">
+      {Array.from({ length: copies }, (_, copy) => shops.map((s) => (
+        <li class="h-[380px] w-[280px] shrink-0 perspective-[1400px] max-[560px]:w-[256px]" aria-hidden={copy ? 'true' : undefined}>
+          <button type="button" class="shop group relative block size-full cursor-pointer rounded-[20px] border-0 bg-transparent p-0 text-left font-[inherit] transition-transform duration-700 ease-out-soft transform-3d aria-pressed:rotate-y-180 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent motion-reduce:transition-none" aria-pressed="false" aria-label={`${s.what}: show a typical chat`} tabindex={copy ? -1 : undefined}>
+            <span class="absolute inset-0 overflow-hidden rounded-[20px] border border-night-line bg-night-2 backface-hidden">
+              <img class="size-full object-cover opacity-85 transition duration-700 ease-out-soft group-hover:scale-[1.04] group-hover:opacity-100" src={s.src} alt="" width="280" height="360" loading="lazy" decoding="async" />
+              <span class="absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-black/80 to-transparent"></span>
+              <span class="absolute right-4 bottom-4 left-4 flex items-end justify-between gap-3">
+                <span class="grid gap-0.5 leading-tight">
+                  <b class="text-[16px] font-medium tracking-[-0.01em] text-white">{s.what}</b>
+                  {s.where && <small class="text-[13px] text-white/65">{s.where}</small>}
+                </span>
+                <span class="grid size-8 shrink-0 place-items-center rounded-full bg-white/90 text-accent shadow-[0_4px_14px_rgb(0_0_0/.3)] transition duration-300 group-hover:scale-110 group-hover:bg-white">{via[s.via].brand ? <Brand name={via[s.via].brand} label="" size={16} /> : <Icon name="message-circle" size={16} />}</span>
+              </span>
+            </span>
+            <span class="absolute inset-0 grid grid-rows-[auto_1fr_auto] overflow-hidden rounded-[20px] border border-night-line bg-night-2 rotate-y-180 backface-hidden">
+              <span class="flex items-center gap-2 border-b border-night-line px-4 py-3 text-[13px] text-[#aab0ba]">
+                {via[s.via].brand ? <Brand name={via[s.via].brand} label="" size={16} /> : <span class="text-[#8fb0ff]"><Icon name="message-circle" size={16} /></span>}{via[s.via].name}
+                <span class="ml-auto text-[12px] text-[#6b717c]">A typical chat</span>
+              </span>
+              <span class="flex flex-col justify-end gap-2 px-4 py-4 text-[14px] leading-[1.45]">
+                <span class="mb-auto self-center rounded-full bg-white/[.06] px-2.5 py-0.5 text-[11.5px] text-[#6b717c]">Today</span>
+                <span class="max-w-[88%] origin-bottom-left self-start rounded-[14px_14px_14px_4px] bg-white/[.08] px-3.5 py-2 text-[#e6e8eb] opacity-0 transition duration-500 ease-out-soft translate-y-2 scale-95 group-[.s1]:translate-y-0 group-[.s1]:scale-100 group-[.s1]:opacity-100">
+                  {s.voice ? (
+                    <span class="flex items-center gap-2.5 py-0.5" aria-label="A voice note">
+                      <span class="grid size-7 place-items-center rounded-full bg-white/15 text-white"><svg class="ml-0.5 size-3" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2 1.2v9.6L10.4 6z" /></svg></span>
+                      <span class="flex h-6 items-center gap-[2px]" aria-hidden="true">{[5, 9, 14, 8, 18, 12, 6, 15, 20, 11, 7, 13, 17, 9, 5, 10, 14, 6].map((h) => <i class="block w-[2px] rounded-full bg-white/60" style={`height:${h}px`}></i>)}</span>
+                      <small class="text-[11.5px] text-white/50">{s.voice}</small>
+                    </span>
+                  ) : s.photo ? (
+                    <span class="grid gap-1.5"><img class="h-[64px] w-[104px] rounded-lg object-cover" src={s.photo} alt="" width="104" height="64" loading="lazy" />{s.ask}</span>
+                  ) : s.ask}
+                </span>
+                <span class="grid justify-items-end self-end">
+                  <span class="col-start-1 row-start-1 flex origin-bottom-right gap-1 self-end rounded-[14px_14px_4px_14px] px-3.5 py-3 opacity-0 scale-75 transition duration-300 ease-out-soft group-[.s2:not(.s3)]:scale-100 group-[.s2:not(.s3)]:opacity-100" style={`background:${via[s.via].out}`} aria-hidden="true">
+                    {[0, 1, 2].map((d) => <i class="block size-1.5 rounded-full bg-white/80 animate-typing" style={`animation-delay:${d * 160}ms`}></i>)}
+                  </span>
+                  <span class="col-start-1 row-start-1 max-w-[88%] origin-bottom-right rounded-[14px_14px_4px_14px] px-3.5 py-2 text-white opacity-0 transition duration-500 ease-out-soft translate-y-2 scale-95 group-[.s3]:translate-y-0 group-[.s3]:scale-100 group-[.s3]:opacity-100" style={`background:${via[s.via].out}`}>
+                    {s.reply}
+                    {s.via === 'whatsapp' && (
+                      <svg class="relative -bottom-0.5 ml-1.5 inline size-4 text-white/50 transition-colors duration-300 group-[.s4]:text-[#53bdeb]" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 6 3 3 6-7.5M7 8.5l.5.5 6-7.5" /></svg>
+                    )}
+                  </span>
+                </span>
+                {s.via !== 'whatsapp' && <small class="self-end text-[11.5px] text-[#6b717c] opacity-0 transition duration-300 group-[.s4]:opacity-100">{s.via === 'email' ? 'Sent' : 'Seen'}</small>}
+              </span>
+              <span class="flex items-center gap-2 border-t border-night-line px-4 py-3 text-[13px] text-[#8fb0ff] opacity-0 transition duration-500 translate-y-1 group-[.s4]:translate-y-0 group-[.s4]:opacity-100">
+                <Icon name={s.icon} size={15} />{s.does}
+                <span class="ml-auto grid size-6 place-items-center rounded-full bg-white/10 text-white"><Icon name="x" size={13} /></span>
+              </span>
+            </span>
+          </button>
+        </li>
+      )))}
+    </ul>
+  </div>
+
+  <div class="wrap relative">
+    <ul class="shops-points grid grid-cols-3 gap-10 pt-14 pb-[104px] max-[860px]:grid-cols-1 max-[860px]:gap-6 max-[860px]:pb-20">
+      {points.map((p) => (
+        <li class="grid grid-cols-[28px_1fr] gap-x-3.5 gap-y-0.5">
+          <span class="row-span-2 grid size-7 place-items-center rounded-lg bg-[rgb(47_91_211/.18)] text-[#8fb0ff]"><Icon name={p.icon} size={16} /></span>
+          <b class="text-[15.5px] leading-7 font-medium text-[#f2f3f5]">{p.name}</b>
+          <p class="col-start-2 text-[15px] text-[#858b96]">{p.line}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+
+  <div class="pix group/pix relative grid bg-bg" style={`grid-template-columns:repeat(${cols},minmax(0,1fr))`} aria-hidden="true">
+    {pix.map((p) => (
+      <i class:list={['block aspect-square bg-night transition-opacity duration-500', { 'group-[.is-on]/pix:opacity-0 motion-reduce:opacity-0': p.out }]} style={`transition-delay:${p.d}ms`}></i>
+    ))}
+  </div>
+</section>
+
+<script>
+  // The pixel edge breaks up once it is on screen.
+  const pix = document.querySelector<HTMLElement>('.shops .pix')
+  if (pix) new IntersectionObserver(([e], o) => { if (e?.isIntersecting) { pix.classList.add('is-on'); o.disconnect() } }, { threshold: 0.6 }).observe(pix)
+
+  // A tapped photo flips to its chat (one at a time) and plays it out in stages s1–s4:
+  // message lands, AI types, reply lands, read. The strip waits while one is open.
+  const strip = document.querySelector<HTMLElement>('.shops .shop-strip')
+  const stages = ['s1', 's2', 's3', 's4']
+  const at = [650, 1250, 2500, 3200]
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let timers: number[] = []
+  const shut = () => {
+    timers.forEach(clearTimeout)
+    timers = []
+    strip?.querySelectorAll('[aria-pressed="true"]').forEach((b) => {
+      b.setAttribute('aria-pressed', 'false')
+      b.classList.remove(...stages)
+    })
+  }
+  strip?.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.shop')
+    if (!b) return
+    const open = b.getAttribute('aria-pressed') !== 'true'
+    shut()
+    if (!open) return
+    b.setAttribute('aria-pressed', 'true')
+    if (calm) b.classList.add(...stages)
+    else timers = stages.map((s, i) => window.setTimeout(() => b.classList.add(s), at[i]))
+  })
+  // With a mouse, leaving the strip closes it so the photos move again; touch closes on a second tap.
+  strip?.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') shut() })
+</script>

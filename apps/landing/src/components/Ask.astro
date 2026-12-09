@@ -1,0 +1,208 @@
+---
+// Ask your shop, from wherever the owner already is (after Raycast's dock and Cofounder's typed goal):
+// one window, four places. Each plays its own short exchange; the dock moves on by itself while the
+// section is on screen and stops once someone picks a place.
+// Facts: docs run/ask.md (answers from your data, many changes as one card), connect/claude-and-chatgpt.md
+// (changes are confirmed in that app), run/on-your-phone.md (Telegram drafts come with Approve and Discard;
+// money only opens the app).
+import Brand from './Brand.astro'
+import Icon from './Icon.astro'
+import Logo from './Logo.astro'
+
+const places = [
+  { id: 'harbor', label: 'Harbor' },
+  { id: 'claude', label: 'Claude', brand: 'claude' },
+  { id: 'chatgpt', label: 'ChatGPT', brand: 'openai' },
+  { id: 'telegram', label: 'Telegram', brand: 'telegram' },
+]
+const rank = [
+  ['Denim jacket', 1, '14 · $1,092'],
+  ['Court sneaker', 0.79, '11 · $924'],
+  ['Linen shirt', 0.64, '9 · $432'],
+  ['Wool beanie', 0.43, '6 · $168'],
+] as const
+const unpaid = [
+  ['#4838 · Maya Patel', '$64 · link sent twice'],
+  ['#4840 · Arjun Rao', '$78 · cash on delivery'],
+  ['#4842 · Lena Fischer', '$64 · link sent 1h ago'],
+] as const
+const diff = [
+  ['Wrap dress · Sage', '$64', '$68'],
+  ['Slip dress · Black', '$72', '$76'],
+  ['Shirt dress · Blue', '$58', '$61'],
+] as const
+
+// one step of a play: hidden until its turn, then rises in
+const seq = 'transition duration-500 ease-out-soft [.is-armed_&:not(.is-on)]:translate-y-2 [.is-armed_&:not(.is-on)]:opacity-0'
+const ask = 'empty:hidden max-w-[80%] self-end rounded-2xl rounded-br-md px-4 py-2.5 text-[15px]'
+const top = 'flex h-12 shrink-0 items-center gap-2.5 border-b px-4 text-[13.5px] font-medium'
+const linked = 'ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-normal'
+const body = 'flex flex-1 flex-col gap-3 overflow-hidden p-5 max-[560px]:p-4'
+const btn = 'inline-flex h-8 items-center rounded-lg px-3.5 text-[13.5px] font-medium'
+---
+<section id="ask" aria-labelledby="ask-h">
+  <div class="wrap">
+    <div class="head mx-auto justify-items-center text-center">
+      <h2 id="ask-h" class="!max-w-[18ch]">Ask your shop. <em>From anywhere.</em></h2>
+      <p class="lead text-center">Sales, stock, who owes you. Change many prices at once. In Harbor, or the AI app you already use.</p>
+    </div>
+
+    <div class="mx-auto grid max-w-[880px] gap-6" data-anywhere>
+      <div class="relative h-[440px] overflow-hidden rounded-[18px] border border-line bg-surface shadow-float max-[560px]:h-[460px]">
+
+        <!-- Harbor -->
+        <div class="absolute inset-0 flex flex-col transition-opacity duration-500 not-[.is-on]:pointer-events-none not-[.is-on]:opacity-0 is-on" data-place="harbor">
+          <div class:list={[top, 'border-line bg-bg text-muted']}><span class="size-[18px] text-ink [&>svg]:size-full"><Logo /></span><span class="font-medium text-ink">Harbor</span><span class="text-faint">/</span>Ask</div>
+          <div class={body}>
+            <p class:list={[ask, 'bg-ink text-white']} data-q="What sold best this week?">What sold best this week?</p>
+            <div class:list={[seq, 'grid gap-3']} data-d="500">
+              <p class="flex items-center gap-2 text-[15px] text-ink [&>svg]:text-accent"><Icon name="bot" size={17} />Denim jackets led again, mostly from Instagram.</p>
+              <ol class="grid gap-2.5 rounded-xl border border-line p-4">
+                {rank.map(([name, w, n], i) => (
+                  <li class="grid grid-cols-[110px_minmax(0,1fr)_92px] items-center gap-3.5 text-sm max-[560px]:grid-cols-[92px_minmax(0,1fr)_76px] max-[560px]:text-[13px]">
+                    <span class="text-ink">{name}</span>
+                    <i class="relative h-2.5 overflow-hidden rounded-full bg-accent-soft">
+                      <i class="absolute inset-y-0 left-0 rounded-full bg-accent transition-[width] duration-1000 ease-out-soft [.is-armed_:not(.is-on)>ol_&]:!w-0" style={`width:${w * 100}%;transition-delay:${0.2 + i * 0.1}s`}></i>
+                    </i>
+                    <b class="text-right font-medium text-muted tabular-nums">{n}</b>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </div>
+
+        <!-- Claude -->
+        <div class="absolute inset-0 flex flex-col bg-[#faf9f5] transition-opacity duration-500 not-[.is-on]:pointer-events-none not-[.is-on]:opacity-0" data-place="claude">
+          <div class:list={[top, 'border-[#ebe8df] text-ink']}><Brand name="claude" label="" size={18} />Claude<span class:list={[linked, 'bg-[#efece3] text-muted']}><i class="size-1.5 rounded-full bg-ok"></i>Harbor connected</span></div>
+          <div class={body}>
+            <p class:list={[ask, 'bg-[#efece3] text-ink']} data-q="Who hasn’t paid yet?">Who hasn’t paid yet?</p>
+            <div class:list={[seq, 'grid gap-3 text-[15px] text-ink']} data-d="500">
+              <p>Three orders, <b class="font-semibold">$206</b> in all:</p>
+              <ul class="grid rounded-xl border border-[#ebe8df] bg-white px-4">
+                {unpaid.map(([who, what]) => <li class="flex justify-between gap-3 border-b border-[#f0ede5] py-2.5 text-sm last:border-0"><b class="font-medium">{who}</b><span class="text-muted">{what}</span></li>)}
+              </ul>
+            </div>
+            <p class:list={[seq, 'text-[15px] text-ink']} data-d="700">Maya has had two reminders already. Want me to send Arjun a note to confirm his cash order?</p>
+          </div>
+        </div>
+
+        <!-- ChatGPT -->
+        <div class="absolute inset-0 flex flex-col bg-white transition-opacity duration-500 not-[.is-on]:pointer-events-none not-[.is-on]:opacity-0" data-place="chatgpt">
+          <div class:list={[top, 'border-line text-ink']}><Brand name="openai" label="" size={17} />ChatGPT<span class:list={[linked, 'bg-sunk text-muted']}><i class="size-1.5 rounded-full bg-ok"></i>Harbor connected</span></div>
+          <div class={body}>
+            <p class:list={[ask, 'bg-sunk text-ink']} data-q="Raise all dress prices 5%, round up">Raise all dress prices 5%, round up</p>
+            <div class:list={[seq, 'grid gap-3 rounded-xl border border-line p-4']} data-d="500">
+              <div class="flex items-center justify-between gap-2.5"><b class="text-[15px] font-semibold text-ink">6 prices will change</b><span class="tag tag--wait"><i></i>Confirm first</span></div>
+              <ul class="grid text-sm">
+                {diff.map(([name, from, to]) => <li class="grid grid-cols-[1fr_48px_48px] gap-2.5 border-t border-line py-2"><span class="text-ink">{name}</span><s class="text-faint">{from}</s><b class="font-medium text-ok">{to}</b></li>)}
+                <li class="border-t border-line py-2 text-[13px] text-muted">and 3 more</li>
+              </ul>
+              <div class="flex gap-2"><span class:list={[btn, 'bg-ink text-white']}>Confirm</span><span class:list={[btn, 'border border-line-2 text-ink']}>Cancel</span></div>
+            </div>
+            <p class:list={[seq, 'text-[13px] text-muted']} data-d="600">Nothing changes until you confirm. Undo for 7 days.</p>
+          </div>
+        </div>
+
+        <!-- Telegram -->
+        <div class="absolute inset-0 flex flex-col bg-[#e9eff5] transition-opacity duration-500 not-[.is-on]:pointer-events-none not-[.is-on]:opacity-0" data-place="telegram">
+          <div class:list={[top, 'border-[#d9e2eb] bg-white text-ink']}><span class="grid size-7 place-items-center rounded-full bg-ink text-white [&>svg]:size-4"><Logo /></span>Harbor<span class="text-xs font-normal text-muted">bot</span><span class="ml-auto inline-flex items-center gap-2 text-xs font-normal text-muted">8:00 AM<Brand name="telegram" label="Telegram" size={18} /></span></div>
+          <div class={body}>
+            <div class:list={[seq, 'max-w-[85%] rounded-2xl rounded-bl-md bg-white px-4 py-3 text-[15px] text-ink shadow-sm']} data-d="300">
+              <b class="block text-[13px] font-medium text-accent">Morning check</b>
+              Sold $1,284 yesterday, 23 orders. Denim jacket in M is down to 3.
+            </div>
+            <div class:list={[seq, 'grid max-w-[85%] gap-2 rounded-2xl rounded-bl-md bg-white px-4 py-3 text-[15px] text-ink shadow-sm']} data-d="900">
+              <b class="block text-[13px] font-medium text-accent">Draft for Daniel · Messenger</b>
+              “Yes, the linen shirt is back in L. Want me to keep one for you?”
+              <div class="grid grid-cols-2 gap-1.5 pt-1 [&>span]:grid [&>span]:h-9 [&>span]:place-items-center [&>span]:rounded-lg [&>span]:bg-[#eef3f8] [&>span]:text-sm [&>span]:font-medium [&>span]:text-accent">
+                <span class="transition-colors" data-press>Approve</span><span>Discard</span>
+              </div>
+            </div>
+            <p class:list={[seq, 'self-center rounded-full bg-white/70 px-3 py-1 text-[12.5px] text-muted']} data-d="1100">Sent to Daniel ✓</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-center gap-2" role="tablist" aria-label="Where you ask">
+        {places.map((p, i) => (
+          <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-go={p.id}
+            class="group relative grid w-[92px] cursor-pointer justify-items-center gap-1.5 rounded-xl border border-transparent px-2 pt-2.5 pb-2 text-[12.5px] text-muted transition hover:text-ink aria-selected:border-line aria-selected:bg-surface aria-selected:text-ink aria-selected:shadow-card max-[560px]:w-[76px]">
+            <span class="grid size-9 place-items-center rounded-[10px] border border-line bg-surface text-ink">
+              {p.brand ? <Brand name={p.brand} label="" size={18} /> : <span class="size-[18px] [&>svg]:size-full"><Logo /></span>}
+            </span>
+            {p.label}
+            <i class="absolute inset-x-3 bottom-0 h-0.5 origin-left scale-x-0 rounded-full bg-ink group-aria-selected:scale-x-[var(--t,1)]"></i>
+          </button>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // Plays the picked place: the question types itself, then the answer arrives a step at a time.
+  // The dock moves on every few seconds while the section is on screen, until someone picks a place.
+  const root = document.querySelector<HTMLElement>('[data-anywhere]')
+  if (root) {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-go]')]
+    const places = [...root.querySelectorAll<HTMLElement>('[data-place]')]
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+    let run = 0
+    let auto = !still
+    let seen = false
+    let timer = 0
+
+    const play = async (id: string) => {
+      const mine = ++run
+      clearInterval(timer)
+      tabs.forEach((t) => { t.setAttribute('aria-selected', String(t.dataset.go === id)); t.style.setProperty('--t', auto ? '0' : '1') })
+      const place = places.find((p) => p.dataset.place === id)!
+      places.forEach((p) => p.classList.toggle('is-on', p === place))
+      if (still) return
+      const steps = [...place.querySelectorAll<HTMLElement>('[data-d]')]
+      const q = place.querySelector<HTMLElement>('[data-q]')
+      const press = place.querySelector<HTMLElement>('[data-press]')
+      place.classList.add('is-armed')
+      steps.forEach((s) => s.classList.remove('is-on'))
+      press?.classList.remove('!bg-accent', '!text-white')
+      if (q) {
+        const text = q.dataset.q!
+        q.textContent = ''
+        for (let i = 1; i <= text.length; i++) {
+          if (mine !== run) return
+          q.textContent = text.slice(0, i)
+          await sleep(26)
+        }
+      }
+      for (const s of steps) {
+        await sleep(Number(s.dataset.d))
+        if (mine !== run) return
+        s.classList.add('is-on')
+      }
+      if (press) { await sleep(500); if (mine !== run) return; press.classList.add('!bg-accent', '!text-white') }
+      if (!auto) return
+      // the bar under the tab fills while it waits, then the next place plays
+      const tab = tabs.find((t) => t.dataset.go === id)!
+      const start = performance.now()
+      timer = window.setInterval(() => {
+        const t = Math.min(1, (performance.now() - start) / 4000)
+        tab.style.setProperty('--t', String(t))
+        if (t < 1 || !seen) return
+        clearInterval(timer)
+        const next = tabs[(tabs.indexOf(tab) + 1) % tabs.length]!
+        play(next.dataset.go!)
+      }, 50)
+    }
+
+    // ready the first place before it is seen, so nothing vanishes when it starts
+    if (!still) places.forEach((p) => { p.classList.add('is-armed'); const q = p.querySelector<HTMLElement>('[data-q]'); if (q) q.textContent = '' })
+    tabs.forEach((t) => t.addEventListener('click', () => { auto = false; play(t.dataset.go!) }))
+    new IntersectionObserver(([e]) => {
+      const was = seen
+      seen = !!e?.isIntersecting
+      if (seen && !was && run === 0) play('harbor')
+    }, { threshold: 0.35 }).observe(root)
+  }
+</script>

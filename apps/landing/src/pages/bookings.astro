@@ -1,0 +1,105 @@
+---
+// Product page: Bookings, for shops that sell time as well as things. Facts: docs sell/bookings.md.
+// Sample shop: Linden & Thread, which offers alteration fittings and personal styling.
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
+import Phone from '../components/channel/Phone.astro'
+import Feature from '../components/page/Feature.astro'
+import PageHero from '../components/page/PageHero.astro'
+import { theme } from '../data/channelTheme'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+
+const t = theme.whatsapp
+const hours = ['10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00']
+const days = ['Mon 14', 'Tue 15', 'Wed 16', 'Thu 17', 'Fri 18']
+// [day, start hour index, length in hours, who, what, state]
+const appts: [number, number, number, string, string, string][] = [
+  [0, 0, 0.5, 'Emma Clarke', 'Fitting', 'done'],
+  [0, 3, 1, 'Grace Kim', 'Styling', ''],
+  [1, 1, 0.5, 'Lucas Meyer', 'Fitting', ''],
+  [2, 4, 1, 'Priya Shah', 'Styling', 'new'],
+  [3, 2, 0.5, 'Tom Becker', 'Fitting', ''],
+  [4, 0.5, 0.5, 'Hana Sato', 'Fitting', ''],
+  [4, 5, 1, 'Omar Haddad', 'Styling', ''],
+]
+const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-card'
+const btn = 'inline-flex h-8 items-center rounded-lg px-3 text-[13px] font-medium'
+---
+<Base title="Bookings · Harbor" description="For shops that sell time as well as things: the AI offers free slots, books them in the chat and sends the reminder.">
+  <PageHero label="Bookings" lead="Fittings, appointments, repair slots. The AI offers free times in the chat, books the one they pick and sends a reminder the day before." more={{ label: 'How it books', href: '#how' }}>
+    <span slot="title">Sell time,<br /><em>not just things.</em></span>
+    <div class="app">
+      <div class="flex items-center gap-4 border-b border-line px-6 py-3.5 max-[560px]:px-4">
+        <b class="text-[15px] font-semibold text-ink">Bookings</b><span class="text-[13px] text-muted">Dec 14 – 18</span>
+        <span class="ml-auto inline-flex h-8 items-center rounded-lg bg-ink px-3.5 text-[13px] font-medium text-white">Book</span>
+      </div>
+      <div class="grid grid-cols-[56px_repeat(5,minmax(0,1fr))] max-[720px]:grid-cols-[44px_repeat(3,minmax(0,1fr))]">
+        <span class="border-b border-line"></span>
+        {days.map((d, i) => <span class:list={['border-b border-l border-line px-3 py-2 text-[13px] font-medium text-ink', { 'max-[720px]:hidden': i > 2 }]}>{d}</span>)}
+        <div class="relative col-span-full grid grid-cols-subgrid" style={`height:${hours.length * 56}px`}>
+          <div class="grid" style={`grid-template-rows:repeat(${hours.length},56px)`}>{hours.map((h) => <span class="px-2 pt-1 text-right font-mono text-[11px] text-faint">{h}</span>)}</div>
+          {days.map((_, d) => (
+            <div class:list={['relative border-l border-line bg-[linear-gradient(var(--line)_1px,transparent_1px)] bg-[length:100%_56px]', { 'max-[720px]:hidden': d > 2 }]} data-play>
+              {appts.filter((a) => a[0] === d).map(([, h, len, who, what, state]) => (
+                <div class:list={['absolute inset-x-1.5 grid content-start rounded-lg border-l-[3px] px-2 py-1 text-[12px] leading-tight', state === 'done' ? 'border-line-strong bg-sunk text-muted' : state === 'new' ? 'border-accent bg-accent-soft text-ink' : 'border-ok bg-ok-soft text-ink']} style={`top:${h * 56 + 2}px;height:${len * 56 - 4}px`} data-step={state === 'new' ? '900' : undefined}>
+                  <b class="truncate font-medium">{who}</b>{len >= 1 && <span class="truncate opacity-75">{what}{state === 'new' && ' · booked by AI'}</span>}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </PageHero>
+
+  <Feature id="how" label="In the chat" layout="split"
+    points={[
+      { icon: 'clock', name: 'Free slots only', line: 'Every 30 minutes, inside your team hours, from an hour to 14 days ahead.' },
+      { icon: 'calendar', name: 'Never double-booked', line: 'One appointment at a time across the shop.' },
+      { icon: 'refresh-cw', name: 'Move or cancel', line: 'A customer can change their own booking. Nobody else’s.' },
+    ]}>
+    <span slot="title">“Can I come in Wednesday?” <em>Booked.</em></span>
+    <div class="flex w-full justify-center">
+      <Phone of="whatsapp" class="h-auto">
+        <p class:list={[t.me, 'max-w-[82%] px-2.5 py-1.5']}>Can I come in for a styling session Wednesday afternoon?</p>
+        <div class:list={[t.them, 'grid max-w-[82%] gap-1.5 px-2.5 py-1.5']} data-step="700">
+          Of course! Free on Wednesday:
+          <div class="grid gap-1 border-t border-[#e9edef] pt-1.5">{['14:00', '15:30', '16:00'].map((s) => <span class="text-center font-medium text-[#027eb5]">{s}</span>)}</div>
+        </div>
+        <p class:list={[t.me, 'max-w-[82%] px-2.5 py-1.5']} data-step="800">14:00</p>
+        <p class:list={[t.them, 'max-w-[82%] px-2.5 py-1.5']} data-step="700">Booked: personal styling, Wed 16 at 14:00 for an hour. I’ll remind you the day before.</p>
+      </Phone>
+    </div>
+  </Feature>
+
+  <Feature id="reminders" label="Reminders" layout="split" flip
+    points={[
+      { icon: 'bell', name: 'A day before', line: 'A reminder goes out 24 hours ahead, by itself.' },
+      { icon: 'layout-grid', name: 'On Today', line: 'Today’s bookings show with everything else that needs you.' },
+      { icon: 'toggle-right', name: 'Your call', line: 'Let the AI book, or set it to Never and it takes the request for your team.' },
+    ]}>
+    <span slot="title">Fewer no-shows, <em>no reminder calls.</em></span>
+    <div class:list={[card, 'w-full']}>
+      <div class="flex h-11 items-center gap-2 border-b border-line bg-bg px-4 text-[13.5px] font-medium text-ink"><Icon name="calendar" size={15} />Wed 16 · 14:00</div>
+      <div class="grid gap-3 p-4 text-sm">
+        <span class="flex items-center gap-2.5"><Brand name="whatsapp" label="" size={16} /><b class="font-medium text-ink">Priya Shah</b><span class="text-muted">Personal styling · 60 min</span></span>
+        <p class="rounded-lg bg-sunk px-3 py-2 text-[13px] text-text"><b class="font-medium text-ink">Reminder sent Tue 14:00</b> · “See you tomorrow at 14:00 for your styling session!”</p>
+        <div class="flex flex-wrap gap-2">{['Move', 'Done', 'Didn’t come', 'Cancel booking'].map((b, i) => <span class:list={[btn, i === 1 ? 'bg-ink text-white' : 'border border-line-2 text-ink']}>{b}</span>)}</div>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="turn-on" label="Turn it on" tone="sunk"
+    points={[
+      { icon: 'package', name: 'Per product', line: 'Set a booking length on any product. Bookings appears in the sidebar.' },
+      { icon: 'clock', name: 'Your team hours', line: 'Slots only fall inside the hours your team works.' },
+      { icon: 'hand', name: 'Add your own', line: 'Book walk-ins and phone calls yourself from the page.' },
+    ]}>
+    <span slot="title">One field <em>on a product.</em></span>
+    <div class:list={[card, 'grid w-full max-w-[560px] gap-3 p-5']}>
+      <b class="text-[15px] font-semibold text-ink">Personal styling</b>
+      {[['Price', '$40'], ['Booking length (minutes)', '60']].map(([k, v]) => <div class="grid gap-1"><span class="text-[12.5px] text-muted">{k}</span><span class:list={['flex h-9 items-center rounded-lg border px-3 text-[13px] text-ink', k.startsWith('Booking') ? 'border-accent ring-2 ring-accent-soft' : 'border-line']}>{v}</span></div>)}
+    </div>
+  </Feature>
+</Base>
