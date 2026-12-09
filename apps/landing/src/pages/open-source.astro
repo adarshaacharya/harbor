@@ -28,11 +28,14 @@ const jobs = [
   { job: 'Writing', brand: 'claude', model: 'Claude', key: 'Anthropic key' },
   { job: 'Photos', brand: 'googlegemini', model: 'Gemini', key: 'Gemini key' },
 ]
+// Providers with their own key in AI_PROVIDERS (packages/shared); the gateways are shown above.
 const providers = [
-  { name: 'openrouter', label: 'OpenRouter' },
+  { name: 'openai', label: 'OpenAI' },
   { name: 'anthropic', label: 'Anthropic' },
-  { name: 'deepseek', label: 'DeepSeek' },
   { name: 'googlegemini', label: 'Gemini' },
+  { name: 'deepseek', label: 'DeepSeek' },
+  { name: 'groq', label: 'Groq' },
+  { name: 'mistral', label: 'Mistral' },
 ]
 
 const rules = [
@@ -111,7 +114,10 @@ const rules = [
           <span class="os-radio" aria-hidden="true"></span>
         </div>
         <span class="k">Works with</span>
-        <span class="logos">{providers.map((p) => <span><Brand name={p.name} label="" size={15} />{p.label}</span>)}<span>OpenAI, Groq and more</span></span>
+        <ul class="os-providers">
+          {providers.map((p) => <li><Brand name={p.name} label="" size={14} />{p.label}</li>)}
+          <li class="os-more">Any OpenAI-compatible</li>
+        </ul>
       </div>
       <div class="os-models-col os-jobs">
         <span class="k">Or a model for each job</span>
