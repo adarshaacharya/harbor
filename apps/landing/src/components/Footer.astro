@@ -1,6 +1,19 @@
 ---
 import { site } from '../site'
+import Icon from './Icon.astro'
 import Logo from './Logo.astro'
+
+// The closing picture: the top of Today, the owner's morning page (docs: run/today.md).
+const since = [
+  ['Sold', '$1,240'],
+  ['Chats', '86', '79 solved by AI'],
+  ['New customers', '12'],
+  ['AI cost', '$0.38'],
+]
+const needs = [
+  { chip: 'Return', what: 'Size swap on the linen shirt', who: 'Emma Clarke', left: '5 h left', act: 'Approve' },
+  { chip: 'Money', what: 'Refund for a damaged parcel', who: 'Daniel Mensah', left: '1 day left', act: 'Refund $48' },
+]
 
 const columns = [
   { title: 'Product', links: [['Agents', '/agents'], ['Build and train', '/train'], ['Ask your shop', '/ask'], ['Claude & ChatGPT', '/claude-and-chatgpt'], ['Inbox', '/inbox'], ['Orders and money', '/orders'], ['Bookings', '/bookings'], ['Catalogue', '/catalogue'], ['Posts', '/posts'], ['Routines', '/routines'], ['Reports', '/reports'], ['Safety and control', '/safety']] },
@@ -12,10 +25,31 @@ const columns = [
 <footer class="site-footer" aria-labelledby="close-h">
   <div class="close-cta">
     <div class="wrap">
+      <span class="close-mark" aria-hidden="true"><Logo /></span>
       <h2 id="close-h">Every chat answered. <em>Every sale closed.</em></h2>
       <div class="ctas">
         <a class="btn btn--primary" href={site.selfHost}>Get started</a>
         <a class="btn btn--secondary" href="/#flow">See how it sells</a>
+      </div>
+    </div>
+    <div class="close-app" aria-hidden="true">
+      <div class="today">
+        <div class="today-top"><b>Today</b><small>Thursday morning</small></div>
+        <p class="today-line"><b>$1,240 sold</b> since yesterday, up 12% on last Tuesday.</p>
+        <span class="k">Since yesterday</span>
+        <dl class="today-tiles">
+          {since.map(([k, v, sub]) => <div><dt>{k}</dt><dd>{v}{sub && <small>{sub}</small>}</dd></div>)}
+        </dl>
+        <span class="k">Needs you</span>
+        <ul class="today-needs">
+          {needs.map((n) => (
+            <li>
+              <span class:list={['tag', n.chip === 'Money' ? 'tag--wait' : 'tag--work']}>{n.chip}</span>
+              <span class="what"><b>{n.what}</b><small>{n.who} · {n.left}</small></span>
+              <span class:list={['btn', n.chip === 'Money' ? 'btn--secondary' : 'btn--primary']}>{n.chip === 'Money' && <Icon name="lock" size={13} />}{n.act}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   </div>

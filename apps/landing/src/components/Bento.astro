@@ -52,8 +52,8 @@ const apps = [
 
 type Point = [icon: string, name: string, line: string]
 const cards: { id: string; name: string; line: string; href: string; wide?: boolean; points: Point[] }[] = [
-  { id: 'cust', name: 'Customers', line: 'Sorted into groups by how they buy. Sizes and notes come from the chat.', href: '/inbox', wide: true,
-    points: [['users', 'Groups that sort themselves', 'VIP, Regular, Lead, At risk and more, from how each customer buys.'], ['ruler', 'Said once, kept', 'A regular who says “medium, as always” doesn’t have to say it twice.'], ['megaphone', 'Use them', 'Pick a group for a broadcast, or ask “Who are my at-risk regulars?”']] },
+  { id: 'cust', name: 'Customers', line: 'Every customer gets their own memory, so chats pick up where they left off.', href: '/inbox', wide: true,
+    points: [['brain', 'A memory for each customer', 'Their size, what they like, how they pay and what they asked before, learned from their chats.'], ['message-circle', 'Chats that fit them', 'Regulars are greeted by name, and “medium, as always” never has to be said twice.'], ['users', 'Groups that sort themselves', 'VIP, Regular, Lead, At risk and more, from how each customer buys.']] },
   { id: 'follow', name: 'Follow-ups', line: 'The messages you mean to send and never have time for.', href: '/orders',
     points: [['receipt', 'Unpaid orders', 'A reminder after 3 hours, once more, then it stops after 3 days.'], ['package', 'Back in stock', 'Only customers who asked hear when their size returns.'], ['hand', 'Nobody picked by the AI', 'Messages to quiet customers stay off until you turn them on.']] },
   { id: 'cat', name: 'Catalogue', line: 'Prices and stock come from here, never made up.', href: '/catalogue',
@@ -62,8 +62,8 @@ const cards: { id: string; name: string; line: string; href: string; wide?: bool
     points: [['clock', 'Free slots only', 'Every 30 minutes, inside your team hours, up to 14 days ahead.'], ['calendar', 'Never double-booked', 'One appointment at a time across the shop.'], ['bell', 'A day before', 'A reminder goes out 24 hours ahead, by itself.']] },
   { id: 'reports', name: 'Reports', line: 'What sold, and what needs you, every morning.', href: '/reports',
     points: [['chart-column', 'Overview', 'Chats, first reply, sales, your team, and the busiest hours.'], ['bot', 'AI results', 'Solved with no person, orders it took, rated helpful, flagged.'], ['file-text', 'Files on request', '“Export orders to Excel for my accountant.”']] },
-  { id: 'page', name: 'Shop page', line: 'One link for your bio. Every button opens a chat.', href: '/shop-page',
-    points: [['message-square', 'For social-only shops', 'You sell on Instagram and WhatsApp and have no website.'], ['message-circle', 'Just ask', '“Put the new arrivals first.” Every change comes as a card first.'], ['search', 'Ready for search', 'The product details Google and AI shopping assistants read.']] },
+  { id: 'page', name: 'Shop page', line: 'No website? A page of your products for your bio. Every button opens a chat.', href: '/shop-page',
+    points: [['store', 'Made from your catalogue', 'Photos, prices and stock, with no website or page builder.'], ['message-circle', 'Every button opens a chat', 'Customers tap Order and the AI takes the order there.'], ['search', 'Found by Google and AI assistants', 'Product details, a sitemap and a Merchant Center feed.']] },
   { id: 'lang', name: 'Every language', line: 'It replies in the language each customer writes in, mixes included.', href: '/inbox', wide: true,
     points: [['globe', 'No setup', 'Nothing to switch on. It answers in whatever language the customer uses.'], ['message-circle', 'As people type', 'Romanised Hindi and Nepali, slang and mixes, the way chats really look.'], ['coins', 'Any currency', 'Prices, totals and reports in your own money.']] },
   { id: 'ai', name: 'Claude & ChatGPT', line: 'Ask about your shop from the AI app you already use.', href: '/claude-and-chatgpt', wide: true,
@@ -94,7 +94,7 @@ const twoCol = 'grid grid-cols-[120px_minmax(0,1fr)] gap-4 max-[640px]:grid-cols
           <button type="button" class="absolute inset-0 z-0 cursor-pointer rounded-2xl border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent" aria-label={`More about ${c.name}`} aria-haspopup="dialog" data-open></button>
           <div class="pointer-events-none relative">
             <h3 class="text-base font-semibold text-ink">{c.name}</h3>
-            <p class="mt-1 max-w-[34ch] text-[14.5px] text-muted">{c.line}</p>
+            <p class="mt-1 max-w-[40ch] text-[14.5px] text-muted">{c.line}</p>
           </div>
           <span class="pointer-events-none absolute top-[18px] right-[18px] grid size-7 place-items-center rounded-full border border-line text-muted transition duration-300 ease-out-soft group-hover/card:border-line-strong group-hover/card:text-ink [&>svg]:transition-transform [&>svg]:duration-300 group-hover/card:[&>svg]:rotate-90" aria-hidden="true"><Icon name="plus" size={14} /></span>
 
@@ -122,7 +122,7 @@ const twoCol = 'grid grid-cols-[120px_minmax(0,1fr)] gap-4 max-[640px]:grid-cols
                     <dl class="grid gap-2 text-[13.5px] [&>div]:grid [&>div]:grid-cols-[52px_1fr] [&_dt]:text-faint [&_dd]:truncate [&_dd]:text-ink">
                       <div><dt>Size</dt><dd>{p.size}</dd></div>
                       <div><dt>Spent</dt><dd>{p.spent}</dd></div>
-                      <div><dt>Note</dt><dd>{p.note} <span class="rounded-full bg-sunk px-1.5 text-[11px] text-muted">from chat</span></dd></div>
+                      <div><dt>Note</dt><dd>{p.note} <span class="rounded-full bg-accent-soft px-1.5 text-[11px] text-accent">remembered</span></dd></div>
                     </dl>
                   </div>
                 ))}

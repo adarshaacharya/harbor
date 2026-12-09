@@ -2,13 +2,13 @@
 import Eyebrow from '../components/Eyebrow.astro'
 import Icon from '../components/Icon.astro'
 // Pricing. Facts from the docs (apps/docs/.../start/what-it-costs.md, team/ai-models.md,
-// start/what-it-is.md); the numbers are the docs' own measurements on a low-cost model.
+// start/what-it-is.md). No per-reply price is promised: AI cost depends on the model the shop picks.
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
 
-// A small shop's month on a low-cost model: about $0.002 a reply.
+// A small shop's month on a low-cost model (the usage picture only).
 const byJob = [
   { name: 'Replies to customers', v: 4.28 },
   { name: 'Quality checks', v: 0.52 },
@@ -17,6 +17,20 @@ const byJob = [
   { name: 'Decisions', v: 0.06 },
 ]
 const spent = byJob.reduce((a, j) => a + j.v, 0)
+
+// Your own keys, and a model for each job: the newest where quality matters, a cheap one for volume.
+const keys = [
+  { name: 'OpenRouter', on: true },
+  { name: 'Anthropic', on: true },
+  { name: 'DeepSeek', on: true },
+  { name: 'OpenAI', on: false },
+  { name: 'Gemini', on: false },
+]
+const jobs = [
+  { job: 'Replies to customers', model: 'DeepSeek', tier: 'Low cost', cost: 1 },
+  { job: 'Reading photos', model: 'Gemini Flash', tier: 'Fast', cost: 2 },
+  { job: 'Ask your shop', model: 'Claude Opus', tier: 'Frontier', cost: 4 },
+]
 
 const agents = [
   { name: 'Shop assistant', v: 4.86, cap: 8 },
@@ -28,15 +42,14 @@ const tile = 'tile mb-2 max-[860px]:m-0 max-[860px]:row-[span_3] max-[560px]:row
 const amt = 'flex items-baseline gap-2 text-[34px] font-semibold leading-[1.15] tracking-[-.03em] text-ink tabular-nums max-[560px]:text-[28px]'
 const per = 'text-[14px] font-normal tracking-[0] text-muted'
 const cardP = 'text-[15px] text-text'
-const exDt = 'font-mono text-[11.5px] font-medium leading-[normal] uppercase tracking-[.05em] text-faint'
-const exDd = 'whitespace-nowrap text-[15px] text-ink'
 const kvBox = 'rounded-[10px] border border-line px-3 py-2.5'
 const mono = 'font-mono text-[13px] font-medium leading-[normal] text-right text-ink'
 
 const faq = [
   ['Is it really free?', 'Yes. One edition with every feature, under the AGPL licence. No per-seat, per-chat or per-order price, and no commission on sales.'],
-  ['What will the AI cost me?', 'About a fifth of a cent per reply on a low-cost model. A small shop should expect a single-digit dollar bill a month.'],
+  ['What will the AI cost me?', 'It depends on the model. Low-cost ones like DeepSeek keep it small, and a monthly limit keeps it there.'],
   ['Who do I pay?', 'Your server host and your AI provider, directly. Nothing goes through us.'],
+  ['Can I use my own AI key?', 'Yes, that’s the only way. Any major provider, or one OpenRouter key for all of them.'],
   ['Can I stop it running up a bill?', 'Yes. Set a monthly limit for the shop and for each agent. One chat can spend at most $1 a day.'],
   ['Can someone set it up for me?', 'Yes, for a fee: setup, changes for your shop and support. Write to <a href="mailto:hi@adarsha.dev">hi@adarsha.dev</a>. The software stays free either way.'],
 ]
@@ -54,7 +67,7 @@ const faq = [
         <div><dt>Spent this month</dt><dd>${spent.toFixed(2)}</dd></div>
         <div><dt>Monthly limit</dt><dd>$10</dd></div>
         <div><dt>Replies sent</dt><dd>2,140</dd></div>
-        <div><dt>Per reply</dt><dd>$0.002</dd></div>
+        <div><dt>Writing on</dt><dd>DeepSeek</dd></div>
       </dl>
       <div class="grid gap-3.5 px-6 pt-5 pb-6 max-[560px]:p-4">
         <span class="k">By job</span>
@@ -89,30 +102,59 @@ const faq = [
         </li>
         <li class={card}>
           <span class={tile}><Icon name="bot" size={22} /></span>
-          <span class="k">AI, by use</span>
-          <b class={amt}>$0.002<small class={per}>a reply</small></b>
-          <p class={cardP}>Paid to your AI provider. Measured on a low-cost model.</p>
+          <span class="k">AI</span>
+          <b class={amt}>Your key</b>
+          <p class={cardP}>Billed by your provider. As cheap as DeepSeek.</p>
         </li>
       </ul>
-      <div class="mt-(--gutter) grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-10 gap-y-4 rounded-(--r-lg) bg-sunk px-6 py-5 max-[860px]:grid-cols-[minmax(0,1fr)] max-[560px]:p-[18px]" data-visual>
-        <p class="max-w-[30em] text-[15px] text-text"><b class="font-medium text-ink">An example.</b> A boutique selling on Instagram and WhatsApp, a few hundred chats a month.</p>
-        <dl class="flex gap-7 max-[560px]:grid max-[560px]:grid-cols-[1fr_1fr] max-[560px]:gap-3">
-          <div><dt class={exDt}>Server</dt><dd class={exDd}>about $6</dd></div>
-          <div><dt class={exDt}>AI</dt><dd class={exDd}>about $2–8</dd></div>
-          <div><dt class={exDt}>Harbor</dt><dd class={exDd}>$0</dd></div>
-          <div class="border-l border-line-2 pl-7 max-[560px]:border-l-0 max-[560px]:pl-0"><dt class={exDt}>A month</dt><dd class={`${exDd} font-semibold`}>about $8–14</dd></div>
-        </dl>
-      </div>
     </div>
   </section>
 
-  <Feature id="limits" label="AI" layout="split" flip tone="sunk"
+  <Feature id="models" label="Your AI" layout="split"
     points={[
-      { icon: 'gauge', name: 'Cheap or the newest', line: 'One key for everything, or a key per job. Many shops use a cheap model for customers.' },
+      { icon: 'key-round', name: 'Bring your own key', line: 'OpenAI, Anthropic, Gemini, DeepSeek, Groq, or one OpenRouter key.' },
+      { icon: 'gauge', name: 'Frontier to frugal', line: 'The newest model where it counts, DeepSeek for the rest.' },
+      { icon: 'coins', name: 'No markup', line: 'Your provider’s price. Harbor adds nothing.' },
+    ]}>
+    <span slot="title">Your key. <em>Any model.</em></span>
+    <div class="app" data-ui="models">
+      <div class="pa-top">
+        <b>Models, keys &amp; usage</b>
+        <nav class="pa-tabs" aria-hidden="true"><span class="is-on">Models</span><span>Keys</span><span>Usage</span></nav>
+      </div>
+      <div class="grid gap-3.5 px-6 pt-5 pb-6 max-[560px]:p-4">
+        <span class="k">Your keys</span>
+        <ul class="flex flex-wrap gap-2">
+          {keys.map((k) => (
+            <li class:list={['flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px]', k.on ? 'border-line bg-surface text-ink' : 'border-dashed border-line-2 text-faint']}>
+              <i class:list={['size-1.5 rounded-full', k.on ? 'bg-ok' : 'bg-line-2']}></i>{k.name}
+            </li>
+          ))}
+        </ul>
+        <span class="k mt-2">Each job</span>
+        <ul class="grid gap-2">
+          {jobs.map((j) => (
+            <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[10px] border border-line px-3 py-2.5 max-[560px]:grid-cols-[minmax(0,1fr)]">
+              <span class="text-[13.5px] text-text">{j.job}</span>
+              <span class="flex items-center gap-2.5">
+                <span class="flex items-center whitespace-nowrap gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-[13px] font-medium text-ink">{j.model}<Icon name="chevron-down" size={13} /></span>
+                <span class="w-[68px] text-[12px] text-muted">{j.tier}</span>
+                <span class="font-mono text-[12px] tracking-[.08em]" aria-label={`Cost ${j.cost} of 4`}><b class="text-ink">{'$'.repeat(j.cost)}</b><span class="text-line-2">{'$'.repeat(4 - j.cost)}</span></span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </Feature>
+
+  <Feature id="limits" label="Limits" layout="split" flip tone="sunk"
+    points={[
       { icon: 'coins', name: 'A limit per agent', line: 'And one for the shop. You’re told at 50%, 80% and 100%.' },
+      { icon: 'pause', name: 'Extras pause first', line: 'At the limit, routines and follow-ups stop. Customers still get answers.' },
       { icon: 'message-circle', name: '$1 a chat a day', line: 'Then the chat goes to a person, so one chat can’t run up the bill.' },
     ]}>
-    <span slot="title">Any model, <em>your limit</em></span>
+    <span slot="title">Spend, <em>with a limit</em></span>
     <div class="app grid gap-3 px-[22px] pt-5 pb-[22px] max-[560px]:p-4" data-ui="limits">
       <div class="mem-top"><b>Usage limits</b><small>Linden &amp; Thread</small></div>
       <div class="cost-total"><b>${spent.toFixed(2)}</b><small>of $10 this month</small><span class="bar"><i style={`--w: ${spent * 10}%`}></i></span></div>
