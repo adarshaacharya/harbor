@@ -1,4 +1,4 @@
-import type { ArtifactCard, ArtifactItem } from '@omni/shared'
+import type { ArtifactCard, ArtifactItem } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**

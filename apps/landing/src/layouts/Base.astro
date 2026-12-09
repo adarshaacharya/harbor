@@ -1,12 +1,10 @@
 ---
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
-import '@fontsource/instrument-serif/400.css'
-import '@fontsource/instrument-serif/400-italic.css'
 import '../styles/site.css'
-import { site } from '../site'
 import Footer from '../components/Footer.astro'
 import Header from '../components/Header.astro'
+import { site } from '../site'
 
 interface Props {
   title: string
@@ -23,7 +21,8 @@ const { title, description = site.description } = Astro.props
     <meta name="description" content={description} />
     <meta name="page-type" content="software" />
     <meta name="site-kind" content="software" />
-    <meta name="theme-color" content="#f8f8f4" />
+    <meta name="theme-color" content="#fbfbfa" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, site.url)} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
@@ -31,10 +30,7 @@ const { title, description = site.description } = Astro.props
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/assets/motion/motion.css" />
-    <script is:inline>document.documentElement.classList.add('m-enter','mo-js');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700);setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
-    <link rel="modulepreload" href="/assets/moments/moments.js" />
-    <link rel="modulepreload" href="/assets/moments/lib.js" />
-    <link rel="modulepreload" href="/assets/moments/pinned-chapters/moment.js" />
+    <script is:inline>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
   </head>
   <body>
     <Header />
@@ -43,8 +39,6 @@ const { title, description = site.description } = Astro.props
     </main>
     <Footer />
     <script is:inline type="module" src="/assets/motion/motion.js"></script>
-    <script is:inline type="module" src="/assets/moments/moments.js"></script>
     <script>import '../scripts/play'</script>
-    <script is:inline type="module">import fx from "/assets/effects/fx.js"; fx.mountAll(document);</script>
   </body>
 </html>

@@ -1,5 +1,5 @@
-import { pruneAiLogs } from '@omni/ai'
-import { log } from '@omni/log'
+import { pruneAiLogs } from '@harbor/ai'
+import { log } from '@harbor/log'
 
 const EVERY_MS = 12 * 60 * 60_000
 /** A few minutes after start, so a restart loop never adds load, then twice a day. */

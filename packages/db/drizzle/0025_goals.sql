@@ -46,17 +46,17 @@ CREATE INDEX "goal_events_goal_idx" ON "goal_events" USING btree ("goal_id","cre
 CREATE INDEX "goals_due_idx" ON "goals" USING btree ("next_check_at") WHERE "goals"."status" = 'active';--> statement-breakpoint
 CREATE INDEX "goals_conversation_idx" ON "goals" USING btree ("conversation_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "goals_order_kind_uq" ON "goals" USING btree ("order_id","kind") WHERE "goals"."order_id" is not null;--> statement-breakpoint
--- Every new shop table calls this: row-level security for the omni_tenant role (see 0024_multi_shop).
-CREATE OR REPLACE FUNCTION omni_scope_to_shop(t regclass) RETURNS void AS $$
+-- Every new shop table calls this: row-level security for the harbor_tenant role (see 0024_multi_shop).
+CREATE OR REPLACE FUNCTION harbor_scope_to_shop(t regclass) RETURNS void AS $$
 BEGIN
   EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', t);
   EXECUTE format(
-    'CREATE POLICY shop_isolation ON %s TO omni_tenant USING (shop_id = current_setting(''app.shop_id'', true)) WITH CHECK (shop_id = current_setting(''app.shop_id'', true))',
+    'CREATE POLICY shop_isolation ON %s TO harbor_tenant USING (shop_id = current_setting(''app.shop_id'', true)) WITH CHECK (shop_id = current_setting(''app.shop_id'', true))',
     t
   );
   EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON %s (shop_id)', replace(t::text, '"', '') || '_shop_idx', t);
 END;
 $$ LANGUAGE plpgsql;
 --> statement-breakpoint
-SELECT omni_scope_to_shop('goals');--> statement-breakpoint
-SELECT omni_scope_to_shop('goal_events');
+SELECT harbor_scope_to_shop('goals');--> statement-breakpoint
+SELECT harbor_scope_to_shop('goal_events');

@@ -1,4 +1,4 @@
-import { type DiscoverySearch, formatMoney } from '@omni/shared'
+import { type DiscoverySearch, formatMoney } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'

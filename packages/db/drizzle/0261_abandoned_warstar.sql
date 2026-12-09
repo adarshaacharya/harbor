@@ -16,4 +16,4 @@ ALTER TABLE "change_requests" ADD CONSTRAINT "change_requests_playbook_id_playbo
 ALTER TABLE "change_requests" ADD CONSTRAINT "change_requests_requested_by_user_id_users_id_fk" FOREIGN KEY ("requested_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "change_requests" ADD CONSTRAINT "change_requests_decided_by_user_id_users_id_fk" FOREIGN KEY ("decided_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "change_requests_playbook_idx" ON "change_requests" USING btree ("playbook_id","status");--> statement-breakpoint
-SELECT omni_scope_to_shop('change_requests');
+SELECT harbor_scope_to_shop('change_requests');

@@ -1,4 +1,4 @@
-import type { AiTool } from '@omni/shared'
+import type { AiTool } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Code } from 'lucide-react'

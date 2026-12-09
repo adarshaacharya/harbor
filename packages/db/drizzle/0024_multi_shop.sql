@@ -1,5 +1,5 @@
 -- Multi-shop. Shops are Better Auth organizations; every business table gets a shop_id, and row-level
--- security keeps shops apart: the app runs each request and job as the omni_tenant role with
+-- security keeps shops apart: the app runs each request and job as the harbor_tenant role with
 -- app.shop_id set (see packages/db/src/tenant.ts). Existing data moves into a first shop.
 CREATE TABLE "organizations" (
 	"id" text PRIMARY KEY NOT NULL,
@@ -137,17 +137,17 @@ CREATE INDEX "social_comments_created_idx" ON "social_comments" USING btree ("sh
 -- even when the app connects as a superuser. Auth tables stay unscoped: a person can be in several shops.
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'omni_tenant') THEN
-    CREATE ROLE omni_tenant NOLOGIN NOSUPERUSER NOBYPASSRLS;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'harbor_tenant') THEN
+    CREATE ROLE harbor_tenant NOLOGIN NOSUPERUSER NOBYPASSRLS;
   END IF;
 END $$;
 --> statement-breakpoint
-GRANT omni_tenant TO CURRENT_USER;--> statement-breakpoint
-GRANT USAGE ON SCHEMA public TO omni_tenant;--> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO omni_tenant;--> statement-breakpoint
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO omni_tenant;--> statement-breakpoint
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO omni_tenant;--> statement-breakpoint
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO omni_tenant;--> statement-breakpoint
+GRANT harbor_tenant TO CURRENT_USER;--> statement-breakpoint
+GRANT USAGE ON SCHEMA public TO harbor_tenant;--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO harbor_tenant;--> statement-breakpoint
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO harbor_tenant;--> statement-breakpoint
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO harbor_tenant;--> statement-breakpoint
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO harbor_tenant;--> statement-breakpoint
 
 DO $$
 DECLARE
@@ -156,7 +156,7 @@ BEGIN
   FOR t IN SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'shop_id' LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format(
-      'CREATE POLICY shop_isolation ON %I TO omni_tenant USING (shop_id = current_setting(''app.shop_id'', true)) WITH CHECK (shop_id = current_setting(''app.shop_id'', true))',
+      'CREATE POLICY shop_isolation ON %I TO harbor_tenant USING (shop_id = current_setting(''app.shop_id'', true)) WITH CHECK (shop_id = current_setting(''app.shop_id'', true))',
       t
     );
   END LOOP;
@@ -164,10 +164,10 @@ END $$;
 --> statement-breakpoint
 
 -- Live events carry their shop, so browsers only hear about the shop they are in.
-CREATE OR REPLACE FUNCTION omni_notify_change() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION harbor_notify_change() RETURNS trigger AS $$
 BEGIN
   PERFORM pg_notify(
-    'omni_events',
+    'harbor_events',
     json_build_object(
       'table', TG_TABLE_NAME,
       'op', lower(TG_OP),

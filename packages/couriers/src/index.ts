@@ -1,5 +1,5 @@
-import { type CallProblem, decodeBody, fetchLayer, retryCall, send, statusProblem } from '@omni/http'
-import { type CourierId, type CourierStage, localPhone } from '@omni/shared'
+import { type CallProblem, decodeBody, fetchLayer, retryCall, send, statusProblem } from '@harbor/http'
+import { type CourierId, type CourierStage, localPhone } from '@harbor/shared'
 import { Effect, ManagedRuntime, Schema } from 'effect'
 import { type HttpClient, HttpClientRequest } from 'effect/http'
 

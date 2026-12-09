@@ -17,9 +17,9 @@ import {
   productVariants,
   sql,
   stockReason,
-} from '@omni/db'
-import { log } from '@omni/log'
-import { MAX_SYNC_PRODUCTS, productKey, readProductRows, type SheetProduct, variantKey } from '@omni/shared'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { MAX_SYNC_PRODUCTS, productKey, readProductRows, type SheetProduct, variantKey } from '@harbor/shared'
 import { logCatalogEvent } from './activity.ts'
 import { ConnectorProblem } from './errors.ts'
 import { readSourceRows } from './google-sheets/read.ts'

@@ -4,13 +4,13 @@
  *
  *   npx tsx --env-file=../../.env scripts/e2e-routine-sale.ts seed <routineId> <contactId>
  */
-import { eq, getDb, goalEvents, goals, inShop, sql } from '@omni/db'
+import { eq, getDb, goalEvents, goals, inShop, sql } from '@harbor/db'
 
 const [action, a, b] = process.argv.slice(2)
 const db = getDb()
 const { rows } = await db.execute<{ shop_id: string }>(sql`
   select m.organization_id as shop_id from members m join users u on u.id = m.user_id
-  where u.email = 'e2e-owner@omni.test' limit 1`)
+  where u.email = 'e2e-owner@harbor.test' limit 1`)
 const shopId = rows[0]?.shop_id
 if (!shopId) throw new Error('Run the browser test setup first')
 

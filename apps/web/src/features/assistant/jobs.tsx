@@ -1,4 +1,4 @@
-import type { AssistantJob } from '@omni/shared'
+import type { AssistantJob } from '@harbor/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CircleAlert, CircleCheck, CircleSlash, LoaderCircle, RotateCcw, Square } from 'lucide-react'
 import { useEffect, useEffectEvent, useState } from 'react'

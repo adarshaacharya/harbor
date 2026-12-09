@@ -1,8 +1,8 @@
 -- Orders join the live feed, so the Orders page and the inbox side panel update when the AI places one.
-CREATE OR REPLACE FUNCTION omni_notify_change() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION harbor_notify_change() RETURNS trigger AS $$
 BEGIN
   PERFORM pg_notify(
-    'omni_events',
+    'harbor_events',
     json_build_object(
       'table', TG_TABLE_NAME,
       'op', lower(TG_OP),
@@ -19,4 +19,4 @@ END;
 $$ LANGUAGE plpgsql;
 --> statement-breakpoint
 CREATE TRIGGER orders_notify AFTER INSERT OR UPDATE ON orders
-  FOR EACH ROW EXECUTE FUNCTION omni_notify_change();
+  FOR EACH ROW EXECUTE FUNCTION harbor_notify_change();

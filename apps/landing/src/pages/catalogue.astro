@@ -1,11 +1,11 @@
 ---
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
 // Product page: Catalogue. Facts from the docs (apps/docs/.../sell/products, connect/store-or-sheet and
 // team/checking#discovery); the shop is the home page's Linden & Thread (214 products, the Court
 // sneaker at $84 with two left in 42, the Washed blue denim jacket at $78).
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
-import Brand from '../components/Brand.astro'
-import Icon from '../components/Icon.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
 import '../styles/pages/catalogue.css'
@@ -45,8 +45,8 @@ const funnel = [
   { name: 'Shown', n: 3, w: 12 },
 ]
 ---
-<Base title="Catalogue · Moss" description="Products, sizes and stock the AI sells from: add them by hand or from photos, or sync them from Shopify, WooCommerce or a Google Sheet, and see how the AI finds them for customers.">
-  <PageHero label="Catalogue" lead="The AI sells what’s in your products, at those prices, while there’s stock. Nothing else. Add them by hand, from photos or from your store." more={{ label: 'See how it works', href: '#products' }} seed={31}>
+<Base title="Catalogue · Harbor" description="Products, sizes and stock the AI sells from: add them by hand or from photos, or sync them from Shopify, WooCommerce or a Google Sheet, and see how the AI finds them for customers.">
+  <PageHero label="Catalogue" lead="The AI sells what’s in your products, at those prices, while there’s stock. Nothing else. Add them by hand, from photos or from your store." more={{ label: 'See how it works', href: '#products' }}>
     <span slot="title">One catalogue,<br /><em>the only prices it uses</em></span>
 
     <div class="app cat-app" data-ui="products-page">
@@ -72,7 +72,7 @@ const funnel = [
     </div>
   </PageHero>
 
-  <Feature id="products" n={1} label="Products and stock"
+  <Feature id="products" label="Products and stock"
     points={[
       { icon: 'ruler', name: 'Stock per size', line: 'It comes off when an order is confirmed, and goes back if that order is cancelled.' },
       { icon: 'clock', name: 'Runs out soon', line: 'Anything with two weeks left or less, at the pace of the last 30 days.' },
@@ -112,7 +112,7 @@ const funnel = [
     </div>
   </Feature>
 
-  <Feature id="photos" n={2} label="From photos" layout="split"
+  <Feature id="photos" label="From photos" layout="split"
     points={[
       { icon: 'images', name: 'Sorted for you', line: 'A few photos of each product is fine. They’re grouped into products.' },
       { icon: 'tag', name: 'Names and sizes filled in', line: 'From what the photos show and any size on the tag. Anything unsure is marked Check.' },
@@ -141,7 +141,7 @@ const funnel = [
     </div>
   </Feature>
 
-  <Feature id="sync" n={3} label="Your store or sheet" tone="sunk"
+  <Feature id="sync" label="Your store or sheet" tone="sunk"
     points={[
       { icon: 'shopping-bag', name: 'No website, no problem', line: 'Add products by hand, from photos or a spreadsheet, and sell them in your chats.' },
       { icon: 'refresh-cw', name: 'Your store stays the master', line: 'Store changes arrive within seconds, a sheet’s every 15 minutes. Edit them there.' },
@@ -175,7 +175,7 @@ const funnel = [
     </div>
   </Feature>
 
-  <Feature id="discovery" n={4} label="Finding products" layout="split" flip
+  <Feature id="discovery" label="Finding products" layout="split" flip
     points={[
       { icon: 'search', name: 'Must-haves first', line: 'Size, budget and colour have to fit. Style and occasion decide the order.' },
       { icon: 'list-checks', name: 'Picking rules', line: 'Plain lines like “Show in-stock items first.” They apply from the next search.' },

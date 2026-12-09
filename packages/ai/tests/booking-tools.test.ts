@@ -4,8 +4,9 @@
  * booking; a cancelled booking still listed as upcoming.
  * Runs on its own test service and customer, removed afterwards.
  */
+
+import { bookings, contacts, eq, getDb, products, productVariants } from '@harbor/db'
 import { RequestContext } from '@mastra/core/request-context'
-import { bookings, contacts, eq, getDb, products, productVariants } from '@omni/db'
 import { expect, it } from 'vitest'
 import { bookTool, changeBookingTool, findBookingTimesTool, myBookingsTool } from '../src/booking-tools.ts'
 import { inDevShop } from './shop.ts'

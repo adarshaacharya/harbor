@@ -1,4 +1,4 @@
-import { type Channel, formatMoney, type InboxItem, type ProductItem, type ShopTeammate } from '@omni/shared'
+import { type Channel, formatMoney, type InboxItem, type ProductItem, type ShopTeammate } from '@harbor/shared'
 import { Check } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'

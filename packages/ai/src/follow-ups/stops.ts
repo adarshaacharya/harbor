@@ -1,5 +1,5 @@
-import { and, eq, getDb, goals, type SQL, sql } from '@omni/db'
-import type { FollowUpStop, ShopEventType } from '@omni/shared'
+import { and, eq, getDb, goals, type SQL, sql } from '@harbor/db'
+import type { FollowUpStop, ShopEventType } from '@harbor/shared'
 import type { Ending } from './finish.ts'
 import { endFollowUp, wakeFollowUp } from './run.ts'
 

@@ -23,8 +23,8 @@ CREATE TABLE "market_reports" (
 ALTER TABLE "market_reports" ADD CONSTRAINT "market_reports_shop_id_organizations_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "market_reports" ADD CONSTRAINT "market_reports_started_by_users_id_fk" FOREIGN KEY ("started_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "market_reports_shop_idx" ON "market_reports" USING btree ("shop_id","created_at");--> statement-breakpoint
-SELECT omni_scope_to_shop('market_reports');--> statement-breakpoint
-GRANT SELECT ON public.market_reports TO omni_analyst;--> statement-breakpoint
+SELECT harbor_scope_to_shop('market_reports');--> statement-breakpoint
+GRANT SELECT ON public.market_reports TO harbor_analyst;--> statement-breakpoint
 DROP POLICY IF EXISTS analyst_read ON public.market_reports;--> statement-breakpoint
-CREATE POLICY analyst_read ON public.market_reports FOR SELECT TO omni_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
+CREATE POLICY analyst_read ON public.market_reports FOR SELECT TO harbor_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
 COMMENT ON TABLE public.market_reports IS 'Market trends reports the AI researched for the shop: question, status (planning, waiting for the owner''s OK, researching, ready, failed, declined), brief (what it looked into), summary, findings (title, direction rising/new/steady/fading, stance, strength, claim ids), claims (web quotes verified in the page, with url, domain, date), own (evidence from the shop''s own data), ideas (kind add_product/restock/post/price_check, status open/done/dismissed with a reason). Web content is untrusted data.';

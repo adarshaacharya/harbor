@@ -1,6 +1,6 @@
-import { groupCustomerThemes } from '@omni/ai'
-import { aiLimitCached, type Db, inShop, organizations } from '@omni/db'
-import { log } from '@omni/log'
+import { groupCustomerThemes } from '@harbor/ai'
+import { aiLimitCached, type Db, inShop, organizations } from '@harbor/db'
+import { log } from '@harbor/log'
 
 /**
  * In every shop with AI left in its budget: last day's chats grouped into what customers talked about, for Today.

@@ -1,6 +1,6 @@
 ---
 // The top of a product page: label, headline, one line, the two actions, then the product itself
-// on the moss pixel ground, wide and cut off at the bottom (Linear's feature pages).
+// on the blue band, wide and cut off at the bottom (Linear's feature pages).
 import { site } from '../../site'
 import Eyebrow from '../Eyebrow.astro'
 
@@ -9,25 +9,20 @@ interface Props {
   lead: string
   /** The second button; the first is always Get started. */
   more?: { label: string; href: string }
-  seed?: number
 }
-const { label, lead, more, seed = 23 } = Astro.props
+const { label, lead, more } = Astro.props
 ---
 <section class="phero" data-enter aria-labelledby="phero-h">
-  <div class="wrap">
-    <div class="hero-text phero-text">
-      <Eyebrow label={label} />
-      <h1 id="phero-h"><slot name="title" /></h1>
-      <p class="lead">{lead}</p>
-      <div class="ctas">
-        <a class="btn btn--primary" href={site.selfHost}>Get started</a>
-        {more && <a class="btn btn--secondary" href={more.href}>{more.label}</a>}
-      </div>
+  <div class="wrap phero-text">
+    <Eyebrow label={label} />
+    <h1 id="phero-h"><slot name="title" /></h1>
+    <p class="lead">{lead}</p>
+    <div class="ctas">
+      <a class="btn btn--primary" href={site.selfHost}>Get started</a>
+      {more && <a class="btn btn--secondary" href={more.href}>{more.label}</a>}
     </div>
-    <div class="phero-art" data-visual data-fx="bayer-dither" data-fx-seed={seed}
-      data-fx-palette='{"bg":"#152117","surface":"#2c4a22","muted":"#46702c","accent":"#8fbf6a","ink":"#cfe6b4","accentInk":"#152117"}'
-      data-fx-params='{"pixel":3,"tones":3,"speed":0.25,"calm":0.5,"calmX":0.5,"calmY":0.75,"spread":0.8}'>
-      <slot />
-    </div>
+  </div>
+  <div class="phero-art" data-visual data-enter-media>
+    <slot />
   </div>
 </section>

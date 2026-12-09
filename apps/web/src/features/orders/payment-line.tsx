@@ -1,4 +1,4 @@
-import type { OrderView } from '@omni/shared'
+import type { OrderView } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { addDays, format, nextFriday } from 'date-fns'
 import { CalendarClock, Check } from 'lucide-react'

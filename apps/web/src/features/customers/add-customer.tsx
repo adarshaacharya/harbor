@@ -1,4 +1,4 @@
-import { createContactBody } from '@omni/shared'
+import { createContactBody } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { z } from 'zod'

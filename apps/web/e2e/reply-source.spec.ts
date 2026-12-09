@@ -1,4 +1,4 @@
-import type { AiRunExplanation, ConversationListItem } from '@omni/shared'
+import type { AiRunExplanation, ConversationListItem } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**

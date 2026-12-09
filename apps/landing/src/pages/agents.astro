@@ -1,9 +1,9 @@
 ---
+import Icon from '../components/Icon.astro'
 // Product page: Agents. Facts from the docs (apps/docs/.../team/*.md); the shop is the same sample
 // shop as the home page (Linden & Thread), so names and numbers agree across the site.
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
-import Icon from '../components/Icon.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
 
@@ -42,7 +42,7 @@ const spend = [
   { name: 'Stock agent', v: 1.1 },
 ]
 ---
-<Base title="Agents · Moss" description="An AI team for your shop: each agent has a job, your rules, a memory and a budget, and passes its tests before it goes live.">
+<Base title="Agents · Harbor" description="An AI team for your shop: each agent has a job, your rules, a memory and a budget, and passes its tests before it goes live.">
   <PageHero label="Agents" lead="Agents answer customers, run orders, stock and money, and write your posts. Each follows your rules, remembers what matters and asks before money moves." more={{ label: 'See how it works', href: '#team' }}>
     <span slot="title">Your shop’s AI team,<br /><em>one job each</em></span>
 
@@ -72,7 +72,7 @@ const spend = [
     </div>
   </PageHero>
 
-  <Feature id="team" n={1} label="The team"
+  <Feature id="team" label="The team"
     points={[
       { icon: 'message-circle', name: 'One for customers', line: 'Answers on every channel, bargains inside your limits and takes orders.' },
       { icon: 'bot', name: 'Four for you', line: 'Ask them in the app or on Telegram. They answer from your numbers and do the work.' },
@@ -95,7 +95,7 @@ const spend = [
     </div>
   </Feature>
 
-  <Feature id="instructions" n={2} label="Your rules" layout="split"
+  <Feature id="instructions" label="Your rules" layout="split"
     points={[
       { icon: 'book-open', name: 'Instructions and skills', line: 'Tone, what to always or never do, and skills like bargaining or returns.' },
       { icon: 'clipboard-list', name: 'Suggest setup', line: 'Answer three questions and it drafts the rest. Nothing changes until you press Add.' },
@@ -121,7 +121,7 @@ const spend = [
     </div>
   </Feature>
 
-  <Feature id="tests" n={3} label="Tests" tone="sunk"
+  <Feature id="tests" label="Tests" tone="sunk"
     points={[
       { icon: 'message-circle', name: 'From real chats', line: 'Keep any chat as a test, so a mistake made once stays fixed.' },
       { icon: 'shield-check', name: 'Hard cases', line: 'Eight difficult customers, from refund demands to tricks. Safety cases must all pass.' },
@@ -148,7 +148,7 @@ const spend = [
     </div>
   </Feature>
 
-  <Feature id="memory" n={4} label="Memory" layout="split" flip
+  <Feature id="memory" label="Memory" layout="split" flip
     points={[
       { icon: 'brain', name: 'Learns each week', line: 'New answers, facts and skills, proposed from real chats.' },
       { icon: 'check', name: 'You approve it', line: 'Anything learned from a customer’s words waits for Keep or Drop.' },
@@ -168,7 +168,7 @@ const spend = [
     </div>
   </Feature>
 
-  <Feature id="cost" n={5} label="Cost" layout="split"
+  <Feature id="cost" label="Cost" layout="split"
     points={[
       { icon: 'gauge', name: 'A model per agent', line: 'Use a cheaper model for routines and keep the best one for customers.' },
       { icon: 'coins', name: 'A monthly limit', line: 'Past it, chats go to your team and routines pause.' },

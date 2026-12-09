@@ -16,7 +16,7 @@ import {
   type RoutineTrigger,
   routineBody,
   routineFollowUpSchema,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, Bot, CalendarClock, ChevronDown, Flag, Hourglass, MessageCircle, Repeat, Zap } from 'lucide-react'

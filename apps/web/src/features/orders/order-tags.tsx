@@ -1,4 +1,4 @@
-import { MAX_ORDER_TAGS, type OrderView } from '@omni/shared'
+import { MAX_ORDER_TAGS, type OrderView } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'

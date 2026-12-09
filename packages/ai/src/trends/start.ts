@@ -1,6 +1,6 @@
-import { createMarketReport, getDb, getMarketReportRow, requireShopId, updateMarketReport } from '@omni/db'
-import { log } from '@omni/log'
-import type { MarketBrief } from '@omni/shared'
+import { createMarketReport, getDb, getMarketReportRow, requireShopId, updateMarketReport } from '@harbor/db'
+import { log } from '@harbor/log'
+import type { MarketBrief } from '@harbor/shared'
 import { getMastra } from '../index.ts'
 import { reportTrace } from './workflow.ts'
 

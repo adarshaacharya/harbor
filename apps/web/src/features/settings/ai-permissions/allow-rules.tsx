@@ -1,4 +1,4 @@
-import type { AllowRule } from '@omni/shared'
+import type { AllowRule } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { toast } from 'sonner'

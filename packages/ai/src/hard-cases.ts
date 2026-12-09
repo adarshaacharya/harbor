@@ -1,4 +1,4 @@
-import { and, eq, getDb, isNull, testChats } from '@omni/db'
+import { and, eq, getDb, isNull, testChats } from '@harbor/db'
 
 /**
  * The hard-case pack (Manifest's Playground edge cases): customers every shop meets that an agent most often gets

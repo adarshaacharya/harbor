@@ -4,11 +4,12 @@
  * words even with no products. Photos are read once by the shop's photo model: the words use what they show and each
  * gets short alt text. Uses the shop's own products and their photos by name. One or two cheap model calls per case.
  *
- *   pnpm --filter @omni/ai eval post-write [case-id…]
+ *   pnpm --filter @harbor/ai eval post-write [case-id…]
  */
+
+import { getDb, inArray, inShop, products, productVariants, sql } from '@harbor/db'
+import { captionLimit, captionPrices, type PostChannel, type PostPhotoNote } from '@harbor/shared'
 import { createScorer } from '@mastra/core/evals'
-import { getDb, inArray, inShop, products, productVariants, sql } from '@omni/db'
-import { captionLimit, captionPrices, type PostChannel, type PostPhotoNote } from '@omni/shared'
 import { type PostVersion, writePostWords } from '../../src/copilot.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 

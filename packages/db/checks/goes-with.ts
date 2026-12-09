@@ -4,11 +4,11 @@
  * customers bought in the same order at least twice in the last year, most first; once-only, cancelled and old orders
  * left out. Writes goes-with.report.json.
  *
- *   pnpm --filter @omni/db check:goes-with
+ *   pnpm --filter @harbor/db check:goes-with
  */
 
 import { writeFileSync } from 'node:fs'
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 import {
   boughtTogether,
   contacts,

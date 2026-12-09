@@ -1,4 +1,4 @@
-import { type CustomerProfile, createOrderBody, formatMoney } from '@omni/shared'
+import { type CustomerProfile, createOrderBody, formatMoney } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'

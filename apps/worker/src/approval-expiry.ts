@@ -1,4 +1,4 @@
-import { handOver } from '@omni/ai'
+import { handOver } from '@harbor/ai'
 import {
   and,
   approvals,
@@ -12,9 +12,9 @@ import {
   notifyUsers,
   organizations,
   sql,
-} from '@omni/db'
-import { log } from '@omni/log'
-import { ASK_EXPIRY_MS } from '@omni/shared'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { ASK_EXPIRY_MS } from '@harbor/shared'
 
 const CHECK_MS = 5 * 60_000
 /** An owner card still waiting this long reminds the teammate who asked (on their phone, Telegram, email). */

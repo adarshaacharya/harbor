@@ -10,7 +10,7 @@ Owners and admins see **Settings → System**: one line per part, green when it 
 | Part         | What it checks                                                  |
 | ------------ | --------------------------------------------------------------- |
 | Database     | Answers a query                                                 |
-| Worker       | Is connected (its database connections are named `omni-worker`) |
+| Worker       | Is connected (its database connections are named `harbor-worker`) |
 | Sandbox      | Runs Python, and has all its packages                           |
 | File storage | Writes and deletes a small file, on disk or in the bucket       |
 | Email        | Signs in to the SMTP server, without sending                    |

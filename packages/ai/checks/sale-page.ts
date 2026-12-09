@@ -4,13 +4,13 @@
  *
  *   npx tsx --env-file=../../.env checks/sale-page.ts '{"title":"…","products":["…"]}'
  */
-import { getDb, inShop, sql } from '@omni/db'
+import { getDb, inShop, sql } from '@harbor/db'
 import { salePageTools } from '../src/sale-page-tools.ts'
 
 const input = JSON.parse(process.argv[2] ?? '{}')
 const { rows } = await getDb().execute<{ shop_id: string }>(sql`
   select m.organization_id as shop_id from members m join users u on u.id = m.user_id
-  where u.email = 'e2e-owner@omni.test' limit 1`)
+  where u.email = 'e2e-owner@harbor.test' limit 1`)
 const shopId = rows[0]?.shop_id
 if (!shopId) throw new Error('Run the browser test setup first: it makes the test owner')
 

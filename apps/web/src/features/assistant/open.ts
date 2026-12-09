@@ -1,4 +1,4 @@
-const ASK = 'omni:ask'
+const ASK = 'harbor:ask'
 
 /** Opens the operations agent from anywhere, with a draft in the message box. */
 export function openAssistant(draft = '', agent?: string) {

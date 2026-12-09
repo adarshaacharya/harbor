@@ -1,4 +1,4 @@
-import type { ShopSiteRead } from '@omni/shared'
+import type { ShopSiteRead } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**

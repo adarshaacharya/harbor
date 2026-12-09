@@ -1,4 +1,4 @@
-import type { WorkspaceSettings } from '@omni/shared'
+import type { WorkspaceSettings } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowRight, Check, ExternalLink } from 'lucide-react'

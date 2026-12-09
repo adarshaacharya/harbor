@@ -19,5 +19,5 @@ ALTER TABLE "chat_codes" ADD CONSTRAINT "chat_codes_conversation_id_conversation
 ALTER TABLE "chat_codes" ADD CONSTRAINT "chat_codes_contact_id_contacts_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "chat_codes_conversation_idx" ON "chat_codes" USING btree ("conversation_id","created_at");--> statement-breakpoint
 CREATE INDEX "chat_codes_target_idx" ON "chat_codes" USING btree ("shop_id","target","created_at");--> statement-breakpoint
-SELECT omni_scope_to_shop('chat_codes');
+SELECT harbor_scope_to_shop('chat_codes');
 

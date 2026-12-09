@@ -3,8 +3,7 @@
  * refuses against it, never says where it is, and stops guessing after a few refusals; an order in the chat uses
  * the approved price. (How the agent bargains, steered by the shop's skill, is the `bargain` eval.)
  */
-import type { RequestContext } from '@mastra/core/request-context'
-import { RequestContext as Context } from '@mastra/core/request-context'
+
 import {
   aiSettings,
   bargainFloor,
@@ -18,8 +17,10 @@ import {
   placeOrder,
   products,
   productVariants,
-} from '@omni/db'
-import { DEFAULT_PERMISSIONS } from '@omni/shared'
+} from '@harbor/db'
+import { DEFAULT_PERMISSIONS } from '@harbor/shared'
+import type { RequestContext } from '@mastra/core/request-context'
+import { RequestContext as Context } from '@mastra/core/request-context'
 import { describe, expect, it } from 'vitest'
 import { offerPriceTool } from '../src/tools.ts'
 import { inDevShop } from './shop.ts'

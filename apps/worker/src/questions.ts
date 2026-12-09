@@ -1,6 +1,6 @@
-import { generateReply } from '@omni/ai'
-import { conversations, type Db, deliverAiMessage, eq, inboxes, notifyTeam, ownerQuestions, returns } from '@omni/db'
-import { type ReturnJob, WINDOWED_CHANNELS } from '@omni/shared'
+import { generateReply } from '@harbor/ai'
+import { conversations, type Db, deliverAiMessage, eq, inboxes, notifyTeam, ownerQuestions, returns } from '@harbor/db'
+import { type ReturnJob, WINDOWED_CHANNELS } from '@harbor/shared'
 import type { PgBoss } from 'pg-boss'
 
 /** A teammate answered the AI's question: the AI passes it on to the customer, in their language. */

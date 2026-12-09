@@ -1,5 +1,5 @@
 import { oauthProviderClient } from '@better-auth/oauth-provider/client'
-import { ac, roles, shopAc, shopRoles } from '@omni/shared/permissions'
+import { ac, roles, shopAc, shopRoles } from '@harbor/shared/permissions'
 import { adminClient, emailOTPClient, inferAdditionalFields, organizationClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 

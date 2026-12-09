@@ -1,4 +1,4 @@
-import type { ConsentEntry } from '@omni/shared'
+import type { ConsentEntry } from '@harbor/shared'
 import { desc, eq } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import type { Db } from './index.ts'

@@ -10,7 +10,7 @@ import {
   type RoutineToolset,
   type RoutineTrigger,
   timedTriggerSchema,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { format, formatDistanceToNowStrict, isThisYear, isToday, isYesterday } from 'date-fns'

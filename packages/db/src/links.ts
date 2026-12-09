@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import { env } from '@omni/env'
-import { type AdReport, LINK_ATTRIBUTION_DAYS, type LinkReport } from '@omni/shared'
+import { env } from '@harbor/env'
+import { type AdReport, LINK_ATTRIBUTION_DAYS, type LinkReport } from '@harbor/shared'
 import { eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { shopPageClicks, trackedLinks } from './schema.ts'

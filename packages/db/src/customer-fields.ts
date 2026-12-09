@@ -1,4 +1,4 @@
-import type { CustomerFieldValue } from '@omni/shared'
+import type { CustomerFieldValue } from '@harbor/shared'
 import { asc } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { customerFields } from './schema.ts'

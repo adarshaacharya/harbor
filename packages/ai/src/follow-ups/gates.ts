@@ -14,8 +14,8 @@ import {
   gt,
   inboxes,
   overSendingCap,
-} from '@omni/db'
-import { quietUntil, WINDOWED_CHANNELS } from '@omni/shared'
+} from '@harbor/db'
+import { quietUntil, WINDOWED_CHANNELS } from '@harbor/shared'
 import { HOUR, later, type Plan } from './plan.ts'
 
 /** Hours between follow-up messages to the same customer, whichever follow-ups they have. */

@@ -1,5 +1,5 @@
-import { catalogSources, type Db, decryptSecret, eq, inArray, products, productVariants } from '@omni/db'
-import { formatMoney } from '@omni/shared'
+import { catalogSources, type Db, decryptSecret, eq, inArray, products, productVariants } from '@harbor/db'
+import { formatMoney } from '@harbor/shared'
 import { ConnectorProblem } from '../errors.ts'
 import { type WooStore, wooFetch } from './api.ts'
 

@@ -1,7 +1,7 @@
+import { installRoutines } from '@harbor/ai'
+import { type Db, getWorkspace, inShop, workspaceSettings } from '@harbor/db'
+import { createShopBody, type ShopSummary } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
-import { installRoutines } from '@omni/ai'
-import { type Db, getWorkspace, inShop, workspaceSettings } from '@omni/db'
-import { createShopBody, type ShopSummary } from '@omni/shared'
 import { Hono } from 'hono'
 import { type AuthEnv, auth } from '../auth.ts'
 

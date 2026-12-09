@@ -12,7 +12,7 @@ import {
   riskOfKind,
   type SendMessageJob,
   undoOfKind,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { and, desc, eq, gt, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import { logAiActivity } from './ai-activity.ts'

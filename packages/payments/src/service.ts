@@ -22,9 +22,9 @@ import {
   paymentMethods,
   paymentProviders,
   payments,
-} from '@omni/db'
-import { publicUrl } from '@omni/env'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { publicUrl } from '@harbor/env'
+import { log } from '@harbor/log'
 import {
   advanceFor,
   describeAdvance,
@@ -33,7 +33,7 @@ import {
   type PaymentMethodItem,
   QUEUES,
   type SendMessageJob,
-} from '@omni/shared'
+} from '@harbor/shared'
 import {
   ESEWA_TEST,
   esewa,

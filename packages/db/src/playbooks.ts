@@ -1,4 +1,4 @@
-import type { PlaybookVersion } from '@omni/shared'
+import type { PlaybookVersion } from '@harbor/shared'
 import { eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { restoreRevision } from './revisions.ts'

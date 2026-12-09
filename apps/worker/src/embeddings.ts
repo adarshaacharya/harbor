@@ -1,4 +1,4 @@
-import { embedderFor, embedWith, readPhoto } from '@omni/ai'
+import { embedderFor, embedWith, readPhoto } from '@harbor/ai'
 import {
   aiLimitCached,
   and,
@@ -17,9 +17,9 @@ import {
   productSearchText,
   products,
   sql,
-} from '@omni/db'
-import { log } from '@omni/log'
-import { readUpload } from '@omni/storage'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { readUpload } from '@harbor/storage'
 
 const CHECK_MS = 60_000
 /** Rows embedded per shop and table per run; a backlog catches up a little every minute. */

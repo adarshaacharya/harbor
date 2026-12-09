@@ -1,6 +1,6 @@
-import { type Db, inShop, listTargets, notifyTeam, sql, targets } from '@omni/db'
-import { log } from '@omni/log'
-import { formatMoney } from '@omni/shared'
+import { type Db, inShop, listTargets, notifyTeam, sql, targets } from '@harbor/db'
+import { log } from '@harbor/log'
+import { formatMoney } from '@harbor/shared'
 
 /**
  * The daily check-in on each running target: one that fell behind where it should be by now tells the team once a

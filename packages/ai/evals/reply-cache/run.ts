@@ -4,9 +4,9 @@
  * same for every customer (the shop's instructions, the tools) can be cached across them, what differs can't. Run it
  * before and after a change to what goes in the sales agent's prompt. The test customers are deleted afterwards.
  *
- *   pnpm --filter @omni/ai eval reply-cache [label]
+ *   pnpm --filter @harbor/ai eval reply-cache [label]
  */
-import { contacts, conversations, eq, getDb, inboxes, inShop, messages, orders, sql } from '@omni/db'
+import { contacts, conversations, eq, getDb, inboxes, inShop, messages, orders, sql } from '@harbor/db'
 import { generateReply, getMastra } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { cacheShareScorer } from '../../src/scorers.ts'

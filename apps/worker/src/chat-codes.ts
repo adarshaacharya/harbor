@@ -1,4 +1,4 @@
-import { metaAdapter, whatsAppTemplatesFor } from '@omni/channels'
+import { metaAdapter, whatsAppTemplatesFor } from '@harbor/channels'
 import {
   and,
   CODE_LIMITS,
@@ -12,11 +12,11 @@ import {
   messageTemplates,
   metaCredentials,
   workspaceSettings,
-} from '@omni/db'
-import { emailConfigured } from '@omni/env'
-import { log } from '@omni/log'
-import { sendMail } from '@omni/mail'
-import type { CodeSendJob, TemplateComponent } from '@omni/shared'
+} from '@harbor/db'
+import { emailConfigured } from '@harbor/env'
+import { log } from '@harbor/log'
+import { sendMail } from '@harbor/mail'
+import type { CodeSendJob, TemplateComponent } from '@harbor/shared'
 
 /**
  * The shop's WhatsApp message for one-time codes: Meta's authentication template, whose words Meta fixes ("<code>

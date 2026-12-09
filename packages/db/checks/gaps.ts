@@ -5,11 +5,11 @@
  * emails and phone numbers never reach the owner's list; one the team marked "Not needed" stays that way. Writes
  * gaps.report.json.
  *
- *   pnpm --filter @omni/db check:gaps
+ *   pnpm --filter @harbor/db check:gaps
  */
 
 import { writeFileSync } from 'node:fs'
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 import { contacts, conversations, eq, getDb, inArray, inboxes, inShop, learnings, noteGap, sql } from '../src/index.ts'
 
 const db = getDb()

@@ -7,10 +7,11 @@
  *
  * Nothing is saved: the tools are made up and nothing is called.
  *
- *   pnpm --filter @omni/ai eval routine-guard [case-id…]
+ *   pnpm --filter @harbor/ai eval routine-guard [case-id…]
  */
+
+import { getDb, inShop, sql } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { getDb, inShop, sql } from '@omni/db'
 import { moneyToolsOf } from '../../src/connector-money.ts'
 import { type GuardedRun, routineAsksFor } from '../../src/routines/guard.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'

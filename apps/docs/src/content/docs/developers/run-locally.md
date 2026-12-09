@@ -16,8 +16,8 @@ Ten minutes from clone to a working shop on your computer.
 ## Start it
 
 ```bash
-git clone https://github.com/adarshaacharya/omnichannel.git
-cd omnichannel
+git clone https://github.com/adarshaacharya/harbor.git
+cd harbor
 pnpm install
 pnpm bootstrap
 pnpm dev
@@ -75,8 +75,8 @@ Website chat works straight away. WhatsApp, Instagram, Messenger and store webho
 | `pnpm lint` | Lint and format check |
 | `pnpm format` | Fixes formatting |
 | `pnpm db:generate` | Makes a migration after you change `packages/db/src/schema.ts` |
-| `pnpm --filter @omni/ai test` | Runs the tests. They never call an AI. |
-| `pnpm --filter @omni/docs docs:dev` | Runs this site on `:4321` |
+| `pnpm --filter @harbor/ai test` | Runs the tests. They never call an AI. |
+| `pnpm --filter @harbor/docs docs:dev` | Runs this site on `:4321` |
 | `pnpm studio` | Opens Mastra Studio on `:4100` to look at AI runs and evals |
 
 ## When it doesn't start

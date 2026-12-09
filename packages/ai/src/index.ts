@@ -1,13 +1,3 @@
-import { handleChatStream } from '@mastra/ai-sdk'
-import { toAISdkMessages } from '@mastra/ai-sdk/ui'
-import { Mastra } from '@mastra/core'
-import { Agent } from '@mastra/core/agent'
-import type { BackgroundTask } from '@mastra/core/background-tasks'
-import type { MastraModelConfig } from '@mastra/core/llm'
-import { RequestContext } from '@mastra/core/request-context'
-import type { RetentionConfig } from '@mastra/core/storage'
-import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
-import { PostgresStoreVNext } from '@mastra/pg'
 import {
   approvals,
   type Db,
@@ -21,9 +11,19 @@ import {
   shopRole,
   specialistAgents,
   users,
-} from '@omni/db'
-import { env } from '@omni/env'
-import { type AssistantJob, agentWordsText, declinedBecause, type TaskItem, type TaskStatus } from '@omni/shared'
+} from '@harbor/db'
+import { env } from '@harbor/env'
+import { type AssistantJob, agentWordsText, declinedBecause, type TaskItem, type TaskStatus } from '@harbor/shared'
+import { handleChatStream } from '@mastra/ai-sdk'
+import { toAISdkMessages } from '@mastra/ai-sdk/ui'
+import { Mastra } from '@mastra/core'
+import { Agent } from '@mastra/core/agent'
+import type { BackgroundTask } from '@mastra/core/background-tasks'
+import type { MastraModelConfig } from '@mastra/core/llm'
+import { RequestContext } from '@mastra/core/request-context'
+import type { RetentionConfig } from '@mastra/core/storage'
+import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
+import { PostgresStoreVNext } from '@mastra/pg'
 import {
   type agentMemory,
   agentResource,
@@ -243,7 +243,7 @@ export {
 } from './triage/decide.ts'
 export { decideWithJev } from './triage/jev.ts'
 
-import { log, logger } from '@omni/log'
+import { log, logger } from '@harbor/log'
 import {
   JOB_AGENT_KEY,
   JOB_TIMEOUT_MS,
@@ -332,7 +332,7 @@ export function getMastra(): Mastra {
         onTaskFailed: jobEnded,
         onTaskCancelled: jobEnded,
       },
-      // The app's logger (@omni/log): lines written during an AI run carry its trace id and reach Studio's Logs.
+      // The app's logger (@harbor/log): lines written during an AI run carry its trace id and reach Studio's Logs.
       logger,
       agents: {
         salesAgent,
@@ -376,7 +376,7 @@ export function getMastra(): Mastra {
         schemaName: 'mastra',
         retention: logRetention(),
         observability: {
-          connectionString: env.AI_LOG_DATABASE_URL ?? labelled(connectionString, 'omni-ai-logs'),
+          connectionString: env.AI_LOG_DATABASE_URL ?? labelled(connectionString, 'harbor-ai-logs'),
           schemaName: 'mastra',
           max: 5,
         },
@@ -389,7 +389,7 @@ export function getMastra(): Mastra {
       observability: new Observability({
         configs: {
           default: {
-            serviceName: 'omni-ai',
+            serviceName: 'harbor-ai',
             exporters: [new MastraStorageExporter(), new AiUsageExporter()],
             spanOutputProcessors: [new SensitiveDataFilter(), new TraceLabels(), new TraceSize()],
             // On every trace, for Studio's filters; `test` marks practice, Studio and eval runs (see trace-labels.ts).

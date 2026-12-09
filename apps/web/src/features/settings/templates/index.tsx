@@ -1,4 +1,4 @@
-import { type CreateTemplateBody, createTemplateBody, type MessageTemplate, templateVariables } from '@omni/shared'
+import { type CreateTemplateBody, createTemplateBody, type MessageTemplate, templateVariables } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, FileText, MoreHorizontal, Plus, RefreshCw, Trash2, X } from 'lucide-react'

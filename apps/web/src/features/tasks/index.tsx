@@ -1,4 +1,4 @@
-import type { TaskItem, TaskStatus } from '@omni/shared'
+import type { TaskItem, TaskStatus } from '@harbor/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { format } from 'date-fns'

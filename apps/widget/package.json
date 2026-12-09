@@ -1,5 +1,5 @@
 {
-  "name": "@omni/widget",
+  "name": "@harbor/widget",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@omni/shared": "workspace:*",
+    "@harbor/shared": "workspace:*",
     "typescript": "^7.0.2",
     "vite": "^8.3.5"
   }

@@ -1,12 +1,13 @@
 /** Background jobs: they run only in their own shop, within the shop's limits, and the owner hears when one ends. */
+
+import { aiLimitCached, and, eq, getDb, notifications, sql } from '@harbor/db'
 import { RequestContext } from '@mastra/core/request-context'
-import { aiLimitCached, and, eq, getDb, notifications, sql } from '@omni/db'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { devShopId, inDevShop } from './shop.ts'
 
 // The dev shop's real AI budget is no business of these tests: it isn't paused unless a test says so.
-vi.mock('@omni/db', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@omni/db')>()),
+vi.mock('@harbor/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@harbor/db')>()),
   aiLimitCached: vi.fn(async () => ({ paused: false })),
 }))
 

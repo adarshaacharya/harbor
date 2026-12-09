@@ -1,9 +1,9 @@
 # Deploy to Render: the web app and worker as one service, with its database and a disk for uploaded files.
-# https://render.com/deploy?repo=https://github.com/adarshaacharya/omnichannel
+# https://render.com/deploy?repo=https://github.com/adarshaacharya/harbor
 services:
   - type: web
     runtime: docker
-    name: omnichannel
+    name: harbor
     # The smallest plan that can have a disk (the free plan can't, and uploaded files need one).
     plan: 0.5c-512mb
     dockerfilePath: ./docker/Dockerfile
@@ -19,7 +19,7 @@ services:
     envVars:
       - key: DATABASE_URL
         fromDatabase:
-          name: omnichannel-db
+          name: harbor-db
           property: connectionString
       # Render makes these: 32 random bytes in base64, which is what both settings need.
       - key: BETTER_AUTH_SECRET
@@ -36,6 +36,6 @@ services:
       # PUBLIC_URL isn't set: the app takes the address Render gives the service.
 
 databases:
-  - name: omnichannel-db
+  - name: harbor-db
     # The smallest paid plan: Render deletes a free database after 30 days.
     plan: 0.1c-256mb

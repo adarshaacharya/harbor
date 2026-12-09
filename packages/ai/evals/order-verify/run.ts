@@ -4,10 +4,11 @@
  * status (find-order does that). On WhatsApp the number already proves it, so there's no code at all. Runs in test
  * mode: send-code sends nothing and says the code went to "WhatsApp ending 410". Scored by `order-verify-checks`.
  *
- *   pnpm --filter @omni/ai eval order-verify [case-id…]
+ *   pnpm --filter @harbor/ai eval order-verify [case-id…]
  */
+
+import { getDb, inShop, sql } from '@harbor/db'
 import { RequestContext } from '@mastra/core/request-context'
-import { getDb, inShop, sql } from '@omni/db'
 import { getMastra } from '../../src/index.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 import { type NamedTruth, namedChecksScorer } from '../named-checks.ts'

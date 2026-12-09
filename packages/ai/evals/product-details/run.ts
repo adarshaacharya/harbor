@@ -2,9 +2,9 @@
  * Product-details eval: the AI fills in a product's details from its own words (Manifest's Foundation), finding what
  * the words say and inventing nothing they don't. Each case adds a product for the run (no photo), removed after.
  *
- *   pnpm --filter @omni/ai eval product-details [case-id…]
+ *   pnpm --filter @harbor/ai eval product-details [case-id…]
  */
-import { eq, getDb, inShop, products, sql } from '@omni/db'
+import { eq, getDb, inShop, products, sql } from '@harbor/db'
 import { suggestProductDetails } from '../../src/product-details.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 import { type NamedTruth, namedChecksScorer } from '../named-checks.ts'

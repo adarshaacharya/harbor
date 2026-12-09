@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator'
-import type { ShopifyStore } from '@omni/connectors'
+import type { ShopifyStore } from '@harbor/connectors'
 import {
   aiSettings,
   aiTools,
@@ -13,7 +12,7 @@ import {
   securityEvents,
   sessions,
   telegramBots,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   CONFIRM_MINUTES,
   confirmPasswordBody,
@@ -21,7 +20,8 @@ import {
   type MetaInboxConfig,
   revealSecretBody,
   type SecretName,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { type AuthEnv, auth } from '../auth.ts'
 import { can } from '../authorize.ts'

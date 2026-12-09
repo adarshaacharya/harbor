@@ -1,4 +1,4 @@
-import { ConnectorProblem, storeRefund } from '@omni/connectors'
+import { ConnectorProblem, storeRefund } from '@harbor/connectors'
 import {
   aiToolCalls,
   aiTools,
@@ -25,10 +25,10 @@ import {
   type RewardAsk,
   saveThankYouCode,
   sendAiMessage,
-} from '@omni/db'
-import { log } from '@omni/log'
-import { PaymentError } from '@omni/payments'
-import { paymentDetailsText, paymentOptions, thankCustomer } from '@omni/payments/service'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { PaymentError } from '@harbor/payments'
+import { paymentDetailsText, paymentOptions, thankCustomer } from '@harbor/payments/service'
 import {
   type CommentReplyJob,
   formatMoney,
@@ -36,7 +36,7 @@ import {
   type OwnerAnswerJob,
   type ProductCard,
   QUEUES,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { callTool } from './custom-tools.ts'
 import { recordFeedback } from './feedback.ts'
 import { acceptReturn, closeReturn, declineReturn, ReturnProblem } from './returns.ts'

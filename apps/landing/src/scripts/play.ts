@@ -1,4 +1,4 @@
-// Page life, run by Motion: section labels light their pixels, headings and pictures rise in,
+// Page life, run by Motion: headings and pictures rise in,
 // lists arrive one row at a time, and the chats play out like live ones. Without script, or with
 // reduced motion, everything simply shows.
 import { animate, inView, stagger } from 'motion'
@@ -42,27 +42,22 @@ if (!still) {
     inView(chat, () => { play(chat) }, { amount: 0.4 })
   }
 
-  // section heads: the label's pixels light up, then the heading and its line rise
-  for (const head of all(':is(.head, .mo-pc__text, .statement .split, .close-cta)')) {
+  // section heads: the label, the heading and its line rise in turn
+  for (const head of all(':is(.head, .close-cta .wrap)')) {
     const parts = all(':scope > :is(.eyebrow, h2, .lead, .ctas)', head)
-    const pixels = all('.px i.on', head)
     parts.forEach((p) => { p.style.opacity = '0' })
-    inView(head, () => {
-      animate(pixels, { opacity: [0, 1], scale: [0.3, 1] }, { delay: stagger(0.05), duration: 0.25 })
-      parts.forEach((p, i) => rise(p, 0.08 + i * 0.09))
-    }, { amount: 0.3 })
+    inView(head, () => { parts.forEach((p, i) => rise(p, 0.05 + i * 0.09)) }, { amount: 0.3 })
   }
 
   // pictures and frames rise as one
-  onSeen(all('main :is(.order, .sell-stage, .crew, .rules-grid, .statement__photo, .mo-pc__visuals, .f-visual)'), (el) => rise(el, 0.15), 0.15)
+  onSeen(all('main :is(.chapter-h, .walk-visual, .os-grid, .f-visual)'), (el) => rise(el, 0.1), 0.15)
 
   // lists arrive a row at a time
   const rows: [string, string][] = [
-    ['.steps3', ':scope > li'],
     ['.scale-grid', ':scope > *'],
+    ['.charge-points', ':scope > li'],
     ['.faq', ':scope > details'],
     ['.roster', '.mate'],
-    ['.rule ol', ':scope > li'],
     ['.asks', '.ask'],
     ['.works', ':scope > li'],
     ['.f-points', ':scope > li'],

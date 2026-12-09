@@ -8,8 +8,8 @@ import {
   orders,
   products,
   productVariants,
-} from '@omni/db'
-import { type CatalogPushJob, formatMoney } from '@omni/shared'
+} from '@harbor/db'
+import { type CatalogPushJob, formatMoney } from '@harbor/shared'
 import { logCatalogEvent } from '../activity.ts'
 import { ConnectorProblem } from '../errors.ts'
 import type { StoreOrderView } from '../woocommerce/orders.ts'

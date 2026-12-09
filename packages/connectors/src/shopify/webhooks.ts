@@ -45,7 +45,7 @@ export async function addShopifyWebhooks(store: ShopifyStore, uri: string) {
 
 /** The website chat visitor an order came from: the cart attribute the widget set, or null. */
 export function shopifyOrderVisitor(order: { note_attributes?: { name?: string; value?: unknown }[] }) {
-  const v = order.note_attributes?.find((a) => a.name === '_omni_visitor')?.value
+  const v = order.note_attributes?.find((a) => a.name === '_harbor_visitor')?.value
   return typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : null
 }
 

@@ -1,7 +1,7 @@
 {
-  "name": "Omnichannel inbox",
+  "name": "Harbor",
   "short_name": "Inbox",
-  "description": "Free, open-source omnichannel inbox with an agentic AI.",
+  "description": "Free, open-source AI back office for shops.",
   "start_url": "/inbox",
   "scope": "/",
   "display": "standalone",

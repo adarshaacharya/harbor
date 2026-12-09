@@ -8,7 +8,7 @@ import {
   MAX_ARTIFACT_CHOICES,
   MAX_ARTIFACT_STEPS,
   MAX_COMPARE_PRODUCTS,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { z } from 'zod'
 import { helper } from '../copilot.ts'
 import { THINKING } from '../model.ts'

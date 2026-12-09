@@ -1,4 +1,4 @@
-import type { NotificationItem } from '@omni/shared'
+import type { NotificationItem } from '@harbor/shared'
 import { and, desc, eq, inArray, isNull, or, type SQL } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import type { Db } from './index.ts'

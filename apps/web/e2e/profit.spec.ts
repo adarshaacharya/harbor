@@ -1,4 +1,4 @@
-import type { OrderProfit, OrderView, ProductItem } from '@omni/shared'
+import type { OrderProfit, OrderView, ProductItem } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**

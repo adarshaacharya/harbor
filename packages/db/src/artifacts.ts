@@ -1,4 +1,4 @@
-import type { ArtifactCard } from '@omni/shared'
+import type { ArtifactCard } from '@harbor/shared'
 import { inArray } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { artifactRuns } from './schema.ts'

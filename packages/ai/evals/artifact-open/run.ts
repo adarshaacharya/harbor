@@ -8,10 +8,11 @@
  *   - cancelling an order (what Returns is "not for") doesn't.
  * Runs in test mode: a card opened here is a preview, nothing is booked. Scored by `artifact-open-checks`.
  *
- *   pnpm --filter @omni/ai eval artifact-open [case-id…]
+ *   pnpm --filter @harbor/ai eval artifact-open [case-id…]
  */
+
+import { artifacts, eq, getDb, inShop, sql } from '@harbor/db'
 import { RequestContext } from '@mastra/core/request-context'
-import { artifacts, eq, getDb, inShop, sql } from '@omni/db'
 import { ARTIFACT_TEMPLATES } from '../../src/artifacts/templates.ts'
 import { getMastra } from '../../src/index.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'

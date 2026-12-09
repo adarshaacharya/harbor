@@ -1,14 +1,14 @@
 import { cimd } from '@better-auth/cimd'
 import { fetchClientMetadataResource } from '@better-auth/cimd/node'
 import { mcp } from '@better-auth/mcp'
-import { addFromLibrary } from '@omni/ai'
-import { addStarterAgents, eq, getDb, inShop, schema, workspaceSettings } from '@omni/db'
-import { emailConfigured, env } from '@omni/env'
-import { log } from '@omni/log'
-import { sendMail } from '@omni/mail'
-import type { ShopRole, ShopSummary } from '@omni/shared'
-import type { AppAbility } from '@omni/shared/ability'
-import { ac, roles, shopAc, shopRoles } from '@omni/shared/permissions'
+import { addFromLibrary } from '@harbor/ai'
+import { addStarterAgents, eq, getDb, inShop, schema, workspaceSettings } from '@harbor/db'
+import { emailConfigured, env } from '@harbor/env'
+import { log } from '@harbor/log'
+import { sendMail } from '@harbor/mail'
+import type { ShopRole, ShopSummary } from '@harbor/shared'
+import type { AppAbility } from '@harbor/shared/ability'
+import { ac, roles, shopAc, shopRoles } from '@harbor/shared/permissions'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
@@ -75,7 +75,7 @@ const publicUrl = env.PUBLIC_URL
 export const appUrl = production ? publicUrl : 'http://localhost:5173'
 
 export const auth = betterAuth({
-  appName: 'Omnichannel',
+  appName: 'Harbor',
   baseURL: publicUrl,
   database: drizzleAdapter(db, { provider: 'pg', usePlural: true, schema }),
   emailAndPassword: {
@@ -176,7 +176,7 @@ export const auth = betterAuth({
   },
   // Our own cookie names: browsers share cookies across every port of a host, so another Better Auth app on
   // localhost (or on the same domain) would otherwise overwrite or clear this one's session.
-  advanced: { cookiePrefix: 'omni' },
+  advanced: { cookiePrefix: 'harbor' },
   // The Vite dev server proxies the API, so its origin must be trusted in development. `*.localhost` names reach the
   // same dev server with their own cookies, so a second account (the test owner) can stay signed in beside yours.
   trustedOrigins: production ? [publicUrl] : [publicUrl, 'http://localhost:5173', 'http://*.localhost:5173'],

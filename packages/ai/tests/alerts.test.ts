@@ -14,7 +14,7 @@ import {
   messages,
   products,
   productVariants,
-} from '@omni/db'
+} from '@harbor/db'
 import { expect, it, vi } from 'vitest'
 import { outreachTools } from '../src/routines/team-tools.ts'
 import { inDevShop } from './shop.ts'

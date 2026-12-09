@@ -1,4 +1,4 @@
-import type { TableOperator, TableQueryInput } from '@omni/shared'
+import type { TableOperator, TableQueryInput } from '@harbor/shared'
 import type { ColumnFilter, ColumnSort, PaginationState } from '@tanstack/react-table'
 import type { ColumnFilterItem } from '@/lib/data-table-types'
 

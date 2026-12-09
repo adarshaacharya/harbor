@@ -1,5 +1,5 @@
-import { type Db, getAgentCached } from '@omni/db'
-import { type AgentId, agentWordsText } from '@omni/shared'
+import { type Db, getAgentCached } from '@harbor/db'
+import { type AgentId, agentWordsText } from '@harbor/shared'
 
 /** The agent a run is for: set on the request context by jobs and chats; the operations agent when unset. */
 export function agentOf(requestContext: { get(key: string): unknown }): AgentId {

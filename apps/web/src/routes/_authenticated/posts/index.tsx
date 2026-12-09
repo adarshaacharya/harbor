@@ -1,4 +1,4 @@
-import { INSIGHTS_RANGES } from '@omni/shared'
+import { INSIGHTS_RANGES } from '@harbor/shared'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Posts } from '@/features/posts'

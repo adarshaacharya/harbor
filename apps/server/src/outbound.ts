@@ -1,4 +1,4 @@
-import { conversations, type Db, eq, messages } from '@omni/db'
+import { conversations, type Db, eq, messages } from '@harbor/db'
 import {
   AI_PAUSE_AFTER_TEAMMATE_MS,
   type Attachment,
@@ -6,8 +6,8 @@ import {
   QUEUES,
   type SendMessageJob,
   type SentTemplate,
-} from '@omni/shared'
-import { mimeTypeOf } from '@omni/storage'
+} from '@harbor/shared'
+import { mimeTypeOf } from '@harbor/storage'
 import type { PgBoss } from 'pg-boss'
 
 /** A teammate's photos and files as a message's attachments, each typed the way the channel shows it. */

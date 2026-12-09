@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   aiActivity,
   aiLimitCached,
@@ -13,7 +12,7 @@ import {
   shopChanges,
   sql,
   toRoutineRunItem,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   type AiActivityData,
   type AiActivityKind,
@@ -29,7 +28,8 @@ import {
   type Channel,
   HANDOVER_LABELS,
   type HandoverKind,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

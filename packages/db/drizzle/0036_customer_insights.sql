@@ -30,4 +30,4 @@ ALTER TABLE "customer_insights" ADD CONSTRAINT "customer_insights_contact_id_con
 ALTER TABLE "customer_insights" ADD CONSTRAINT "customer_insights_shop_id_organizations_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "customer_insights_stage_idx" ON "customer_insights" USING btree ("shop_id","stage");--> statement-breakpoint
 CREATE INDEX "customer_insights_due_idx" ON "customer_insights" USING btree ("next_due_at");--> statement-breakpoint
-SELECT omni_scope_to_shop('customer_insights');
+SELECT harbor_scope_to_shop('customer_insights');

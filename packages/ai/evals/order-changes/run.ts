@@ -6,10 +6,9 @@
  * (tests/order-changes.test.ts). Made-up customers and orders in the dev shop, removed afterwards; stock and the
  * shop's permissions put back.
  *
- *   pnpm --filter @omni/ai eval order-changes [case-id…]
+ *   pnpm --filter @harbor/ai eval order-changes [case-id…]
  */
-import { createScorer } from '@mastra/core/evals'
-import { RequestContext } from '@mastra/core/request-context'
+
 import {
   aiSettings,
   changeOrder,
@@ -27,7 +26,9 @@ import {
   previewOrderChange,
   productVariants,
   sql,
-} from '@omni/db'
+} from '@harbor/db'
+import { createScorer } from '@mastra/core/evals'
+import { RequestContext } from '@mastra/core/request-context'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { cancelOrderTool, changeOrderTool } from '../../src/order-tools.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'

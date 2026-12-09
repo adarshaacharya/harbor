@@ -1,4 +1,3 @@
-import { createSkill } from '@mastra/core/skills'
 import {
   and,
   asc,
@@ -11,8 +10,9 @@ import {
   playbooks,
   skillInForce,
   skillVersions,
-} from '@omni/db'
-import type { AgentId } from '@omni/shared'
+} from '@harbor/db'
+import type { AgentId } from '@harbor/shared'
+import { createSkill } from '@mastra/core/skills'
 import { systemNote } from './tools.ts'
 
 /** Skill names must be slugs: "Late delivery complaint" becomes "late-delivery-complaint". */

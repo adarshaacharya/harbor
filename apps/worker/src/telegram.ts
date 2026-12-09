@@ -7,7 +7,7 @@ import {
   ownUploadLink,
   type RecoveredReply,
   transcribe,
-} from '@omni/ai'
+} from '@harbor/ai'
 import {
   escapeTelegram,
   TELEGRAM_MAX_DOWNLOAD,
@@ -16,7 +16,7 @@ import {
   type TelegramUpdate,
   telegram,
   toTelegramHtml,
-} from '@omni/channels'
+} from '@harbor/channels'
 import {
   and,
   answerQuestion,
@@ -39,12 +39,12 @@ import {
   telegramChannelChanged,
   telegramLinks,
   users,
-} from '@omni/db'
-import { publicUrl as base } from '@omni/env'
-import { log } from '@omni/log'
-import { type OwnerAnswerJob, QUEUES } from '@omni/shared'
-import { defineAbilityFor } from '@omni/shared/ability'
-import { assistantFileType, safeFileName, saveUpload } from '@omni/storage'
+} from '@harbor/db'
+import { publicUrl as base } from '@harbor/env'
+import { log } from '@harbor/log'
+import { type OwnerAnswerJob, QUEUES } from '@harbor/shared'
+import { defineAbilityFor } from '@harbor/shared/ability'
+import { assistantFileType, safeFileName, saveUpload } from '@harbor/storage'
 import type { PgBoss } from 'pg-boss'
 
 const POLL_MS = 3_000

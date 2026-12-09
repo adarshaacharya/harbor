@@ -22,4 +22,4 @@ ALTER TABLE "approvals" ADD CONSTRAINT "approvals_conversation_id_conversations_
 ALTER TABLE "approvals" ADD CONSTRAINT "approvals_goal_id_goals_id_fk" FOREIGN KEY ("goal_id") REFERENCES "public"."goals"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "approvals" ADD CONSTRAINT "approvals_decided_by_user_id_users_id_fk" FOREIGN KEY ("decided_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "approvals_conversation_idx" ON "approvals" USING btree ("conversation_id","status");--> statement-breakpoint
-SELECT omni_scope_to_shop('approvals');
+SELECT harbor_scope_to_shop('approvals');

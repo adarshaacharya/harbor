@@ -6,7 +6,7 @@ import {
   TEST_SOURCES,
   type TestChat,
   type TestSource,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Play, ShieldCheck } from 'lucide-react'

@@ -1,5 +1,5 @@
+import { currentShopId } from '@harbor/db'
 import type { AnySpan, SpanOutputProcessor } from '@mastra/core/observability'
-import { currentShopId } from '@omni/db'
 
 /** What kind of run a trace is, by the agent or workflow that started it; anything else is a helper call. */
 const KINDS: Record<string, string> = {

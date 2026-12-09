@@ -9,11 +9,11 @@
  * unreact) adds no message, marks the earlier one and gets no reply; a changed reaction replaces the old one; words
  * in place of an emoji never reach the AI. Writes reactions.report.json.
  *
- *   pnpm --filter @omni/worker check:reactions
+ *   pnpm --filter @harbor/worker check:reactions
  */
 import { writeFileSync } from 'node:fs'
-import { chatHistory } from '@omni/ai'
-import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@omni/channels'
+import { chatHistory } from '@harbor/ai'
+import { createMetaMessagingAdapter, createWhatsAppAdapter } from '@harbor/channels'
 import {
   and,
   contactIdentities,
@@ -28,11 +28,11 @@ import {
   messages,
   sql,
   webhookEvents,
-} from '@omni/db'
-import { env } from '@omni/env'
-import { log } from '@omni/log'
-import type { Channel } from '@omni/shared'
-import { deleteUpload } from '@omni/storage'
+} from '@harbor/db'
+import { env } from '@harbor/env'
+import { log } from '@harbor/log'
+import type { Channel } from '@harbor/shared'
+import { deleteUpload } from '@harbor/storage'
 import type { PgBoss } from 'pg-boss'
 import { processInboundEvent } from '../src/inbound.ts'
 import { processAiReply } from '../src/reply.ts'

@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import { zValidator } from '@hono/zod-validator'
-import { maskUrl } from '@omni/ai'
-import { assertPublicUrl } from '@omni/connectors'
+import { maskUrl } from '@harbor/ai'
+import { assertPublicUrl } from '@harbor/connectors'
 import {
   type Db,
   decryptSecret,
@@ -12,8 +11,8 @@ import {
   sql,
   webhookDeliveries,
   webhooks,
-} from '@omni/db'
-import { publicUrl } from '@omni/env'
+} from '@harbor/db'
+import { publicUrl } from '@harbor/env'
 import {
   QUEUES,
   type WebhookDeliveryItem,
@@ -22,7 +21,8 @@ import {
   type WebhookSendJob,
   webhookBody,
   webhookSettingsBody,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import type { AuthEnv } from '../auth.ts'

@@ -39,8 +39,8 @@ CREATE UNIQUE INDEX "catalog_sources_shop_idx" ON "catalog_sources" USING btree 
 CREATE INDEX "catalog_sync_runs_source_idx" ON "catalog_sync_runs" USING btree ("source_id","started_at");--> statement-breakpoint
 ALTER TABLE "products" ADD CONSTRAINT "products_source_id_catalog_sources_id_fk" FOREIGN KEY ("source_id") REFERENCES "public"."catalog_sources"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "products_source_external_idx" ON "products" USING btree ("source_id","external_id");--> statement-breakpoint
-SELECT omni_scope_to_shop('catalog_sources');--> statement-breakpoint
-SELECT omni_scope_to_shop('catalog_sync_runs');--> statement-breakpoint
+SELECT harbor_scope_to_shop('catalog_sources');--> statement-breakpoint
+SELECT harbor_scope_to_shop('catalog_sync_runs');--> statement-breakpoint
 COMMENT ON COLUMN public.products.source_id IS 'Set when the product is synced from the shop''s Google Sheet or store; it is changed there, not here';--> statement-breakpoint
 COMMENT ON COLUMN public.products.external_id IS 'The product''s key in its sheet or store';--> statement-breakpoint
 COMMENT ON COLUMN public.products.sync_state IS 'Internal: what the last sync saw';--> statement-breakpoint

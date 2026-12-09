@@ -36,7 +36,7 @@ curl -fsSL https://get.docker.com | sh
 ## 4. Install the app
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh -s -- --url shop.example.com --email you@example.com
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --url shop.example.com --email you@example.com
 ```
 
 Use your own domain and your own email. The installer downloads the newest version, makes the settings and secrets, gets the HTTPS certificate and starts everything. It takes a couple of minutes.
@@ -45,24 +45,24 @@ When it finishes, open `https://shop.example.com` and create your account with t
 
 ## 5. Keep it safe
 
-- **Copy `~/omnichannel/.env` to your own computer.** It holds the key that unlocks your saved AI keys and channel tokens. Without it, a backup can't be read.
+- **Copy `~/harbor/.env` to your own computer.** It holds the key that unlocks your saved AI keys and channel tokens. Without it, a backup can't be read.
 - **Back up regularly**, and copy the `backups` folder off the server:
 
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh -s -- --backup
+  curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --backup
   ```
 
 - **Restore** a backup with the same command and `--restore`. See [Upgrade and back up](/self-host/upgrade-and-backup/).
 - **Upgrade** now and then, to get fixes (it backs up first):
 
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh -s -- --upgrade
+  curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --upgrade
   ```
 
 ## If something isn't working
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh -s -- --doctor
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --doctor
 ```
 
 It lists each part of the install and what to do about the ones that aren't working. Common causes:
@@ -75,7 +75,7 @@ It lists each part of the install and what to do about the ones that aren't work
 Give the server's address instead of a domain:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh -s -- --url http://203.0.113.5:3000 --email you@example.com
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --url http://203.0.113.5:3000 --email you@example.com
 ```
 
 Open port 3000 in the provider's firewall. The inbox, website chat and email work this way, but the connection isn't encrypted and WhatsApp, Instagram and Messenger can't connect, so use it only to look around.

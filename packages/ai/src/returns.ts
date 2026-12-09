@@ -4,7 +4,7 @@ import {
   storeCreateReturn,
   storeOrderLines,
   storeReceiveReturn,
-} from '@omni/connectors'
+} from '@harbor/connectors'
 import {
   and,
   type Db,
@@ -26,8 +26,8 @@ import {
   returns,
   sql,
   stockReason,
-} from '@omni/db'
-import { formatMoney, QUEUES, type ReturnItem, type ReturnJob, type ReturnWant } from '@omni/shared'
+} from '@harbor/db'
+import { formatMoney, QUEUES, type ReturnItem, type ReturnJob, type ReturnWant } from '@harbor/shared'
 
 /**
  * Returns and exchanges, agent-first: the Sales agent talks to the customer and reads the shop's own rules (its

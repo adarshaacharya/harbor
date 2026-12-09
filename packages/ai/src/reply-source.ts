@@ -10,8 +10,8 @@ import {
   messages,
   skillVersions,
   sql,
-} from '@omni/db'
-import type { AiRunExplanation, ReplySource } from '@omni/shared'
+} from '@harbor/db'
+import type { AiRunExplanation, ReplySource } from '@harbor/shared'
 import { matchSteps } from './followed-steps.ts'
 import { playbookList } from './playbooks.ts'
 

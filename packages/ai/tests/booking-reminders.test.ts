@@ -3,7 +3,7 @@
  * (it waits until the day before); a moved booking keeps its old reminder; a cancelled one still reminds. No AI: the
  * reminder only waits here, and ending it sends nothing.
  */
-import { and, bookings, conversations, eq, getDb, goals, products, routines } from '@omni/db'
+import { and, bookings, conversations, eq, getDb, goals, products, routines } from '@harbor/db'
 import { expect, it } from 'vitest'
 import { remindForBooking } from '../src/index.ts'
 import { requestRoutine } from '../src/routines/follow-up.ts'

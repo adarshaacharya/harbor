@@ -1,4 +1,4 @@
-import type { SecurityEvent } from '@omni/shared'
+import type { SecurityEvent } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { format, formatDistanceToNowStrict, isToday, isYesterday } from 'date-fns'
 import { Eye } from 'lucide-react'

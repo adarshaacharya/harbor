@@ -1,10 +1,10 @@
 ---
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
 // Product page: Inbox. Facts from the docs (apps/docs/.../sell/inbox.md, bargaining.md, follow-ups.md,
 // channels/overview.md, start/how-it-works.md); the shop is the home page's sample shop, Linden & Thread.
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
-import Brand from '../components/Brand.astro'
-import Icon from '../components/Icon.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
 import '../styles/pages/inbox.css'
@@ -42,8 +42,8 @@ const followUps = [
   { icon: 'message-circle', name: 'Win back quiet leads', line: 'One message, then 30 days of quiet', on: false },
 ]
 ---
-<Base title="Inbox · Moss" description="Every chat from WhatsApp, Instagram, Messenger, email and website chat in one inbox, answered by AI that sells, bargains inside your limits and hands over cleanly.">
-  <PageHero label="Inbox" lead="WhatsApp, Instagram, Messenger, email and website chat land in one list. The AI answers and sells; your team steps in when it’s needed." more={{ label: 'See how it works', href: '#selling' }} seed={41}>
+<Base title="Inbox · Harbor" description="Every chat from WhatsApp, Instagram, Messenger, email and website chat in one inbox, answered by AI that sells, bargains inside your limits and hands over cleanly.">
+  <PageHero label="Inbox" lead="WhatsApp, Instagram, Messenger, email and website chat land in one list. The AI answers and sells; your team steps in when it’s needed." more={{ label: 'See how it works', href: '#selling' }}>
     <span slot="title">Every channel,<br /><em>one inbox</em></span>
 
     <div class="app inbox-app" data-ui="inbox">
@@ -80,7 +80,7 @@ const followUps = [
     </div>
   </PageHero>
 
-  <Feature id="selling" n={1} label="Selling"
+  <Feature id="selling" label="Selling"
     points={[
       { icon: 'shopping-bag', name: 'Sends the product', line: 'Photo, price and stock, straight from your catalogue.' },
       { icon: 'receipt', name: 'Takes the order', line: 'It checks your conditions, places the order and asks you to confirm.' },
@@ -136,7 +136,7 @@ const followUps = [
     </div>
   </Feature>
 
-  <Feature id="ai-modes" n={2} label="AI on or off" layout="split"
+  <Feature id="ai-modes" label="AI on or off" layout="split"
     points={[
       { icon: 'zap', name: 'Auto', line: 'The AI replies on its own.' },
       { icon: 'pen-line', name: 'Drafts', line: 'It writes, your team edits and sends. Unsent drafts drop after 24 hours.' },
@@ -164,7 +164,7 @@ const followUps = [
     </div>
   </Feature>
 
-  <Feature id="handover" n={3} label="Handover" tone="sunk"
+  <Feature id="handover" label="Handover" tone="sunk"
     points={[
       { icon: 'users', name: 'Hand to…', line: 'Pick a teammate and the AI stops. Pick the AI and it takes the chat back.' },
       { icon: 'sticky-note', name: 'A note on top', line: 'What it checked, what the customer wants and what to do next.' },
@@ -212,7 +212,7 @@ const followUps = [
     </div>
   </Feature>
 
-  <Feature id="bargaining" n={4} label="Bargaining" layout="split" flip
+  <Feature id="bargaining" label="Bargaining" layout="split" flip
     points={[
       { icon: 'coins', name: 'Your limits', line: 'Largest discount, smallest order, and never below cost plus your margin.' },
       { icon: 'lock', name: 'Checked every time', line: 'Too low is refused. The AI never learns your lowest.' },
@@ -242,7 +242,7 @@ const followUps = [
     </div>
   </Feature>
 
-  <Feature id="follow-ups" n={5} label="Follow-ups"
+  <Feature id="follow-ups" label="Follow-ups"
     points={[
       { icon: 'bell', name: 'Asked once', line: 'Only customers who asked hear when it’s back or cheaper.' },
       { icon: 'moon', name: 'Good manners', line: 'Nothing at night, at most 3 a week, and STOP means stop.' },

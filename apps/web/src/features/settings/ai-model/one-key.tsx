@@ -10,7 +10,7 @@ import {
   jevOn,
   PHOTO_PROVIDERS,
   VOICE_PROVIDERS,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ExternalLink, KeyRound, Minus, Zap } from 'lucide-react'
 import { Fragment, useState } from 'react'

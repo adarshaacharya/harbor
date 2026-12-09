@@ -1,5 +1,5 @@
-import { and, type Db, desc, eq, gt, messages, ne } from '@omni/db'
-import { type Attachment, attachmentLabel, type DocumentReading, type PhotoReading } from '@omni/shared'
+import { and, type Db, desc, eq, gt, messages, ne } from '@harbor/db'
+import { type Attachment, attachmentLabel, type DocumentReading, type PhotoReading } from '@harbor/shared'
 import type { ChatTurn } from './index.ts'
 
 /** Messages the AI reads word for word; older ones reach it through the chat's summary (memory.ts). */

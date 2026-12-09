@@ -6,11 +6,11 @@
  * skill history and restore read from the same versions; the Changes page lists the AI's change with why; and a
  * check's own made-and-deleted item leaves no history. Writes what it saw to revisions.report.json.
  *
- *   pnpm --filter @omni/db check:revisions
+ *   pnpm --filter @harbor/db check:revisions
  */
 
 import { writeFileSync } from 'node:fs'
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 import {
   aiTools,
   and,

@@ -1,4 +1,4 @@
-import type { AiSettings } from '@omni/shared'
+import type { AiSettings } from '@harbor/shared'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ModelList } from '@/features/settings/ai-model'

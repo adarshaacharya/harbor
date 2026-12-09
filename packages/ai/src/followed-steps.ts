@@ -1,6 +1,6 @@
+import { getAgentCached, getAiSettingsCached, getDb } from '@harbor/db'
+import type { Followed } from '@harbor/shared'
 import { RequestContext } from '@mastra/core/request-context'
-import { getAgentCached, getAiSettingsCached, getDb } from '@omni/db'
-import type { Followed } from '@omni/shared'
 import { z } from 'zod'
 import { getMastra } from './index.ts'
 import { THINKING } from './model.ts'

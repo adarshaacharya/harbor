@@ -11,8 +11,8 @@ import {
   inShop,
   messages,
   sql,
-} from '@omni/db'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { log } from '@harbor/log'
 import type { PgBoss } from 'pg-boss'
 import { processBroadcast } from '../src/broadcast.ts'
 
@@ -22,7 +22,7 @@ import { processBroadcast } from '../src/broadcast.ts'
  * chats a day and a broadcast to 3 customers: 2 go out, the broadcast waits an hour; once the limit allows more, the
  * rest go and nobody gets it twice. Writes what it saw to broadcast-limit.report.json.
  *
- *   pnpm --filter @omni/worker check:broadcast-limit
+ *   pnpm --filter @harbor/worker check:broadcast-limit
  */
 const results: { check: string; ok: boolean; detail: string }[] = []
 const check = (name: string, ok: boolean, detail = '') => {

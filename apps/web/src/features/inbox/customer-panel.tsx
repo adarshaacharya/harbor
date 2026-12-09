@@ -7,7 +7,7 @@ import {
   samePhone,
   type UpdateContactBody,
   updateContactBody,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { Ban, Bell, Brain, CalendarClock, Check, HandCoins, Link2, Lock, Pencil, ShoppingBag } from 'lucide-react'

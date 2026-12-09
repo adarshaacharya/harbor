@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   type Db,
   desc,
@@ -10,7 +9,7 @@ import {
   knowledgeSources,
   rebuildChunks,
   restoreKnowledgeVersion,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   endsOnField,
   KNOWLEDGE_FILE_TYPES,
@@ -20,7 +19,8 @@ import {
   knowledgeUrlBody,
   MAX_KNOWLEDGE_FILE_BYTES,
   updateKnowledgeBody,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AuthEnv } from '../auth.ts'

@@ -1,5 +1,5 @@
-import type { TodayData, TodayItem, TodayKind } from '@omni/shared'
-import { formatMoney } from '@omni/shared'
+import type { TodayData, TodayItem, TodayKind } from '@harbor/shared'
+import { formatMoney } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { format, formatDistanceToNowStrict, isToday } from 'date-fns'

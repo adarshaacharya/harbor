@@ -104,7 +104,7 @@ import type {
   TrialAudience,
   TrialStatus,
   VoiceProviderId,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
@@ -221,7 +221,7 @@ export const contacts = pgTable(
     attributes: jsonb('attributes').$type<CustomerAttributes>().notNull().default({}),
     /**
      * Values of the shop's private fields, by field id: only the team sees them. Kept apart from attributes so no AI
-     * reads them, down to the owner's data questions (no grant to omni_analyst).
+     * reads them, down to the owner's data questions (no grant to harbor_analyst).
      */
     privateFields: jsonb('private_fields').$type<Record<string, string>>().notNull().default({}),
     /** The customer's labels, one set for the person: tagging any of their chats tags them. */
@@ -279,7 +279,7 @@ export const conversations = pgTable(
     chatLinkId: uuid('chat_link_id').references((): AnyPgColumn => chatLinks.id, { onDelete: 'set null' }),
     /**
      * The customer agent that has the chat (agents.key); empty means the sales agent. It keeps it until the
-     * customer's topic moves to another live agent (see routing.ts in @omni/ai).
+     * customer's topic moves to another live agent (see routing.ts in @harbor/ai).
      */
     agentKey: text('agent_key'),
     /** Out of the inbox until then; the customer writing brings it back sooner. */
@@ -959,7 +959,7 @@ export const targets = pgTable('targets', {
 
 /**
  * Every change to a size's stock, written by a database trigger on product_variants (so nothing that changes stock
- * can skip it): by how much, what it came to, and why (`omni.stock_reason` set by the change, else "changed").
+ * can skip it): by how much, what it came to, and why (`harbor.stock_reason` set by the change, else "changed").
  */
 export const stockMoves = pgTable(
   'stock_moves',
@@ -2760,7 +2760,7 @@ export const apiTokens = pgTable(
   (t) => [uniqueIndex('api_tokens_hash_uq').on(t.tokenHash)],
 )
 
-/** What an AI call was for: the costs page's categories (AI_USAGE_SOURCES in @omni/shared names them). */
+/** What an AI call was for: the costs page's categories (AI_USAGE_SOURCES in @harbor/shared names them). */
 export const aiUsageSourceEnum = pgEnum('ai_usage_source', [
   'chat',
   'follow_up',
@@ -2774,7 +2774,7 @@ export const aiUsageSourceEnum = pgEnum('ai_usage_source', [
 
 /**
  * One AI model call: its tokens, its cost estimated from Mastra's price list when the call was made, and what it
- * was for. Recorded from Mastra's usage metrics (see usage.ts in @omni/ai).
+ * was for. Recorded from Mastra's usage metrics (see usage.ts in @harbor/ai).
  */
 export const aiUsage = pgTable(
   'ai_usage',
@@ -3245,7 +3245,7 @@ export const missedSearches = pgTable(
 
 /**
  * Artifacts: jobs a customer finishes by tapping in the chat (a return, a booking), made from the shop's words as a
- * JSON file of building blocks (`@omni/shared` artifacts.ts) and run by code, with no AI between taps.
+ * JSON file of building blocks (`@harbor/shared` artifacts.ts) and run by code, with no AI between taps.
  */
 export const artifacts = pgTable(
   'artifacts',

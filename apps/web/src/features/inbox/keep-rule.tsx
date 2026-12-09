@@ -1,4 +1,4 @@
-import { playbookBody, type RuleDraft, type RuleDraftBody } from '@omni/shared'
+import { playbookBody, type RuleDraft, type RuleDraftBody } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'

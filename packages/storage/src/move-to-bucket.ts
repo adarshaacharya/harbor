@@ -1,11 +1,11 @@
 /**
  * Copies every file kept on disk (UPLOAD_DIR) into the S3-compatible bucket, under the same names, so links
  * already saved keep working. Safe to run again. Run after setting the S3_* settings:
- *   pnpm --filter @omni/storage move-to-bucket
+ *   pnpm --filter @harbor/storage move-to-bucket
  */
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { storageConfigured } from '@omni/env'
+import { storageConfigured } from '@harbor/env'
 import { putUpload, uploadDir } from './index.ts'
 
 if (!storageConfigured) {

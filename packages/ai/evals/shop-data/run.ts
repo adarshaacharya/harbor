@@ -4,10 +4,10 @@
  * request context) in a fresh chat; the `values-found` gate passes a case when every expected number appears in
  * the answer. The same run starts from Studio: open the `shop-data` dataset, Run Experiment.
  *
- *   pnpm --filter @omni/ai eval shop-data           all questions
- *   pnpm --filter @omni/ai eval shop-data q1 q4     only these (cheap check of a change)
+ *   pnpm --filter @harbor/ai eval shop-data           all questions
+ *   pnpm --filter @harbor/ai eval shop-data q1 q4     only these (cheap check of a change)
  */
-import { getDb, inShop, sql } from '@omni/db'
+import { getDb, inShop, sql } from '@harbor/db'
 import { z } from 'zod'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'

@@ -1,4 +1,4 @@
-import type { DiscountCode, ProductItem } from '@omni/shared'
+import type { DiscountCode, ProductItem } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**

@@ -1,5 +1,5 @@
 {
-  "name": "omnichannel",
+  "name": "harbor",
   "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
@@ -10,15 +10,15 @@
   "scripts": {
     "bootstrap": "sh scripts/setup.sh --db",
     "dev": "node scripts/dev.mjs",
-    "docs": "pnpm --filter @omni/docs docs:dev",
-    "landing": "pnpm --filter @omni/landing dev",
+    "docs": "pnpm --filter @harbor/docs docs:dev",
+    "landing": "pnpm --filter @harbor/landing dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "db:generate": "pnpm --filter @omni/db generate",
-    "db:migrate": "pnpm --filter @omni/db migrate",
-    "studio": "pnpm --filter @omni/studio studio"
+    "db:generate": "pnpm --filter @harbor/db generate",
+    "db:migrate": "pnpm --filter @harbor/db migrate",
+    "studio": "pnpm --filter @harbor/studio studio"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.3",

@@ -5,9 +5,9 @@ import {
   verifyShopifySignature,
   verifyWooSignature,
   type WooCredentials,
-} from '@omni/connectors'
-import { catalogSources, type Db, decryptSecret, eq, inShop, shopOf, sitePurchases } from '@omni/db'
-import { type CatalogProductJob, QUEUES } from '@omni/shared'
+} from '@harbor/connectors'
+import { catalogSources, type Db, decryptSecret, eq, inShop, shopOf, sitePurchases } from '@harbor/db'
+import { type CatalogProductJob, QUEUES } from '@harbor/shared'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 

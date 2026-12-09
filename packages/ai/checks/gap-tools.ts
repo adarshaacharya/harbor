@@ -1,5 +1,4 @@
 import { writeFileSync } from 'node:fs'
-import { RequestContext } from '@mastra/core/request-context'
 import {
   aiActivity,
   contacts,
@@ -13,8 +12,9 @@ import {
   shopEvents,
   sql,
   toolRuns,
-} from '@omni/db'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { RequestContext } from '@mastra/core/request-context'
 import { askOwnerTool } from '../src/goal-tools.ts'
 import { handoverTool } from '../src/tools.ts'
 
@@ -24,7 +24,7 @@ import { handoverTool } from '../src/tools.ts'
  * `missing` puts the question on the owner's list and another chat's handover counts it again; a handover without
  * it notes nothing; test runs (the playground, evals) note nothing from either tool. Writes gap-tools.report.json.
  *
- *   pnpm --filter @omni/ai check:gap-tools
+ *   pnpm --filter @harbor/ai check:gap-tools
  */
 const results: { check: string; ok: boolean; detail: string }[] = []
 const check = (name: string, ok: boolean, detail = '') => {

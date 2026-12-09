@@ -1,4 +1,3 @@
-import { createTool, type ToolExecutionContext } from '@mastra/core/tools'
 import {
   BookingError,
   bookings,
@@ -10,7 +9,8 @@ import {
   listBookings,
   searchProducts,
   updateBooking,
-} from '@omni/db'
+} from '@harbor/db'
+import { createTool, type ToolExecutionContext } from '@mastra/core/tools'
 import { z } from 'zod'
 import { remindForBooking } from './routines/follow-up.ts'
 

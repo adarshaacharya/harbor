@@ -3,7 +3,7 @@
  * and an order not yet confirmed can't be marked delivered. (What the agent does by the shop's Orders skill is the
  * `sales-replies` eval.)
  */
-import { contacts, eq, getDb, getWorkspace, markDelivered, OrderError, orderEvents, orders, sql } from '@omni/db'
+import { contacts, eq, getDb, getWorkspace, markDelivered, OrderError, orderEvents, orders, sql } from '@harbor/db'
 import { expect, it } from 'vitest'
 import { inDevShop } from './shop.ts'
 

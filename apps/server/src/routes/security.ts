@@ -1,5 +1,5 @@
-import { and, type Db, desc, eq, gt, ne, securityEvents, sessions, users } from '@omni/db'
-import type { SecurityEvent, SignIn } from '@omni/shared'
+import { and, type Db, desc, eq, gt, ne, securityEvents, sessions, users } from '@harbor/db'
+import type { SecurityEvent, SignIn } from '@harbor/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

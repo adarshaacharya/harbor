@@ -1,5 +1,3 @@
-import { Agent } from '@mastra/core/agent'
-import { RequestContext } from '@mastra/core/request-context'
 import {
   and,
   conversations,
@@ -17,9 +15,9 @@ import {
   ne,
   type ProfileUpdate,
   sql,
-} from '@omni/db'
-import { log } from '@omni/log'
-import type { CustomerAttributes, HandoverNote } from '@omni/shared'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import type { CustomerAttributes, HandoverNote } from '@harbor/shared'
 import {
   type Channel,
   capHashtags,
@@ -36,8 +34,10 @@ import {
   type RoutineToolset,
   TARGET_STEP_KINDS,
   wrongCaptionPrices,
-} from '@omni/shared'
-import { readUpload } from '@omni/storage'
+} from '@harbor/shared'
+import { readUpload } from '@harbor/storage'
+import { Agent } from '@mastra/core/agent'
+import { RequestContext } from '@mastra/core/request-context'
 import { z } from 'zod'
 import { chatHistory, chatTranscript } from './history.ts'
 import { getMastra } from './index.ts'

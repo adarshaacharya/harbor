@@ -1,4 +1,4 @@
-import type { PlaybookVersion } from '@omni/shared'
+import type { PlaybookVersion } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { ChevronDown, RotateCcw } from 'lucide-react'

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import { type Db, decryptSecret, encryptSecret, eq, metaApps } from '@omni/db'
-import type { MetaAppPublic } from '@omni/shared'
+import { type Db, decryptSecret, encryptSecret, eq, metaApps } from '@harbor/db'
+import type { MetaAppPublic } from '@harbor/shared'
 
 /**
  * A shop's Meta app (see the meta_apps table). Each shop has its own webhook address, so a webhook's signature

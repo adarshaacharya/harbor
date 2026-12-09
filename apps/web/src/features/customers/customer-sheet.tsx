@@ -1,4 +1,4 @@
-import type { ContactListItem } from '@omni/shared'
+import type { ContactListItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { MessageSquare, Plus, Trash2 } from 'lucide-react'

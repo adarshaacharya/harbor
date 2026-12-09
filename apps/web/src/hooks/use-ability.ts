@@ -1,4 +1,4 @@
-import { defineAbilityFor } from '@omni/shared/ability'
+import { defineAbilityFor } from '@harbor/shared/ability'
 import { useMemo } from 'react'
 import { useCurrentUser } from './use-current-user'
 

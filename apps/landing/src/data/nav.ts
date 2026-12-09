@@ -45,7 +45,7 @@ export const stores: NavItem = { name: 'Store connections', line: 'Shopify, WooC
 
 export const resources: NavItem[] = [
   { name: 'Docs', line: 'Guides for every feature', href: site.docs, icon: 'book-open' },
-  { name: 'Self-host', line: 'Install Moss on your server', href: '/self-host', icon: 'server' },
+  { name: 'Self-host', line: 'Install Harbor on your server', href: '/self-host', icon: 'server' },
   { name: 'Open source', line: 'Licence, code and how to help', href: '/open-source', brand: 'github' },
   { name: 'Changelog', line: 'What’s new', href: `${site.github}/commits/main`, icon: 'file-text' },
   ]

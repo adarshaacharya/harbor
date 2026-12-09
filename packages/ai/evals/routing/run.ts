@@ -3,10 +3,11 @@
  * the sales agent), and see when the customer asks for a person. Each case runs `decide`, the same call and model as
  * live (Jev with a TypeSafe key, else the shop's chat model), as a Mastra dataset experiment.
  *
- *   pnpm --filter @omni/ai eval routing [case-id…]
+ *   pnpm --filter @harbor/ai eval routing [case-id…]
  */
+
+import { getDb, inShop, sql } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { getDb, inShop, sql } from '@omni/db'
 import { ASKS_FOR_PERSON_FROM, decide } from '../../src/triage/decide.ts'
 import type { TriageInput } from '../../src/triage/questions.ts'
 import { nextOwner, type RouteOption } from '../../src/triage/routing.ts'

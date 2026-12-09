@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   cancelPurchaseOrder,
   type Db,
@@ -7,8 +6,9 @@ import {
   PurchaseOrderError,
   placePurchaseOrder,
   receivePurchaseOrder,
-} from '@omni/db'
-import { receivePurchaseOrderBody } from '@omni/shared'
+} from '@harbor/db'
+import { receivePurchaseOrderBody } from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

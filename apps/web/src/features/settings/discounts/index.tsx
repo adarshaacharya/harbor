@@ -6,7 +6,7 @@ import {
   type PointsCard,
   type ReferralOffer,
   type StampCard,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MoreHorizontal, Pencil, Plus, TicketPercent, Trash2 } from 'lucide-react'
 import { useState } from 'react'

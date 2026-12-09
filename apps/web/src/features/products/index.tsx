@@ -6,7 +6,7 @@ import {
   type ProductsSummary,
   type VariantInput,
   variantInput,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'

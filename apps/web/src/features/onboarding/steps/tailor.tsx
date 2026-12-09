@@ -1,4 +1,4 @@
-import type { SetupProposal } from '@omni/shared'
+import type { SetupProposal } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'

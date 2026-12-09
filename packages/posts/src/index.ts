@@ -1,5 +1,5 @@
-import { type CallProblem, decodeBody, fetchLayer, problem, send, statusProblem } from '@omni/http'
-import type { PostChannel, PostStats } from '@omni/shared'
+import { type CallProblem, decodeBody, fetchLayer, problem, send, statusProblem } from '@harbor/http'
+import type { PostChannel, PostStats } from '@harbor/shared'
 import { Duration, Effect, ManagedRuntime, Schema } from 'effect'
 import { type HttpClient, HttpClientRequest } from 'effect/http'
 

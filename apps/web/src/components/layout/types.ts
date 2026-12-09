@@ -1,4 +1,4 @@
-import type { Action, Subject } from '@omni/shared/ability'
+import type { Action, Subject } from '@harbor/shared/ability'
 import type { LinkProps } from '@tanstack/react-router'
 
 type BaseNavItem = {

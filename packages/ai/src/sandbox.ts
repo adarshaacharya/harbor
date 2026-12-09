@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto'
+import { AnalystQueryError, getDb, requireShopId, runAnalystQuery } from '@harbor/db'
+import { env, sandboxConfigured } from '@harbor/env'
+import { mimeTypeOf, saveUpload, sniffImage } from '@harbor/storage'
 import type { RequestContext } from '@mastra/core/request-context'
 import { createTool } from '@mastra/core/tools'
 import {
@@ -10,9 +13,6 @@ import {
   type SandboxStartResult,
   Workspace,
 } from '@mastra/core/workspace'
-import { AnalystQueryError, getDb, requireShopId, runAnalystQuery } from '@omni/db'
-import { env, sandboxConfigured } from '@omni/env'
-import { mimeTypeOf, saveUpload, sniffImage } from '@omni/storage'
 import { z } from 'zod'
 
 /**
@@ -56,7 +56,7 @@ const NO_SESSION = 'No such session'
 export class ShopSandbox extends MastraSandbox {
   readonly id: string
   readonly name = 'Shop sandbox'
-  readonly provider = 'omni-sandbox'
+  readonly provider = 'harbor-sandbox'
   status: ProviderStatus = 'pending'
 
   constructor(id: string) {

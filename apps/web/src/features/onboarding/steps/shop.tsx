@@ -1,4 +1,4 @@
-import { type AiSettings, SHOP_CATEGORIES, shopExamples, type WorkspaceSettings } from '@omni/shared'
+import { type AiSettings, SHOP_CATEGORIES, shopExamples, type WorkspaceSettings } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'

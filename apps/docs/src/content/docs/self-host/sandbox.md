@@ -19,7 +19,7 @@ The assistant makes charts, Excel and PDFs, and reads spreadsheets, in a separat
 Check the lockdown yourself (builds the image and attacks it):
 
 ```bash
-pnpm --filter @omni/sandbox test:attacks
+pnpm --filter @harbor/sandbox test:attacks
 ```
 
 ## Outside Docker Compose

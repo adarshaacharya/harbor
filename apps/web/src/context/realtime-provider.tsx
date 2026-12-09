@@ -1,4 +1,4 @@
-import type { RealtimeEvent } from '@omni/shared'
+import type { RealtimeEvent } from '@harbor/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import { useCurrentUser } from '@/hooks/use-current-user'

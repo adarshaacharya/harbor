@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
-import { eq, getDb, inShop, playbooks, sql, testChatRuns, testChats } from '@omni/db'
-import { log } from '@omni/log'
-import { brokenBy, testsForSkill, triesNote } from '@omni/shared'
+import { eq, getDb, inShop, playbooks, sql, testChatRuns, testChats } from '@harbor/db'
+import { log } from '@harbor/log'
+import { brokenBy, testsForSkill, triesNote } from '@harbor/shared'
 import type { TrialChange } from '../src/playbooks.ts'
 import { playbookSkills } from '../src/playbooks.ts'
 import { checkSkillEdit, settle } from '../src/test-chats.ts'
@@ -15,7 +15,7 @@ import { checkSkillEdit, settle } from '../src/test-chats.ts'
  * Scripted results stand in for the AI's reply and its judge. Runs in the dev shop on a made-up skill and test
  * (removed afterwards). Writes test-tries.report.json.
  *
- *   pnpm --filter @omni/ai check:test-tries
+ *   pnpm --filter @harbor/ai check:test-tries
  */
 const results: { check: string; ok: boolean; detail: string }[] = []
 const check = (name: string, ok: boolean, detail = '') => {

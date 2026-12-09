@@ -1,4 +1,4 @@
-import { formatMoney, type OrderEvent, type OrderView } from '@omni/shared'
+import { formatMoney, type OrderEvent, type OrderView } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format, isToday } from 'date-fns'

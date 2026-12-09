@@ -1,6 +1,6 @@
+import { getAiSettingsCached, getDb } from '@harbor/db'
+import { log } from '@harbor/log'
 import { RequestContext } from '@mastra/core/request-context'
-import { getAiSettingsCached, getDb } from '@omni/db'
-import { log } from '@omni/log'
 import { z } from 'zod'
 import { UNSURE } from './guardrails/second-opinion.ts'
 import { getMastra } from './index.ts'

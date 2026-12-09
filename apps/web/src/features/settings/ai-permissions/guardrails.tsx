@@ -1,4 +1,4 @@
-import type { AiPermissions, Guardrails } from '@omni/shared'
+import type { AiPermissions, Guardrails } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'

@@ -1,4 +1,4 @@
-import { describeTrigger, ROUTINE_MODES, ROUTINE_TOOLSETS, type RoutineTemplate, routineMode } from '@omni/shared'
+import { describeTrigger, ROUTINE_MODES, ROUTINE_TOOLSETS, type RoutineTemplate, routineMode } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Download, X } from 'lucide-react'
 import { useState } from 'react'

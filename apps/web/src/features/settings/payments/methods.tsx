@@ -5,7 +5,7 @@ import {
   type PaymentMethodItem,
   type PaymentMethodKind,
   paymentMethodBody,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Banknote, Landmark, type LucideIcon, Plus, QrCode, Wallet } from 'lucide-react'
 import { useState } from 'react'

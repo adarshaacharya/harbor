@@ -1,4 +1,4 @@
-import type { SheetProduct } from '@omni/shared'
+import type { SheetProduct } from '@harbor/shared'
 import { ConnectorProblem } from '../errors.ts'
 import { type WooStore, wooFetch } from './api.ts'
 

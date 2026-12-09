@@ -1,4 +1,4 @@
-import type { ShopRole, ShopSummary } from '@omni/shared'
+import type { ShopRole, ShopSummary } from '@harbor/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { members, users } from './auth-schema.ts'

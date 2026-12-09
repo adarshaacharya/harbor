@@ -11,7 +11,7 @@ import {
   messages,
   overSendingCap,
   sql,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   type BroadcastJob,
   broadcastValue,
@@ -19,7 +19,7 @@ import {
   renderTemplate,
   type SendMessageJob,
   type WhatsAppHealth,
-} from '@omni/shared'
+} from '@harbor/shared'
 import type { PgBoss } from 'pg-boss'
 
 /**

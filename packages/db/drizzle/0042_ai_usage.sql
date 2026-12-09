@@ -32,4 +32,4 @@ ALTER TABLE "ai_usage" ADD CONSTRAINT "ai_usage_user_id_users_id_fk" FOREIGN KEY
 CREATE UNIQUE INDEX "ai_usage_usage_uq" ON "ai_usage" USING btree ("usage_id");--> statement-breakpoint
 CREATE INDEX "ai_usage_shop_created_idx" ON "ai_usage" USING btree ("shop_id","created_at");--> statement-breakpoint
 CREATE INDEX "ai_usage_trace_idx" ON "ai_usage" USING btree ("trace_id");--> statement-breakpoint
-SELECT omni_scope_to_shop('ai_usage');
+SELECT harbor_scope_to_shop('ai_usage');

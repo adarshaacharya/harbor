@@ -1,4 +1,4 @@
-import { escapeTelegram, type TelegramButton, telegram } from '@omni/channels'
+import { escapeTelegram, type TelegramButton, telegram } from '@harbor/channels'
 import {
   and,
   approvals,
@@ -12,9 +12,9 @@ import {
   ownerQuestions,
   telegramBots,
   telegramLinks,
-} from '@omni/db'
-import { publicUrl as base } from '@omni/env'
-import { describeNotification, notificationPath } from '@omni/shared'
+} from '@harbor/db'
+import { publicUrl as base } from '@harbor/env'
+import { describeNotification, notificationPath } from '@harbor/shared'
 
 const publicUrl = () => base
 

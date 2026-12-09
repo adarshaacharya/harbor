@@ -6,7 +6,7 @@ import {
   type CustomerToolGroup,
   DEFAULT_CUSTOMER_TOOL_GROUPS,
   isBuiltInAgent,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { agents, playbooks, routines, testChats } from './schema.ts'
@@ -148,7 +148,7 @@ export async function createAgent(
 
 /**
  * Specialists a new shop starts with: owner agents the operations agent hands work to (see agents/specialists.ts in
- * @omni/ai). Plain rows the owner can edit or remove, so their words here are only a starting point.
+ * @harbor/ai). Plain rows the owner can edit or remove, so their words here are only a starting point.
  */
 const STARTERS: Pick<AgentRow, 'key' | 'name' | 'icon' | 'job' | 'steps'>[] = [
   {

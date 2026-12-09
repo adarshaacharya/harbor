@@ -15,7 +15,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       <div className="flex flex-col gap-10 p-6 sm:p-10">
         <div className="flex items-center gap-2">
           <Logo className="size-6 rounded-md [&_svg]:size-3.5" />
-          <span className="text-sm font-semibold">Omnichannel</span>
+          <span className="text-sm font-semibold">Harbor</span>
         </div>
         <div className="mx-auto flex w-full max-w-[22rem] flex-1 flex-col justify-center gap-6">{children}</div>
         <p className="text-xs text-faint-foreground">Free and open source</p>

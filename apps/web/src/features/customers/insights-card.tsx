@@ -1,4 +1,4 @@
-import { CUSTOMER_STAGE_LABELS, type CustomerInsights, type CustomerStage, formatMoney } from '@omni/shared'
+import { CUSTOMER_STAGE_LABELS, type CustomerInsights, type CustomerStage, formatMoney } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { differenceInCalendarDays, format } from 'date-fns'
 import { Star } from 'lucide-react'

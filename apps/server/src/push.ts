@@ -12,10 +12,10 @@ import {
   pushKeys,
   pushSubscriptions,
   sql,
-} from '@omni/db'
-import { env } from '@omni/env'
-import { log } from '@omni/log'
-import { describeNotification, notificationPath, ONE_TAP_APPROVALS } from '@omni/shared'
+} from '@harbor/db'
+import { env } from '@harbor/env'
+import { log } from '@harbor/log'
+import { describeNotification, notificationPath, ONE_TAP_APPROVALS } from '@harbor/shared'
 import webpush from 'web-push'
 
 export type PushPayload = {

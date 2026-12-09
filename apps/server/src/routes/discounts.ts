@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   type Db,
   DiscountCodeTaken,
@@ -12,8 +11,9 @@ import {
   saveReferralOffer,
   saveStampCard,
   stampCard,
-} from '@omni/db'
-import { discountCodeBody, pointsCardBody, referralOfferBody, stampCardBody } from '@omni/shared'
+} from '@harbor/db'
+import { discountCodeBody, pointsCardBody, referralOfferBody, stampCardBody } from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

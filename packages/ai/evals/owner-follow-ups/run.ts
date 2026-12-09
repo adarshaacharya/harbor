@@ -5,13 +5,14 @@
  * the registered `shop-assistant`, asked as the owner, and a gate on the follow-up only. Cards wait for an OK that
  * never comes, so the shop is unchanged. Run it before and after a change to what earlier turns keep in the prompt.
  *
- *   pnpm --filter @omni/ai eval owner-follow-ups            every case
- *   pnpm --filter @omni/ai eval owner-follow-ups <case…>    only these (cheap check of a change)
+ *   pnpm --filter @harbor/ai eval owner-follow-ups            every case
+ *   pnpm --filter @harbor/ai eval owner-follow-ups <case…>    only these (cheap check of a change)
  */
+
+import { getDb, inShop, sql } from '@harbor/db'
 import { type MastraScorer, runEvals } from '@mastra/core/evals'
 import { RequestContext } from '@mastra/core/request-context'
 import { checks } from '@mastra/evals/checks'
-import { getDb, inShop, sql } from '@omni/db'
 import { getMastra } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { calledToolWith } from '../../src/scorers.ts'

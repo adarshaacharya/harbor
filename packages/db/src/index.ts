@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { env } from '@omni/env'
+import { env } from '@harbor/env'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import pg from 'pg'
@@ -118,7 +118,7 @@ export async function migrateDb(db: Db = getDb()) {
   const client = await db.$client.connect()
   try {
     // One at a time: a second server starting at the same moment waits here, then finds nothing left to do.
-    await client.query(`select pg_advisory_lock(hashtext('omni:migrate'))`)
+    await client.query(`select pg_advisory_lock(hashtext('harbor:migrate'))`)
     await client.query('create extension if not exists vector')
     await client.query('create extension if not exists pg_trgm')
     await client.query('create schema if not exists mastra')
@@ -147,7 +147,7 @@ export async function migrateDb(db: Db = getDb()) {
       }
     }
   } finally {
-    await client.query(`select pg_advisory_unlock(hashtext('omni:migrate'))`).catch(() => undefined)
+    await client.query(`select pg_advisory_unlock(hashtext('harbor:migrate'))`).catch(() => undefined)
     client.release()
   }
 }

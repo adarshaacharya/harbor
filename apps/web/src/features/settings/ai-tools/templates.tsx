@@ -1,4 +1,4 @@
-import { type ActionTemplate, type AiTool, COURIER_INFO, COURIERS, type CourierId } from '@omni/shared'
+import { type ActionTemplate, type AiTool, COURIER_INFO, COURIERS, type CourierId } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ExternalLink, Plus, Search, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'

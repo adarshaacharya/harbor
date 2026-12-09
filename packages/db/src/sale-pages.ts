@@ -1,4 +1,4 @@
-import type { SalePageItem } from '@omni/shared'
+import type { SalePageItem } from '@harbor/shared'
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { orders, salePages } from './schema.ts'

@@ -1,6 +1,6 @@
+import { fetchPublic, UnsafeUrlError } from '@harbor/connectors'
+import { competitorSnapshots, eq, getDb } from '@harbor/db'
 import { createTool } from '@mastra/core/tools'
-import { fetchPublic, UnsafeUrlError } from '@omni/connectors'
-import { competitorSnapshots, eq, getDb } from '@omni/db'
 import { z } from 'zod'
 
 /** Catalogues are read up to this size, and this many products kept: enough for a small competitor. */

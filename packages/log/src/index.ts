@@ -1,5 +1,5 @@
+import { env } from '@harbor/env'
 import { PinoLogger } from '@mastra/loggers'
-import { env } from '@omni/env'
 
 /**
  * The app's one logger (Mastra's Pino logger): readable lines in development, one JSON line per entry in production
@@ -7,7 +7,7 @@ import { env } from '@omni/env'
  * trace id, and from warn up it is also saved to Studio's Logs.
  */
 export const logger = new PinoLogger({
-  name: 'omni',
+  name: 'harbor',
   level: env.LOG_LEVEL,
   prettyPrint: env.NODE_ENV !== 'production',
 })

@@ -4,7 +4,7 @@ Checked 2026-11-08 against `@mastra/core` 1.82.0 and `@mastra/pg` 1.35.0.
 
 ## The short version
 
-Our own tables keep shops apart **in the database**: every shop table has a `shop_id` with row-level security, and code inside `inShop()` runs as the `omni_tenant` role, so Postgres refuses another shop's rows even if the code has a bug (`packages/db/src/tenant.ts`, `omni_scope_to_shop`).
+Our own tables keep shops apart **in the database**: every shop table has a `shop_id` with row-level security, and code inside `inShop()` runs as the `harbor_tenant` role, so Postgres refuses another shop's rows even if the code has a bug (`packages/db/src/tenant.ts`, `harbor_scope_to_shop`).
 
 Mastra's tables (schema `mastra`, created and migrated by Mastra itself) have **no database walls**. Mastra keeps tenants apart **in code**: records carry an owner ID and its queries filter by it. Its own Postgres storage opens its own connection pool as the table owner, so our walls don't apply to it.
 
@@ -34,7 +34,7 @@ So customer data in Mastra's tables is kept apart only by our code passing the r
 
 Technically yes. `PostgresStore` accepts a `pool`, so it could be given our shop-scoped pool (`scopePoolToShops`), and the dataset tables already have `organizationId` to write a policy against.
 
-But it's unsupported: every Mastra query made inside a shop would then run as `omni_tenant`, which needs grants on all of Mastra's tables, and a future Mastra release could add a table or query that breaks under the limited role. Mastra doesn't plan for this.
+But it's unsupported: every Mastra query made inside a shop would then run as `harbor_tenant`, which needs grants on all of Mastra's tables, and a future Mastra release could add a table or query that breaks under the limited role. Mastra doesn't plan for this.
 
 ## Decisions so far
 

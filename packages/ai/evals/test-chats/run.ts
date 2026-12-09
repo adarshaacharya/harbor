@@ -10,7 +10,7 @@
  * the test runs (an inline task), and removes what it made; scored by `replay-checks` (the share of checks passed).
  * Saved lookups being served back is a plain test: tests/test-chats.test.ts.
  *
- *   pnpm --filter @omni/ai eval test-chats [case-id…]
+ *   pnpm --filter @harbor/ai eval test-chats [case-id…]
  */
 import {
   contacts,
@@ -24,8 +24,8 @@ import {
   messages,
   sql,
   testChats,
-} from '@omni/db'
-import type { ApproveLearningBody } from '@omni/shared'
+} from '@harbor/db'
+import type { ApproveLearningBody } from '@harbor/shared'
 import { createTestChat, runTestChats, runTestChatsWith, tryLearning } from '../../src/index.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 import { type NamedTruth, namedChecksScorer } from '../named-checks.ts'

@@ -1,5 +1,5 @@
+import { getAiSettingsCached, getDb } from '@harbor/db'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
-import { getAiSettingsCached, getDb } from '@omni/db'
 import { triageWithChatModel } from './chat-model.ts'
 import { checksKeyOf, triageWithJev } from './jev.ts'
 import { triageInput, triageResult } from './questions.ts'

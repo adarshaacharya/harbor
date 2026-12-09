@@ -21,7 +21,7 @@ export default async function setup(config: FullConfig) {
   const browser = await chromium.launch()
   const page = await browser.newPage({ baseURL })
   await page.goto('/sign-in')
-  await page.getByLabel('Email').fill('e2e-owner@omni.test')
+  await page.getByLabel('Email').fill('e2e-owner@harbor.test')
   await page.getByLabel('Password').fill(process.env.E2E_PASSWORD ?? 'e2e-owner-local-only')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.waitForURL((url) => !url.pathname.startsWith('/sign-in'), { timeout: 20_000 })

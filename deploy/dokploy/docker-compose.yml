@@ -1,14 +1,14 @@
-# For Dokploy's template list (github.com/Dokploy/templates, blueprints/omnichannel). It needs the published
+# For Dokploy's template list (github.com/Dokploy/templates, blueprints/harbor). It needs the published
 # images, so it works once the repository is public.
 services:
-  omnichannel:
-    image: ghcr.io/adarshaacharya/omnichannel:latest
+  harbor:
+    image: ghcr.io/adarshaacharya/harbor:latest
     command: ["node", "apps/standalone/dist/index.js"]
     restart: unless-stopped
     expose:
       - 3000
     environment:
-      DATABASE_URL: postgres://omni:${DB_PASSWORD}@db:5432/omni
+      DATABASE_URL: postgres://harbor:${DB_PASSWORD}@db:5432/harbor
       PUBLIC_URL: ${PUBLIC_URL}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY}
@@ -25,13 +25,13 @@ services:
     image: pgvector/pgvector:pg17
     restart: unless-stopped
     environment:
-      POSTGRES_USER: omni
+      POSTGRES_USER: harbor
       POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: omni
+      POSTGRES_DB: harbor
     volumes:
       - db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U omni -d omni"]
+      test: ["CMD-SHELL", "pg_isready -U harbor -d harbor"]
       interval: 5s
       timeout: 5s
       retries: 10

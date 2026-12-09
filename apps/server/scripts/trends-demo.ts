@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { freshSteps, getDb, inShop, marketReports, sql } from '@omni/db'
-import type { MarketClaim, MarketFinding, MarketIdea, MarketOwnEvidence, MarketStep } from '@omni/shared'
+import { freshSteps, getDb, inShop, marketReports, sql } from '@harbor/db'
+import type { MarketClaim, MarketFinding, MarketIdea, MarketOwnEvidence, MarketStep } from '@harbor/shared'
 
 /**
  * Two sample market trends reports for the browser test and for trying the screen without AI: one whose plan waits
@@ -12,7 +12,7 @@ const MARK = '(sample)'
 const db = getDb()
 const { rows } = await db.execute<{ shop_id: string }>(sql`
   select m.organization_id as shop_id from members m join users u on u.id = m.user_id
-  where m.role = 'owner' and u.email <> 'e2e-owner@omni.test' order by m.created_at limit 1`)
+  where m.role = 'owner' and u.email <> 'e2e-owner@harbor.test' order by m.created_at limit 1`)
 const shopId = rows[0]?.shop_id
 if (!shopId) throw new Error('The dev database needs a shop with an owner')
 

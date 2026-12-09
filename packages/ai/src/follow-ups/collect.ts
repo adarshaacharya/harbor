@@ -1,5 +1,5 @@
-import { and, contacts, conversations, customerBalance, desc, eq, getDb, goals } from '@omni/db'
-import { formatMoney } from '@omni/shared'
+import { and, contacts, conversations, customerBalance, desc, eq, getDb, goals } from '@harbor/db'
+import { formatMoney } from '@harbor/shared'
 import { beginFollowUp } from './run.ts'
 
 export type RemindResult = { reminded: string[]; skipped: { name: string; why: string }[] }

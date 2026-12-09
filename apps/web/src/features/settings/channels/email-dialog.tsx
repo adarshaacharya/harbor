@@ -1,4 +1,4 @@
-import { connectEmailBody, EMAIL_PRESETS, type EmailInboxPublic, type MailServer } from '@omni/shared'
+import { connectEmailBody, EMAIL_PRESETS, type EmailInboxPublic, type MailServer } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ShieldCheck } from 'lucide-react'

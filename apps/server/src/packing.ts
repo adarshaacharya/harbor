@@ -1,4 +1,4 @@
-import { formatMoney, type OrderView } from '@omni/shared'
+import { formatMoney, type OrderView } from '@harbor/shared'
 import { html } from 'hono/html'
 
 const lineName = (l: OrderView['lines'][number]) =>

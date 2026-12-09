@@ -1,7 +1,7 @@
-import { and, contacts, conversations, type Db, eq, sql, workspaceSettings } from '@omni/db'
-import { emailConfigured } from '@omni/env'
-import { log } from '@omni/log'
-import { sendMail } from '@omni/mail'
+import { and, contacts, conversations, type Db, eq, sql, workspaceSettings } from '@harbor/db'
+import { emailConfigured } from '@harbor/env'
+import { log } from '@harbor/log'
+import { sendMail } from '@harbor/mail'
 
 /** The page stopped checking for replies this long ago: the visitor has left. */
 const LEFT_MS = 2 * 60 * 1000

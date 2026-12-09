@@ -1,4 +1,3 @@
-import { createTool } from '@mastra/core/tools'
 import {
   discountCodes,
   eq,
@@ -9,9 +8,10 @@ import {
   saleSlug,
   saveSalePage,
   searchProducts,
-} from '@omni/db'
-import { publicUrl } from '@omni/env'
-import { defineAbilityFor } from '@omni/shared/ability'
+} from '@harbor/db'
+import { publicUrl } from '@harbor/env'
+import { defineAbilityFor } from '@harbor/shared/ability'
+import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
 import { type ChangeCheck, changeTool } from './change-tool.ts'
 

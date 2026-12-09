@@ -1,11 +1,11 @@
 ---
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
 // Product page: Orders and money. Facts from the docs (apps/docs/.../sell/orders, payments, delivery,
 // returns and run/money, run/reports); the shop is the home page's Linden & Thread, so #4830 (Lucas,
 // Court sneaker, $84, DHL) and Emma's $48 refund on #4821 agree across the site.
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
-import Brand from '../components/Brand.astro'
-import Icon from '../components/Icon.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
 import '../styles/pages/orders.css'
@@ -47,7 +47,7 @@ const parcels = [
   { n: 4824, who: 'James Carter', note: 'Sent back · your team was told', state: 'Came back', tone: 'bad' },
 ]
 ---
-<Base title="Orders and money · Moss" description="Orders taken in the chat, payment links, cash on delivery, couriers and tracking, returns, and courier payouts matched to your orders. Money always waits for you.">
+<Base title="Orders and money · Harbor" description="Orders taken in the chat, payment links, cash on delivery, couriers and tracking, returns, and courier payouts matched to your orders. Money always waits for you.">
   <PageHero label="Orders and money" lead="The AI takes the order in the chat, sends the payment link and answers “where’s my parcel?”. You confirm, ship and approve anything that moves money." more={{ label: 'See how it works', href: '#orders' }}>
     <span slot="title">Orders from the chat,<br /><em>money only with your OK</em></span>
 
@@ -97,7 +97,7 @@ const parcels = [
     </div>
   </PageHero>
 
-  <Feature id="orders" n={1} label="Orders"
+  <Feature id="orders" label="Orders"
     points={[
       { icon: 'shopping-bag', name: 'Placed in the chat', line: 'Prices come from your catalogue. Delivery comes from your own rule.' },
       { icon: 'toggle-right', name: 'You choose who confirms', line: 'Ask me for each one, Auto for orders that fit your Orders skill, or Never.' },
@@ -132,7 +132,7 @@ const parcels = [
     </div>
   </Feature>
 
-  <Feature id="payments" n={2} label="Payments" layout="split"
+  <Feature id="payments" label="Payments" layout="split"
     points={[
       { icon: 'link', name: 'Payment links', line: 'Card, PayPal or a local payment app. Paid online is marked paid by itself.' },
       { icon: 'shield-check', name: 'Screenshots get checked', line: 'Proof waits until you’ve checked your account. A reused reference or wrong amount is flagged.' },
@@ -157,7 +157,7 @@ const parcels = [
     </div>
   </Feature>
 
-  <Feature id="delivery" n={3} label="Delivery" tone="sunk"
+  <Feature id="delivery" label="Delivery" tone="sunk"
     points={[
       { icon: 'truck', name: 'One card to book', line: 'Address, phone, cash to collect and price. Approve, and it’s shipped with its tracking number.' },
       { icon: 'refresh-cw', name: 'Tracked for you', line: 'Delivered is marked by itself. A parcel sent back moves to Came back and your team is told.' },
@@ -197,7 +197,7 @@ const parcels = [
     </div>
   </Feature>
 
-  <Feature id="returns" n={4} label="Returns" layout="split" flip
+  <Feature id="returns" label="Returns" layout="split" flip
     points={[
       { icon: 'book-open', name: 'Your rules, your words', line: 'How many days, what’s final, what swaps are free. No return settings to fill in.' },
       { icon: 'toggle-right', name: 'You set what it may accept', line: 'Ask me for each one, or Auto for returns that fit your rules after a second check.' },
@@ -227,7 +227,7 @@ const parcels = [
     </div>
   </Feature>
 
-  <Feature id="money" n={5} label="Money"
+  <Feature id="money" label="Money"
     points={[
       { icon: 'wallet', name: 'To collect, by who holds it', line: 'Each courier, orders not sent yet and online payments still waiting. The oldest is marked.' },
       { icon: 'receipt', name: 'Payouts matched', line: 'Orders whose amount matches are marked paid when you approve. The rest are left for you.' },

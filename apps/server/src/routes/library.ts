@@ -1,4 +1,4 @@
-import { addFromLibrary, listLibrary } from '@omni/ai'
+import { addFromLibrary, listLibrary } from '@harbor/ai'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

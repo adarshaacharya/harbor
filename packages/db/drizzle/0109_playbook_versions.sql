@@ -12,8 +12,8 @@ CREATE TABLE "playbook_versions" (
 ALTER TABLE "playbook_versions" ADD CONSTRAINT "playbook_versions_shop_id_organizations_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "playbook_versions" ADD CONSTRAINT "playbook_versions_playbook_id_playbooks_id_fk" FOREIGN KEY ("playbook_id") REFERENCES "public"."playbooks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "playbook_versions_playbook_idx" ON "playbook_versions" USING btree ("playbook_id","created_at");--> statement-breakpoint
-SELECT omni_scope_to_shop('playbook_versions');--> statement-breakpoint
-CREATE OR REPLACE FUNCTION omni_keep_playbook_version() RETURNS trigger AS $$
+SELECT harbor_scope_to_shop('playbook_versions');--> statement-breakpoint
+CREATE OR REPLACE FUNCTION harbor_keep_playbook_version() RETURNS trigger AS $$
 BEGIN
   IF TG_OP = 'INSERT' OR NEW.name IS DISTINCT FROM OLD.name OR NEW.trigger IS DISTINCT FROM OLD.trigger
     OR NEW.instructions IS DISTINCT FROM OLD.instructions THEN
@@ -25,10 +25,10 @@ END;
 $$ LANGUAGE plpgsql;--> statement-breakpoint
 DROP TRIGGER IF EXISTS playbooks_keep_version ON playbooks;--> statement-breakpoint
 CREATE TRIGGER playbooks_keep_version AFTER INSERT OR UPDATE ON playbooks
-  FOR EACH ROW EXECUTE FUNCTION omni_keep_playbook_version();--> statement-breakpoint
+  FOR EACH ROW EXECUTE FUNCTION harbor_keep_playbook_version();--> statement-breakpoint
 INSERT INTO playbook_versions (shop_id, playbook_id, name, trigger, instructions, source, created_at)
   SELECT shop_id, id, name, trigger, instructions, source, updated_at FROM playbooks;--> statement-breakpoint
-GRANT SELECT (id, shop_id, playbook_id, name, trigger, instructions, source, created_at) ON public.playbook_versions TO omni_analyst;--> statement-breakpoint
+GRANT SELECT (id, shop_id, playbook_id, name, trigger, instructions, source, created_at) ON public.playbook_versions TO harbor_analyst;--> statement-breakpoint
 DROP POLICY IF EXISTS analyst_read ON public.playbook_versions;--> statement-breakpoint
-CREATE POLICY analyst_read ON public.playbook_versions FOR SELECT TO omni_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
+CREATE POLICY analyst_read ON public.playbook_versions FOR SELECT TO harbor_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
 COMMENT ON TABLE public.playbook_versions IS 'Every saved version of a skill (playbook): its name, when it applies (trigger) and steps (instructions), with who it came from (source: user or ai) and when. The newest per playbook is the current one; playbook_runs created between two versions were answered with the earlier one.';

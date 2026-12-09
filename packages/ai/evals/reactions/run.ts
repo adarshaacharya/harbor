@@ -7,10 +7,10 @@
  * passes a case when every check holds. The made-up rows are removed. Whether a reaction needs an answer at all
  * (❤️ on "Thanks for shopping!") is the Decisions model's call: the triage eval's rx-* cases.
  *
- *   pnpm --filter @omni/ai eval reactions [case-id…]
+ *   pnpm --filter @harbor/ai eval reactions [case-id…]
  */
-import { getWorkspace, inShop } from '@omni/db'
-import { formatMoney } from '@omni/shared'
+import { getWorkspace, inShop } from '@harbor/db'
+import { formatMoney } from '@harbor/shared'
 import { describeReaction } from '../../src/history.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'

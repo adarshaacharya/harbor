@@ -1,4 +1,4 @@
-import { formatMoney, type WorkspaceSettings } from '@omni/shared'
+import { formatMoney, type WorkspaceSettings } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, ExternalLink, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'

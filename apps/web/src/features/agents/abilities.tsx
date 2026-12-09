@@ -1,4 +1,4 @@
-import { type Ability, LIBRARY_SECTIONS, pct } from '@omni/shared'
+import { type Ability, LIBRARY_SECTIONS, pct } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'

@@ -1,4 +1,4 @@
-import { type AiResults, formatMoney } from '@omni/shared'
+import { type AiResults, formatMoney } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
 import { toast } from 'sonner'

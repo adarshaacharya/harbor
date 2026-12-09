@@ -1,4 +1,4 @@
-import type { AgentSummary } from '@omni/shared'
+import type { AgentSummary } from '@harbor/shared'
 import { Link } from '@tanstack/react-router'
 import { Download } from 'lucide-react'
 import { type ReactNode, useState } from 'react'

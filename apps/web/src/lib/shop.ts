@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
  * The shop this browser tab works in. Kept per tab (sessionStorage), so two tabs can be in two shops;
  * every API call and the live connection send it, and the server checks the person belongs to it.
  */
-const KEY = 'omni.shop'
+const KEY = 'harbor.shop'
 const listeners = new Set<() => void>()
 
 function read() {

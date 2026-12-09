@@ -1,4 +1,4 @@
-import type { PostAccount, PostAccountNetwork, PostChannel } from '@omni/shared'
+import type { PostAccount, PostAccountNetwork, PostChannel } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { CircleAlert, CircleCheck, Trash2 } from 'lucide-react'

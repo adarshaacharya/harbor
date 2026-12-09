@@ -1,6 +1,5 @@
-import { zValidator } from '@hono/zod-validator'
-import { draftProductFromPhotos, groupProductPhotos, PhotoError, suggestProductDetails } from '@omni/ai'
-import { activeStore, fetchImages } from '@omni/connectors'
+import { draftProductFromPhotos, groupProductPhotos, PhotoError, suggestProductDetails } from '@harbor/ai'
+import { activeStore, fetchImages } from '@harbor/connectors'
 import {
   and,
   asc,
@@ -29,7 +28,7 @@ import {
   stockHistory,
   syncedVariantIds,
   variantCosts,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   createProductBody,
   importProductsBody,
@@ -41,8 +40,9 @@ import {
   updateProductBody,
   updateVariantBody,
   variantInput,
-} from '@omni/shared'
-import { readUpload, sniffImage } from '@omni/storage'
+} from '@harbor/shared'
+import { readUpload, sniffImage } from '@harbor/storage'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

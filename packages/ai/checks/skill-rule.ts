@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
-import { contacts, conversations, eq, getDb, inArray, inboxes, inShop, messages, playbooks, sql } from '@omni/db'
-import { log } from '@omni/log'
+import { contacts, conversations, eq, getDb, inArray, inboxes, inShop, messages, playbooks, sql } from '@harbor/db'
+import { log } from '@harbor/log'
 import { draftSkillRule, type RuleAnswer } from '../src/skill-rule.ts'
 
 /**
@@ -10,7 +10,7 @@ import { draftSkillRule, type RuleAnswer } from '../src/skill-rule.ts'
  * a fact or an empty rule offers nothing, a long rule is cut to one line, and a failing call offers nothing.
  * Writes skill-rule.report.json.
  *
- *   pnpm --filter @omni/ai check:skill-rule
+ *   pnpm --filter @harbor/ai check:skill-rule
  */
 const results: { check: string; ok: boolean; detail: string }[] = []
 const check = (name: string, ok: boolean, detail = '') => {

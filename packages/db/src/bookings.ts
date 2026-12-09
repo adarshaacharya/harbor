@@ -1,4 +1,4 @@
-import { type BookingItem, type BookingStatus, openSlots } from '@omni/shared'
+import { type BookingItem, type BookingStatus, openSlots } from '@harbor/shared'
 import { and, asc, eq, gt, gte, isNotNull, lt, ne, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { getWorkspace } from './routing.ts'

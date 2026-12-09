@@ -1,4 +1,4 @@
-import type { AgentFileRead, AgentSummary, Playbook, TestChat } from '@omni/shared'
+import type { AgentFileRead, AgentSummary, Playbook, TestChat } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**

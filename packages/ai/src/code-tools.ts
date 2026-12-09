@@ -1,4 +1,3 @@
-import { createTool } from '@mastra/core/tools'
 import {
   and,
   CODE_LIMITS,
@@ -13,9 +12,10 @@ import {
   requestCode,
   requireShopId,
   workspaceSettings,
-} from '@omni/db'
-import { emailConfigured } from '@omni/env'
-import { type CodeSendJob, QUEUES, standardPhone } from '@omni/shared'
+} from '@harbor/db'
+import { emailConfigured } from '@harbor/env'
+import { type CodeSendJob, QUEUES, standardPhone } from '@harbor/shared'
+import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
 import { jobQueue } from './job-queue.ts'
 

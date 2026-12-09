@@ -5,7 +5,7 @@ import {
   type AiToolParam,
   type AiToolTestResult,
   aiToolBody,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'

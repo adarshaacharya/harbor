@@ -1,4 +1,3 @@
-import { createTool } from '@mastra/core/tools'
 import {
   ConnectorProblem,
   findStoreOrder,
@@ -6,7 +5,7 @@ import {
   storeCheckout,
   storeCoupon,
   storeDeliveryZones,
-} from '@omni/connectors'
+} from '@harbor/connectors'
 import {
   addChatLabels,
   addShopEvent,
@@ -70,11 +69,11 @@ import {
   sql,
   stampsFor,
   users,
-} from '@omni/db'
-import { publicUrl } from '@omni/env'
-import { log } from '@omni/log'
-import { PaymentError } from '@omni/payments'
-import { advanceRule, paymentOptions } from '@omni/payments/service'
+} from '@harbor/db'
+import { publicUrl } from '@harbor/env'
+import { log } from '@harbor/log'
+import { PaymentError } from '@harbor/payments'
+import { advanceRule, paymentOptions } from '@harbor/payments/service'
 import {
   cashToCollect,
   describePaymentMethod,
@@ -86,8 +85,9 @@ import {
   phoneProblem,
   productMustHaves,
   variantOptions,
-} from '@omni/shared'
-import { publicLink } from '@omni/storage'
+} from '@harbor/shared'
+import { publicLink } from '@harbor/storage'
+import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
 import { embedQuery } from './embeddings.ts'
 import { beginFollowUp, endFollowUp } from './follow-ups/run.ts'

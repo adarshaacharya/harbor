@@ -7,7 +7,7 @@ import {
   type MarketReport,
   type MarketReportRow,
   type MarketStep,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { format, formatDistanceToNowStrict } from 'date-fns'

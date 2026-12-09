@@ -7,15 +7,15 @@ import {
   onRoutineFire,
   recoverAssistantRuns,
   setJobQueue,
-} from '@omni/ai'
+} from '@harbor/ai'
 import {
   createEmailAdapter,
   createMetaMessagingAdapter,
   createWhatsAppAdapter,
   createWidgetAdapter,
-} from '@omni/channels'
-import { pushOrder, syncCatalog, syncStoreProduct } from '@omni/connectors'
-import { trackAllDeliveries } from '@omni/couriers/service'
+} from '@harbor/channels'
+import { pushOrder, syncCatalog, syncStoreProduct } from '@harbor/connectors'
+import { trackAllDeliveries } from '@harbor/couriers/service'
 import {
   broadcasts,
   catalogSources,
@@ -27,11 +27,11 @@ import {
   ownerQuestions,
   returns,
   shopOf,
-} from '@omni/db'
-import { env } from '@omni/env'
-import { log } from '@omni/log'
-import { checkOpenAttempts } from '@omni/payments/service'
-import { runAllPosts } from '@omni/posts/service'
+} from '@harbor/db'
+import { env } from '@harbor/env'
+import { log } from '@harbor/log'
+import { checkOpenAttempts } from '@harbor/payments/service'
+import { runAllPosts } from '@harbor/posts/service'
 import {
   type AiReplyJob,
   type BroadcastJob,
@@ -49,7 +49,7 @@ import {
   type RoutineRunJob,
   type SendMessageJob,
   type WebhookSendJob,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { PgBoss } from 'pg-boss'
 import { startApprovalExpiry } from './approval-expiry.ts'
 import { processBroadcast } from './broadcast.ts'
@@ -79,7 +79,7 @@ import { checkWhatsAppHealth } from './whatsapp-health.ts'
  * is running.
  */
 export async function openJobQueue() {
-  const boss = new PgBoss({ connectionString: env.DATABASE_URL, application_name: 'omni-worker' })
+  const boss = new PgBoss({ connectionString: env.DATABASE_URL, application_name: 'harbor-worker' })
   boss.on('error', (err) => log.error('[pg-boss]', err))
   await boss.start()
   // The assistant's tools queue jobs through it.
@@ -109,7 +109,7 @@ export async function startWorker({ db, boss }: { db: Db; boss: PgBoss }) {
     if (job) await processInboundEvent(db, boss, adapters, job.data.eventId)
   })
 
-  // Each job runs in the shop its row belongs to (see @omni/db tenant.ts). Several chats get replies at once, one at
+  // Each job runs in the shop its row belongs to (see @harbor/db tenant.ts). Several chats get replies at once, one at
   // a time per chat (join-reply.ts).
   await boss.work<AiReplyJob>(QUEUES.aiReply, { localConcurrency: REPLIES_AT_ONCE }, async ([job]) => {
     const shop = job && (await shopOf(db, conversations, job.data.conversationId))

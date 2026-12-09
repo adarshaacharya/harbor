@@ -1,4 +1,4 @@
-import type { SkillFileRead } from '@omni/shared'
+import type { SkillFileRead } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**

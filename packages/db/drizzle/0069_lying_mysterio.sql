@@ -31,5 +31,5 @@ ALTER TABLE "connector_calls" ADD CONSTRAINT "connector_calls_shop_id_organizati
 ALTER TABLE "connector_calls" ADD CONSTRAINT "connector_calls_connector_id_connectors_id_fk" FOREIGN KEY ("connector_id") REFERENCES "public"."connectors"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "connectors" ADD CONSTRAINT "connectors_shop_id_organizations_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "connector_calls_connector_idx" ON "connector_calls" USING btree ("connector_id","created_at");--> statement-breakpoint
-SELECT omni_scope_to_shop('connectors');--> statement-breakpoint
-SELECT omni_scope_to_shop('connector_calls');
+SELECT harbor_scope_to_shop('connectors');--> statement-breakpoint
+SELECT harbor_scope_to_shop('connector_calls');

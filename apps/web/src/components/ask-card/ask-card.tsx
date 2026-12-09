@@ -1,4 +1,4 @@
-import type { AskRisk, AskUndo } from '@omni/shared'
+import type { AskRisk, AskUndo } from '@harbor/shared'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { AlertTriangle, Ban, Check, Clock, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'

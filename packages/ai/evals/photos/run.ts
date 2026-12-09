@@ -8,15 +8,15 @@
  *   does, in its own experiment. Nothing is saved.
  * An inline task (a photo reading needs the photo's bytes and a model, which a dataset doesn't hold).
  *
- *   pnpm --filter @omni/ai eval photos                         every saved photo model, and the drafts
- *   pnpm --filter @omni/ai eval photos <provider/model …>      only these models (reading only)
- *   pnpm --filter @omni/ai eval photos [provider/model …] <case-id …>   only these cases
+ *   pnpm --filter @harbor/ai eval photos                         every saved photo model, and the drafts
+ *   pnpm --filter @harbor/ai eval photos <provider/model …>      only these models (reading only)
+ *   pnpm --filter @harbor/ai eval photos [provider/model …] <case-id …>   only these cases
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { decryptSecret, getAiSettings, getDb, inShop, photoKeyOf, products, sql } from '@omni/db'
-import { PHOTO_PROVIDERS, type PhotoProviderId } from '@omni/shared'
-import { readUpload, sniffImage } from '@omni/storage'
+import { decryptSecret, getAiSettings, getDb, inShop, photoKeyOf, products, sql } from '@harbor/db'
+import { PHOTO_PROVIDERS, type PhotoProviderId } from '@harbor/shared'
+import { readUpload, sniffImage } from '@harbor/storage'
 import { draftProductFromPhotos, groupProductPhotos } from '../../src/index.ts'
 import { readPhotoWith } from '../../src/photos.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'

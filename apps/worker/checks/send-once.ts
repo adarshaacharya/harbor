@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs'
-import type { ChannelAdapter } from '@omni/channels'
-import { contactIdentities, contacts, conversations, eq, getDb, inboxes, inShop, messages, sql } from '@omni/db'
-import { log } from '@omni/log'
-import { deleteUpload, saveUpload } from '@omni/storage'
+import type { ChannelAdapter } from '@harbor/channels'
+import { contactIdentities, contacts, conversations, eq, getDb, inboxes, inShop, messages, sql } from '@harbor/db'
+import { log } from '@harbor/log'
+import { deleteUpload, saveUpload } from '@harbor/storage'
 import { processSend } from '../src/reply.ts'
 
 /**
@@ -11,7 +11,7 @@ import { processSend } from '../src/reply.ts'
  * a send whose last save failed after every part went out sends nothing more; a template is sent once.
  * Writes what it saw to send-once.report.json.
  *
- *   pnpm --filter @omni/worker check:send
+ *   pnpm --filter @harbor/worker check:send
  */
 const delivered: string[] = []
 let failOn: string | null = null

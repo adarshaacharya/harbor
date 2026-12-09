@@ -1,4 +1,4 @@
-import type { ShopTax } from '@omni/shared'
+import type { ShopTax } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'

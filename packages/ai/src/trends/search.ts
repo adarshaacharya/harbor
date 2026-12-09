@@ -1,7 +1,7 @@
+import { type AiSettingsRow, getAiSettingsCached, getDb } from '@harbor/db'
 import type { TracingContext } from '@mastra/core/observability'
 import type { RequestContext } from '@mastra/core/request-context'
 import { webFetchTool } from '@mastra/core/tools'
-import { type AiSettingsRow, getAiSettingsCached, getDb } from '@omni/db'
 import { getMastra } from '../index.ts'
 
 /** One web result: where, what it's called, a line from it, and when it was published if the search says. */

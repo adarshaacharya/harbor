@@ -10,10 +10,10 @@
  * and records each reply and the shop's state; `owner-steps-right` scores them against the case's expectations
  * (expect.ts). Afterwards everything is put back. Needs the sandbox running (plans, payouts, photos).
  *
- *   pnpm --filter @omni/ai eval owner-approvals              every case
- *   pnpm --filter @omni/ai eval owner-approvals <case-id…>   only these (cheap check of a change)
+ *   pnpm --filter @harbor/ai eval owner-approvals              every case
+ *   pnpm --filter @harbor/ai eval owner-approvals <case-id…>   only these (cheap check of a change)
  */
-import { eq, getDb, inShop, members, sql, users } from '@omni/db'
+import { eq, getDb, inShop, members, sql, users } from '@harbor/db'
 import { agentNote, answerShopAssistant, askShopAssistant, forgetAssistantChat, proposeSetup } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { addRoutineFromTemplate, runRoutine } from '../../src/routines/run.ts'

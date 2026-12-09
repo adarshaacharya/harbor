@@ -4,7 +4,7 @@ import {
   type BroadcastGroup,
   type CustomerFieldItem,
   type matchAudience,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Plus, X } from 'lucide-react'
 import type { z } from 'zod'

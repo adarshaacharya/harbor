@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator'
-import { recordFeedback } from '@omni/ai'
+import { recordFeedback } from '@harbor/ai'
 import {
   and,
   chatReviews,
@@ -13,7 +12,7 @@ import {
   lte,
   messages,
   sql,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   type ChatIssueKind,
   type ChatReview,
@@ -22,7 +21,8 @@ import {
   type InspectorReport,
   type QualitySummary,
   reviewVerdictBody,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

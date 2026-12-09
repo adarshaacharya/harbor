@@ -1,7 +1,7 @@
+import { getAiSettingsCached, getDb } from '@harbor/db'
 import { Agent, type ToolsInput } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import { webSearchTool } from '@mastra/core/tools'
-import { getAiSettingsCached, getDb } from '@omni/db'
 import { resolveModel } from '../model.ts'
 
 let modelOverride: MastraModelConfig | null = null

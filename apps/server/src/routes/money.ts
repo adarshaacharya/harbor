@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator'
-import { remindToPay } from '@omni/ai'
+import { remindToPay } from '@harbor/ai'
 import {
   addExpense,
   customersOwing,
@@ -12,8 +11,9 @@ import {
   moneyOverview,
   ordersToCollect,
   PurchaseOrderError,
-} from '@omni/db'
-import { csvCell, expenseBody, MONEY_PERIODS, type MoneyPeriodKey } from '@omni/shared'
+} from '@harbor/db'
+import { csvCell, expenseBody, MONEY_PERIODS, type MoneyPeriodKey } from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

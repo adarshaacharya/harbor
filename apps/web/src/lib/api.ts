@@ -257,7 +257,7 @@ import type {
   WooConnectBody,
   WorkspaceSettings,
   webhookSettingsBody,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { infiniteQueryOptions, keepPreviousData, type QueryClient, queryOptions } from '@tanstack/react-query'
 import type { UIMessage } from 'ai'
 import type { z } from 'zod'

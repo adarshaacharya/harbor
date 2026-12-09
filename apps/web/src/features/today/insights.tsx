@@ -1,4 +1,4 @@
-import type { CustomerThemes, TodayData, UnmetDemand } from '@omni/shared'
+import type { CustomerThemes, TodayData, UnmetDemand } from '@harbor/shared'
 import { format } from 'date-fns'
 
 const heading = 'text-[11px] font-semibold tracking-[0.04em] text-muted-foreground uppercase'

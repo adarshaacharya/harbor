@@ -1,6 +1,6 @@
 # Deploy to Fly.io: the web app and worker as one machine, with a volume for uploaded files.
 # See the docs: Self-hosting → Hosted platforms.
-app = "omnichannel"
+app = "harbor"
 primary_region = "sin"
 
 [build]

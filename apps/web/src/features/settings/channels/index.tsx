@@ -5,7 +5,7 @@ import {
   type InboxItem,
   type MetaInboxPublic,
   WHATSAPP_QUALITY,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Copy, ExternalLink, type LucideIcon, Mail, MessageCircle, Pencil } from 'lucide-react'

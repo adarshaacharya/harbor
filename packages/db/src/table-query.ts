@@ -1,10 +1,10 @@
-import type { TableQuery } from '@omni/shared'
+import type { TableQuery } from '@harbor/shared'
 import { and, type SQL, type SQLWrapper, sql } from 'drizzle-orm'
 
 /**
  * Server-side tables: each list declares which columns can be filtered and sorted, as SQL, and the browser's
  * query becomes one WHERE and ORDER BY. Unknown columns, wrong operators and unreadable values are skipped, never
- * an error. Idea from the team's Venrex dashboard; written for our query shape (see `tableQuery` in @omni/shared).
+ * an error. Idea from the team's Venrex dashboard; written for our query shape (see `tableQuery` in @harbor/shared).
  */
 /** `tags` is a text[] column (labels, channels): "any of" means it shares at least one value. */
 export type FilterField = { variant: 'text' | 'number' | 'date' | 'select' | 'tags'; sql: SQLWrapper }

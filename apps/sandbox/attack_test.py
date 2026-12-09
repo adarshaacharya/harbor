@@ -1,6 +1,6 @@
 """
 Attacks the sandbox from a second container on its private network and fails on anything that gets through.
-Run with: pnpm --filter @omni/sandbox test:attacks (builds the image and starts it as docker-compose.yml does).
+Run with: pnpm --filter @harbor/sandbox test:attacks (builds the image and starts it as docker-compose.yml does).
 """
 
 import base64
@@ -10,7 +10,7 @@ import sys
 import urllib.request
 
 TOKEN = os.environ["T"]
-BASE = "http://omni-sbx-attack:8000"
+BASE = "http://harbor-sbx-attack:8000"
 failures = []
 
 

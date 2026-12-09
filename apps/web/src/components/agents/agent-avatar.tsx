@@ -1,4 +1,4 @@
-import type { AgentIcon as AgentIconName } from '@omni/shared'
+import type { AgentIcon as AgentIconName } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import {
   BookOpen,

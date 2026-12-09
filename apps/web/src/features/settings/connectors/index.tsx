@@ -1,4 +1,4 @@
-import { type AiTool, COURIER_INFO, type ConnectorItem } from '@omni/shared'
+import { type AiTool, COURIER_INFO, type ConnectorItem } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'

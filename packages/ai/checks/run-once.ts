@@ -1,5 +1,4 @@
 import { writeFileSync } from 'node:fs'
-import { RequestContext } from '@mastra/core/request-context'
 import {
   aiActivity,
   and,
@@ -13,8 +12,9 @@ import {
   notifications,
   sql,
   toolRuns,
-} from '@omni/db'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { RequestContext } from '@mastra/core/request-context'
 import { runOnce } from '../src/run-once.ts'
 import { addNoteTool, handoverTool } from '../src/tools.ts'
 
@@ -24,7 +24,7 @@ import { addNoteTool, handoverTool } from '../src/tools.ts'
  * handover; a new message (a new key) or different inputs act again; an action that threw may run again; one that
  * was started and never finished isn't repeated. Writes what it saw to run-once.report.json.
  *
- *   pnpm --filter @omni/ai check:run-once
+ *   pnpm --filter @harbor/ai check:run-once
  */
 const results: { check: string; ok: boolean; detail: string }[] = []
 const check = (name: string, ok: boolean, detail = '') => {

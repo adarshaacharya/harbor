@@ -1,4 +1,4 @@
-import type { MetaChannel, MetaInboxConfig } from '@omni/shared'
+import type { MetaChannel, MetaInboxConfig } from '@harbor/shared'
 import { and, eq } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { inboxes } from './schema.ts'

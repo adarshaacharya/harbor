@@ -2,7 +2,7 @@
  * The alert when the AI itself keeps failing. Ways it could go wrong: it fires on one or two failures (noise), it
  * never fires, or it fires again on every failure after (a flood). Three in 30 minutes tell the owners once.
  */
-import { aiActivity, alertIfAiFailing, conversations, getDb, inArray, notifications, sql } from '@omni/db'
+import { aiActivity, alertIfAiFailing, conversations, getDb, inArray, notifications, sql } from '@harbor/db'
 import { expect, it } from 'vitest'
 import { inDevShop } from './shop.ts'
 

@@ -1,4 +1,4 @@
-import { correctionBody } from '@omni/shared'
+import { correctionBody } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { submitWith, useAppForm } from '@/components/form'

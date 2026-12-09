@@ -14,8 +14,8 @@ CREATE TABLE "sale_pages" (
 --> statement-breakpoint
 ALTER TABLE "sale_pages" ADD CONSTRAINT "sale_pages_shop_id_organizations_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "sale_pages_slug_uq" ON "sale_pages" USING btree ("shop_id","slug");--> statement-breakpoint
-SELECT omni_scope_to_shop('sale_pages');--> statement-breakpoint
-GRANT SELECT ON public.sale_pages TO omni_analyst;--> statement-breakpoint
+SELECT harbor_scope_to_shop('sale_pages');--> statement-breakpoint
+GRANT SELECT ON public.sale_pages TO harbor_analyst;--> statement-breakpoint
 DROP POLICY IF EXISTS analyst_read ON public.sale_pages;--> statement-breakpoint
-CREATE POLICY analyst_read ON public.sale_pages FOR SELECT TO omni_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
+CREATE POLICY analyst_read ON public.sale_pages FOR SELECT TO harbor_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
 COMMENT ON TABLE public.sale_pages IS 'Sale pages at /s/<shop>/sale/<slug>: a title, intro, the products shown (product_ids, products.id in order), an optional discount code (discount_codes.code) shown on the page, ends_at after which it says the sale has ended, and opens (visits, bots not counted). Orders with that discount code (orders.discount_code) are the page''s sales.';

@@ -1,4 +1,4 @@
-import { catalogSources, type Db, decryptSecret, eq } from '@omni/db'
+import { catalogSources, type Db, decryptSecret, eq } from '@harbor/db'
 import { ConnectorProblem } from './errors.ts'
 import type { ShopifyStore } from './shopify/api.ts'
 import { shopifyCheckout, shopifyCoupon } from './shopify/checkout.ts'

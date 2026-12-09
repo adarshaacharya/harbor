@@ -1,4 +1,4 @@
-import type { AgentSummary } from '@omni/shared'
+import type { AgentSummary } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { useState } from 'react'

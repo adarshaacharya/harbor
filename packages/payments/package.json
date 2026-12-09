@@ -1,5 +1,5 @@
 {
-  "name": "@omni/payments",
+  "name": "@harbor/payments",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -15,11 +15,11 @@
     "check:preorder-deposit": "tsx --env-file-if-exists=../../.env checks/preorder-deposit.ts"
   },
   "dependencies": {
-    "@omni/db": "workspace:*",
-    "@omni/env": "workspace:*",
-    "@omni/http": "workspace:*",
-    "@omni/log": "workspace:*",
-    "@omni/shared": "workspace:*",
+    "@harbor/db": "workspace:*",
+    "@harbor/env": "workspace:*",
+    "@harbor/http": "workspace:*",
+    "@harbor/log": "workspace:*",
+    "@harbor/shared": "workspace:*",
     "effect": "^4.1.2"
   },
   "devDependencies": {

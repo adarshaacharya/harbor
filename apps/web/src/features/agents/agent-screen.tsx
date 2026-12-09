@@ -1,4 +1,4 @@
-import { type AgentSummary, formatUsd, type Playbook } from '@omni/shared'
+import { type AgentSummary, formatUsd, type Playbook } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'

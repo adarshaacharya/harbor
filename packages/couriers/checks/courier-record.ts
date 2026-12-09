@@ -4,12 +4,12 @@
  * deliver, the order's town once enough parcels settled there (any spelling of it), all areas otherwise, parcels
  * older than six months left out, and another shop's parcels never counted. Writes courier-record.report.json.
  *
- *   pnpm --filter @omni/couriers check:courier-record
+ *   pnpm --filter @harbor/couriers check:courier-record
  */
 
 import { writeFileSync } from 'node:fs'
-import { contacts, eq, getDb, inArray, inShop, orders, sql } from '@omni/db'
-import { log } from '@omni/log'
+import { contacts, eq, getDb, inArray, inShop, orders, sql } from '@harbor/db'
+import { log } from '@harbor/log'
 import { courierRecord, recordLine } from '../src/record.ts'
 
 const results: { check: string; ok: boolean; detail: string }[] = []

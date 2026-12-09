@@ -5,9 +5,9 @@
  * chat (nothing is sent) and looks up the alert it set; the `reply-checks` gate passes a case when every check holds.
  * The stock is put back and the made-up chats removed. (find-askers is a plain test: tests/alerts.test.ts.)
  *
- *   pnpm --filter @omni/ai eval alerts [case-id…]
+ *   pnpm --filter @harbor/ai eval alerts [case-id…]
  */
-import { eq, goals, inShop, products, productVariants, sql } from '@omni/db'
+import { eq, goals, inShop, products, productVariants, sql } from '@harbor/db'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { type Checked, describeRun, type ReplyRun, replyChecksScorer } from '../reply-checks.ts'

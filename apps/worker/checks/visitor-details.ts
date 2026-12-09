@@ -4,14 +4,14 @@
  * visitor's name and phone are kept, the phone in the shop's standard form; an email goes to the email; given again
  * later, details fill only what the profile lacks and never overwrite. Writes visitor-details.report.json.
  *
- *   pnpm --filter @omni/worker check:visitor-details
+ *   pnpm --filter @harbor/worker check:visitor-details
  */
 import { randomUUID } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
-import { createWidgetAdapter } from '@omni/channels'
-import { contactIdentities, contacts, eq, getDb, inShop, sql, webhookEvents } from '@omni/db'
-import { log } from '@omni/log'
-import type { WidgetInboundPayload } from '@omni/shared'
+import { createWidgetAdapter } from '@harbor/channels'
+import { contactIdentities, contacts, eq, getDb, inShop, sql, webhookEvents } from '@harbor/db'
+import { log } from '@harbor/log'
+import type { WidgetInboundPayload } from '@harbor/shared'
 import type { PgBoss } from 'pg-boss'
 import { processInboundEvent } from '../src/inbound.ts'
 

@@ -1,4 +1,4 @@
-import type { CatalogSyncRun } from '@omni/shared'
+import type { CatalogSyncRun } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { format, formatDistanceStrict, formatDistanceToNowStrict } from 'date-fns'
 import { ChevronRight, TriangleAlert } from 'lucide-react'

@@ -1,7 +1,7 @@
-import { rememberChat, reviewChat } from '@omni/ai'
-import { aiLimitCached, aiModelReady, askRating, type Db, getAiSettingsCached, inShop } from '@omni/db'
-import { log } from '@omni/log'
-import type { ChatEventJob, ShopEventType } from '@omni/shared'
+import { rememberChat, reviewChat } from '@harbor/ai'
+import { aiLimitCached, aiModelReady, askRating, type Db, getAiSettingsCached, inShop } from '@harbor/db'
+import { log } from '@harbor/log'
+import type { ChatEventJob, ShopEventType } from '@harbor/shared'
 import type { PgBoss } from 'pg-boss'
 
 /**

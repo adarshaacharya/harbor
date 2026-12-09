@@ -1,4 +1,4 @@
-import type { InspectorFixes, Learning } from '@omni/shared'
+import type { InspectorFixes, Learning } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'

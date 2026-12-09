@@ -1,5 +1,5 @@
-import { type catalogSources, decryptSecret } from '@omni/db'
-import { MAX_SYNC_PRODUCTS, parseCsv, readProductRows, type SheetPreview } from '@omni/shared'
+import { type catalogSources, decryptSecret } from '@harbor/db'
+import { MAX_SYNC_PRODUCTS, parseCsv, readProductRows, type SheetPreview } from '@harbor/shared'
 import { ConnectorProblem } from '../errors.ts'
 import { fetchSheetLink } from '../sheet-link.ts'
 import { getSpreadsheet, readTab } from './api.ts'

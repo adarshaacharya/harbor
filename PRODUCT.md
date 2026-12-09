@@ -31,14 +31,14 @@ One inbox for every customer chat, with an AI agent that actually sells: it answ
 ## Capabilities and Constraints
 
 - Built: unified inbox, live updates, AI on/off per conversation, customer memory panel, products with variants and stock, orders with approval, website chat widget, WhatsApp Cloud API adapter, sign-in with admin/agent roles, team management.
-- Planned: the standard feature set of established omnichannel inboxes, e.g. assignment, canned replies, private notes, contacts, broadcasts, knowledge base, reports.
+- Planned: the standard feature set of established multi-channel inboxes, e.g. assignment, canned replies, private notes, contacts, broadcasts, knowledge base, reports.
 - Stack: Vite React SPA with TanStack Router/Query, shadcn/ui on Radix, Tailwind v4, Hono server, Postgres, Mastra. Only free, MIT-compatible UI libraries.
 - Interface language: English only. Customer-facing message content is multilingual.
-- Final product name is undecided; "Omnichannel" is the working name.
+- Product name: Harbor (getharbor.fyi). Repo, Docker image and everything else: harbor; getharbor.fyi is only the domain.
 
 ## Brand Commitments
 
-- Working name "Omnichannel"; a global, non-Nepali final name will come later.
+- Name: Harbor, a platform name (the place where every channel comes in). Always written "Harbor"; "open source" goes in the tagline, not the name.
 - Current theme: Warm Coral primary (#D4441F light, #F2734F dark), Manrope. Kept until a redesign replaces it.
 - The user's binding direction: standard features, nothing fancy, but really, really good UI; UI quality is the top priority. Not a generic shadcn template look.
 

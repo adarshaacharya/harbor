@@ -1,4 +1,4 @@
-import { attachmentLabel } from '@omni/shared'
+import { attachmentLabel } from '@harbor/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
@@ -21,7 +21,7 @@ export function LiveAlerts() {
   const { data: workspace } = useQuery(workspaceQuery)
 
   const unread = counts?.unread ?? 0
-  const shop = workspace?.name ?? 'Omnichannel'
+  const shop = workspace?.name ?? 'Harbor'
   useEffect(() => {
     document.title = unread > 0 ? `(${unread > 99 ? '99+' : unread}) ${shop}` : shop
   }, [unread, shop])

@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator'
-import { beginFollowUp, endFollowUp, explainTrace } from '@omni/ai'
+import { beginFollowUp, endFollowUp, explainTrace } from '@harbor/ai'
 import {
   and,
   contacts,
@@ -14,8 +13,9 @@ import {
   orders,
   routines,
   sql,
-} from '@omni/db'
-import { createGoalBody, type GoalEventItem, type GoalItem, type GoalStatus } from '@omni/shared'
+} from '@harbor/db'
+import { createGoalBody, type GoalEventItem, type GoalItem, type GoalStatus } from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

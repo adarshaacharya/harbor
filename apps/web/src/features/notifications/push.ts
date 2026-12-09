@@ -1,4 +1,4 @@
-import type { PushSubscriptionBody } from '@omni/shared'
+import type { PushSubscriptionBody } from '@harbor/shared'
 import { setNotificationPrefs } from './prefs'
 
 /** Web Push needs a service worker and the Push API; iPhones only offer it once the app is on the home screen. */

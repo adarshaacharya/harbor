@@ -5,9 +5,9 @@
  * `agentNote.tidy` on a throwaway agent's note (an inline task), scored by `memory-tidy-checks` (the share passed).
  * Real model calls on the dev shop; the notes are emptied afterwards.
  *
- *   pnpm --filter @omni/ai eval memory-tidy [case-id…]
+ *   pnpm --filter @harbor/ai eval memory-tidy [case-id…]
  */
-import { getDb, inShop, sql } from '@omni/db'
+import { getDb, inShop, sql } from '@harbor/db'
 import { agentNote } from '../../src/index.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { namedChecksScorer } from '../named-checks.ts'

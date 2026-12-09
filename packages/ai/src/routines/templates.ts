@@ -1,4 +1,4 @@
-import type { RoutineTemplate } from '@omni/shared'
+import type { RoutineTemplate } from '@harbor/shared'
 
 /**
  * The routine gallery. Each entry is plain data: adding one copies it into the shop as an ordinary routine the

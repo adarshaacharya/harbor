@@ -1,5 +1,5 @@
+import { and, askOwner, eq, getDb, goals, searchProducts } from '@harbor/db'
 import { createTool } from '@mastra/core/tools'
-import { and, askOwner, eq, getDb, goals, searchProducts } from '@omni/db'
 import { z } from 'zod'
 import { endFollowUp } from './follow-ups/run.ts'
 import { restockRoutine, startRequestFollowUp, startRestockFollowUp } from './routines/follow-up.ts'

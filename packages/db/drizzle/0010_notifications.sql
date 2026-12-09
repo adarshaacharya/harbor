@@ -19,10 +19,10 @@ ALTER TABLE "notifications" ADD CONSTRAINT "notifications_actor_user_id_users_id
 CREATE INDEX "notifications_user_created_idx" ON "notifications" USING btree ("user_id","created_at");--> statement-breakpoint
 -- Notifications join the live feed (with their owner, so only that teammate refetches), and
 -- message events carry the sender type so browsers can alert on new customer messages.
-CREATE OR REPLACE FUNCTION omni_notify_change() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION harbor_notify_change() RETURNS trigger AS $$
 BEGIN
   PERFORM pg_notify(
-    'omni_events',
+    'harbor_events',
     json_build_object(
       'table', TG_TABLE_NAME,
       'op', lower(TG_OP),
@@ -42,4 +42,4 @@ END;
 $$ LANGUAGE plpgsql;
 --> statement-breakpoint
 CREATE TRIGGER notifications_notify AFTER INSERT OR UPDATE ON notifications
-  FOR EACH ROW EXECUTE FUNCTION omni_notify_change();
+  FOR EACH ROW EXECUTE FUNCTION harbor_notify_change();

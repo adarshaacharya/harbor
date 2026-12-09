@@ -1,4 +1,4 @@
-import type { ArtifactDefinition } from '@omni/shared'
+import type { ArtifactDefinition } from '@harbor/shared'
 
 /**
  * Ready-made artifacts for the Library: starting points built from the same blocks a shop's own artifacts use. When

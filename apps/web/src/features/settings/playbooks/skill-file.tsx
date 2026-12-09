@@ -1,4 +1,4 @@
-import type { SkillFile, SkillFileFlag, SkillFileRead } from '@omni/shared'
+import type { SkillFile, SkillFileFlag, SkillFileRead } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { FileUp } from 'lucide-react'

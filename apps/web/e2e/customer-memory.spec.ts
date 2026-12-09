@@ -1,4 +1,4 @@
-import type { ConversationListItem, CustomerProfile } from '@omni/shared'
+import type { ConversationListItem, CustomerProfile } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 const API = 'http://localhost:3100'

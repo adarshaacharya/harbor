@@ -6,14 +6,14 @@ description: Every setting in .env, what it does and whether you need it.
 These live in `.env` (or your host’s variables) and apply to the whole install. The app checks them when it starts and says exactly what is missing. Anything one shop sets up (AI keys, channels, payments) is entered in that shop’s Settings instead, never here.
 
 :::note
-This page is generated from `.env.example`. Run `pnpm --filter @omni/docs gen:settings` after changing that file.
+This page is generated from `.env.example`. Run `pnpm --filter @harbor/docs gen:settings` after changing that file.
 :::
 
 ## Required
 
 | Setting | What it does | Example or default |
 | --- | --- | --- |
-| `DATABASE_URL` | The Postgres database (with the pgvector extension). | `postgres://omni:omni@localhost:5432/omni` |
+| `DATABASE_URL` | The Postgres database (with the pgvector extension). | `postgres://harbor:harbor@localhost:5432/harbor` |
 | `PUBLIC_URL` | The address people open, e.g. https://inbox.example.com. On Render, Railway and Fly it can be left out: the app uses the address the platform gives it. | `http://localhost:3000` |
 | `BETTER_AUTH_SECRET` | Signs sign-in sessions. Make one with: openssl rand -base64 32 | — |
 | `ENCRYPTION_KEY` | Encrypts saved keys and tokens. Keep it safe: without it, saved keys cannot be read. Make one with: openssl rand -base64 32 | — |
@@ -64,7 +64,7 @@ This page is generated from `.env.example`. Run `pnpm --filter @omni/docs gen:se
 | `PORT` | The port the server listens on. | `3000` |
 | `TRUST_PROXY` | true behind a reverse proxy or Cloudflare Tunnel, so rate limits use the real client IP | `false` |
 | `ALLOW_SIGNUP` | true lets anyone sign up and start their own shop (a hosted install) | `false` |
-| `DB_PASSWORD` | Docker Compose only: the database password | `omni` |
+| `DB_PASSWORD` | Docker Compose only: the database password | `harbor` |
 | `APP_VERSION` | Docker Compose only: the version to run, as an image tag, e.g. sha-2c143bb (default: latest, the newest) | `latest` |
 | `DOMAIN` | Docker Compose only: HTTPS for your domain, set up by itself. Set these three, PUBLIC_URL to https://<domain> and TRUST_PROXY to true. | `shop.example.com` |
 | `COMPOSE_PROFILES` |   | `https` |
@@ -78,5 +78,5 @@ This page is generated from `.env.example`. Run `pnpm --filter @omni/docs gen:se
 | `AI_LOG_DAYS` | Days of AI logs kept (what the AI did, step by step); older ones are cleared nightly | `14` |
 | `AI_LOG_DATABASE_URL` | A separate Postgres for AI logs on a busy install (default: the main database) |  |
 | `PUSH_CONTACT` | Contact address push services may use (default: first admin) |  |
-| `ENCRYPTION_KEYS_OLD` | Changing ENCRYPTION_KEY: put the old one here (comma-separated), run pnpm --filter @omni/db secrets:rotate, then remove it. |  |
+| `ENCRYPTION_KEYS_OLD` | Changing ENCRYPTION_KEY: put the old one here (comma-separated), run pnpm --filter @harbor/db secrets:rotate, then remove it. |  |
 | `META_GRAPH_VERSION` | The Meta Graph API version the channels call. | `v25.0` |

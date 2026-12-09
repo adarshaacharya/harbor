@@ -1,4 +1,4 @@
-import { ONBOARDING_STEPS } from '@omni/shared'
+import { ONBOARDING_STEPS } from '@harbor/shared'
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Onboarding } from '@/features/onboarding'

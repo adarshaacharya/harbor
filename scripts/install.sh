@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the app on a server or a computer that has Docker, in one command:
 #
-#   curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh
 #
 # It downloads the ready-built images of the newest code (nothing is built here), makes the settings file with its secrets, starts
 # everything and prints the address to open. Safe to run again. Read it before you run it.
@@ -10,7 +10,7 @@
 #                     http://… is used as it is. Without it, the installer asks.
 #   --email <email>   your email: only it can create the owner account. Without it, the installer asks.
 #   --version <id>    run an earlier version instead of the newest: a commit id from GitHub, e.g. 2c143bb
-#   --dir <folder>    where to install (default ~/omnichannel)
+#   --dir <folder>    where to install (default ~/harbor)
 #   --no-start        get everything ready but don't start it
 #   --upgrade         back up, then move this install to the newest version (or --version)
 #   --backup          save the database, the files and .env into backups/
@@ -19,8 +19,8 @@
 #   --doctor          check what is and isn't working, and what to do about it
 set -eu
 
-REPO=adarshaacharya/omnichannel
-DIR=${INSTALL_DIR:-$HOME/omnichannel}
+REPO=adarshaacharya/harbor
+DIR=${INSTALL_DIR:-$HOME/harbor}
 VERSION= URL= EMAIL= FROM= MODE=install START=true SURE=false
 
 while [ $# -gt 0 ]; do
@@ -68,7 +68,7 @@ backup() {
   chmod 700 backups
   stamp=$(date +%Y-%m-%d-%H%M%S)
   if [ -n "$(docker compose ps -q db 2>/dev/null)" ]; then
-    docker compose exec -T db pg_dump -U omni omni | gzip >"backups/database-$stamp.sql.gz"
+    docker compose exec -T db pg_dump -U harbor harbor | gzip >"backups/database-$stamp.sql.gz"
     say "Saved the database to backups/database-$stamp.sql.gz"
   else
     say "The database isn't running, so it wasn't saved."
@@ -98,9 +98,9 @@ restore() {
   fi
   docker compose up -d --wait --no-build db
   docker compose stop app worker
-  docker compose exec -T db psql -q -U omni -d postgres -v ON_ERROR_STOP=1 \
-    -c 'drop database if exists omni with (force)' -c 'create database omni owner omni'
-  gunzip -c "backups/database-$stamp.sql.gz" | docker compose exec -T db psql -q -U omni -d omni -v ON_ERROR_STOP=1 >/dev/null
+  docker compose exec -T db psql -q -U harbor -d postgres -v ON_ERROR_STOP=1 \
+    -c 'drop database if exists harbor with (force)' -c 'create database harbor owner harbor'
+  gunzip -c "backups/database-$stamp.sql.gz" | docker compose exec -T db psql -q -U harbor -d harbor -v ON_ERROR_STOP=1 >/dev/null
   say "Put the database back."
   if [ -f "backups/files-$stamp.tar.gz" ] && tar -tzf "backups/files-$stamp.tar.gz" | grep -q '^data/uploads'; then
     rm -rf data/uploads

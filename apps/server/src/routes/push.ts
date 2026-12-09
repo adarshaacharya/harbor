@@ -1,6 +1,6 @@
+import { and, type Db, eq, pushSubscriptions } from '@harbor/db'
+import { pushSubscriptionBody } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
-import { and, type Db, eq, pushSubscriptions } from '@omni/db'
-import { pushSubscriptionBody } from '@omni/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

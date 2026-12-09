@@ -3,16 +3,16 @@
  * against the shop's chat model, on the labelled chats in cases.jsonl. Runs as Mastra dataset experiments
  * (evals/mastra.ts), so every run is kept in Postgres with its scores and shows in Studio.
  *
- *   pnpm --filter @omni/ai eval triage            both models
- *   pnpm --filter @omni/ai eval triage jev        only Jev
- *   pnpm --filter @omni/ai eval triage decide     the live decisions on the shop's own model (no TypeSafe key)
+ *   pnpm --filter @harbor/ai eval triage            both models
+ *   pnpm --filter @harbor/ai eval triage jev        only Jev
+ *   pnpm --filter @harbor/ai eval triage decide     the live decisions on the shop's own model (no TypeSafe key)
  */
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { getAiSettings, getDb, inShop, sql } from '@harbor/db'
+import type { BuyingIntent } from '@harbor/shared'
 import { createScorer } from '@mastra/core/evals'
-import { getAiSettings, getDb, inShop, sql } from '@omni/db'
-import type { BuyingIntent } from '@omni/shared'
 import { z } from 'zod'
 import { decideWithChatModel } from '../../src/triage/chat-model.ts'
 import { checksKeyOf, decideWithJev, type JevRoute, jevAccessOf } from '../../src/triage/jev.ts'

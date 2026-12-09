@@ -1,5 +1,5 @@
-import { log } from '@omni/log'
-import { REALTIME_CHANNEL, type RealtimeEvent } from '@omni/shared'
+import { log } from '@harbor/log'
+import { REALTIME_CHANNEL, type RealtimeEvent } from '@harbor/shared'
 import type { WSContext } from 'hono/ws'
 import pg from 'pg'
 

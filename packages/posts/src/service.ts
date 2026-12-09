@@ -27,9 +27,9 @@ import {
   telegramBots,
   telegramChannels,
   users,
-} from '@omni/db'
-import { env } from '@omni/env'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { env } from '@harbor/env'
+import { log } from '@harbor/log'
 import {
   captionFor,
   type Post,
@@ -40,8 +40,8 @@ import {
   type PostResult,
   postProblems,
   wrongCaptionPrices,
-} from '@omni/shared'
-import { publicLink, readUpload } from '@omni/storage'
+} from '@harbor/shared'
+import { publicLink, readUpload } from '@harbor/storage'
 import {
   facebookPage,
   instagramAccount,

@@ -1,4 +1,4 @@
-import type { AudienceCondition, BroadcastAudience, ContactSegment } from '@omni/shared'
+import type { AudienceCondition, BroadcastAudience, ContactSegment } from '@harbor/shared'
 import { and, eq, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { contactIdentities, contacts } from './schema.ts'

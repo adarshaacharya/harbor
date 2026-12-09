@@ -1,4 +1,4 @@
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 
 /**
  * Checks the post flow on the dev database against a fake Meta: an AI post waits and isn't sent until approved,
@@ -8,7 +8,7 @@ import { log } from '@omni/log'
  * bot made an admin of it adds it as an account, a post goes out there through a fake Telegram, and removing the
  * bot takes the account away. Its channels and posts are removed afterwards.
  *
- *   pnpm --filter @omni/posts check:flow
+ *   pnpm --filter @harbor/posts check:flow
  */
 let fail = false
 let busy = false
@@ -46,7 +46,7 @@ const {
   telegramBots,
   telegramChannelChanged,
   telegramChannels,
-} = await import('@omni/db')
+} = await import('@harbor/db')
 const {
   approvePost,
   draftAiPost,

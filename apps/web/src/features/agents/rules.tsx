@@ -5,7 +5,7 @@ import {
   type RulesDraft,
   type RulesPart,
   type RulesReading,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { FileUp, X } from 'lucide-react'

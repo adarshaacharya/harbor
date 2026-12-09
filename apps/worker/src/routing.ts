@@ -11,8 +11,8 @@ import {
   lt,
   messages,
   or,
-} from '@omni/db'
-import { QUEUES, type SendMessageJob, shopStatus } from '@omni/shared'
+} from '@harbor/db'
+import { QUEUES, type SendMessageJob, shopStatus } from '@harbor/shared'
 import type { PgBoss } from 'pg-boss'
 
 /** One away message per closed spell: a customer writing five times at night gets it once. */

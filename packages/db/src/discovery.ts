@@ -6,7 +6,7 @@ import {
   type ProductMustHaves,
   SALES_PACE_DAYS,
   variantOptions,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { inArray, sql } from 'drizzle-orm'
 import { fuseRanked, MIN_SIMILARITY, type QueryVector, vectorLiteral } from './ai.ts'
 import { type CatalogProduct, productsWithVariants } from './catalog.ts'

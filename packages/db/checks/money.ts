@@ -3,10 +3,10 @@
  * a payout's collected, fees and net, an order marked paid, a refund, money in another currency kept apart, and
  * the accountant's ledger. The records are removed afterwards.
  *
- *   pnpm --filter @omni/db check:money
+ *   pnpm --filter @harbor/db check:money
  */
 
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 import {
   approvals,
   contacts,

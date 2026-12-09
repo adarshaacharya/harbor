@@ -1,4 +1,4 @@
-import { PAYMENT_METHOD_KINDS } from '@omni/shared'
+import { PAYMENT_METHOD_KINDS } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'

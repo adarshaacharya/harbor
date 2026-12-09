@@ -1,4 +1,4 @@
-import { type ContactListItem, CUSTOMER_STAGE_LABELS, formatMoney } from '@omni/shared'
+import { type ContactListItem, CUSTOMER_STAGE_LABELS, formatMoney } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'

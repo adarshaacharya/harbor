@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   addShopifyWebhooks,
   addWooWebhooks,
@@ -25,7 +24,7 @@ import {
   type WooStore,
   wooBaseUrl,
   wooFetch,
-} from '@omni/connectors'
+} from '@harbor/connectors'
 import {
   and,
   catalogCurrencyMismatch,
@@ -41,9 +40,9 @@ import {
   inArray,
   lt,
   sql,
-} from '@omni/db'
-import { publicUrl } from '@omni/env'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { publicUrl } from '@harbor/env'
+import { log } from '@harbor/log'
 import {
   type CatalogActivity,
   type CatalogState,
@@ -61,7 +60,8 @@ import {
   shopifyConnectBody,
   type WooConnectBody,
   wooConnectBody,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import type { Context } from 'hono'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'

@@ -8,7 +8,7 @@ import {
   type AiUsageSource,
   formatUsd,
   type UsageRange,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import { type AiSettingsRow, clearAiSettingsCache, getAiSettings } from './ai.ts'
 import { members } from './auth-schema.ts'

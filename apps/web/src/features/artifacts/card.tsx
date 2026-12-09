@@ -1,4 +1,4 @@
-import type { ArtifactCard, ArtifactCardStep, ArtifactCompare } from '@omni/shared'
+import type { ArtifactCard, ArtifactCardStep, ArtifactCompare } from '@harbor/shared'
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'

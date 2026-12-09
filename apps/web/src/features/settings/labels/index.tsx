@@ -1,4 +1,4 @@
-import { type LabelBody, type LabelItem, labelBody } from '@omni/shared'
+import { type LabelBody, type LabelItem, labelBody } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MoreHorizontal, Pencil, Plus, Tag, Trash2, Zap } from 'lucide-react'
 import { useState } from 'react'

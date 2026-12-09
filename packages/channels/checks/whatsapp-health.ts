@@ -3,7 +3,7 @@
  * the token, each rating and daily tier, Meta's refusal in its words, an answer of the wrong shape, a busy server
  * tried again; and when the team is told (only when it got worse, or the number was newly flagged).
  *
- *   pnpm --filter @omni/channels check:health
+ *   pnpm --filter @harbor/channels check:health
  */
 type Reply = { status?: number; body?: unknown }
 let replies: Reply[] = []

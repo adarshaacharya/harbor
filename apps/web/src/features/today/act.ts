@@ -1,4 +1,4 @@
-import type { TodayItem } from '@omni/shared'
+import type { TodayItem } from '@harbor/shared'
 import { approvePost, decideApproval, updateOrderStatus } from '@/lib/api'
 
 /**

@@ -8,7 +8,7 @@ import {
   type TrialShare,
   type TrialSide,
   trialVerdict,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { getAgent, saveAgent } from './agents.ts'
 import type { Db } from './index.ts'

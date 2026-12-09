@@ -1,4 +1,4 @@
-import type { ChangeRequest, Playbook } from '@omni/shared'
+import type { ChangeRequest, Playbook } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { useState } from 'react'

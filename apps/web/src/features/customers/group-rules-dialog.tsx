@@ -1,4 +1,4 @@
-import { DEFAULT_SEGMENT_RULES, type SegmentRules, segmentRulesSchema } from '@omni/shared'
+import { DEFAULT_SEGMENT_RULES, type SegmentRules, segmentRulesSchema } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Star } from 'lucide-react'
 import { type ReactNode, useState } from 'react'

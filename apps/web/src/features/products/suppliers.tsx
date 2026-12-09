@@ -1,4 +1,4 @@
-import { type SupplierBody, type SupplierItem, supplierBody } from '@omni/shared'
+import { type SupplierBody, type SupplierItem, supplierBody } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { MoreHorizontal, Pencil, Plus, Trash2, Truck } from 'lucide-react'

@@ -1,4 +1,4 @@
-import { assertPublicUrl } from '@omni/connectors'
+import { assertPublicUrl } from '@harbor/connectors'
 import {
   and,
   type Db,
@@ -15,10 +15,10 @@ import {
   sql,
   webhookDeliveries,
   webhooks,
-} from '@omni/db'
-import { publicUrl } from '@omni/env'
-import { log } from '@omni/log'
-import { isWebhookEvent, QUEUES, type ShopEventData, type WebhookEvent, type WebhookSendJob } from '@omni/shared'
+} from '@harbor/db'
+import { publicUrl } from '@harbor/env'
+import { log } from '@harbor/log'
+import { isWebhookEvent, QUEUES, type ShopEventData, type WebhookEvent, type WebhookSendJob } from '@harbor/shared'
 import type { PgBoss } from 'pg-boss'
 import { Webhook } from 'standardwebhooks'
 
@@ -242,7 +242,7 @@ export async function sendDelivery(db: Db, boss: PgBoss, deliveryId: string, { a
     const now = new Date()
     const headers: Record<string, string> = {
       'content-type': 'application/json',
-      'user-agent': 'Omnichannel-Webhooks/1',
+      'user-agent': 'Harbor-Webhooks/1',
       'webhook-id': d.messageId,
       'webhook-timestamp': String(Math.floor(now.getTime() / 1000)),
       'webhook-signature': new Webhook(decryptSecret(w.secretEncrypted)).sign(d.messageId, now, body),

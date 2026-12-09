@@ -1,4 +1,4 @@
-import { type CommentRule, type CommentRuleBody, commentRuleBody, fillCommentMessage, formatMoney } from '@omni/shared'
+import { type CommentRule, type CommentRuleBody, commentRuleBody, fillCommentMessage, formatMoney } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, X } from 'lucide-react'

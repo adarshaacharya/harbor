@@ -1,13 +1,13 @@
 {
-  "id": "omnichannel",
-  "name": "Omnichannel",
+  "id": "harbor",
+  "name": "Harbor",
   "version": "latest",
   "description": "A shop inbox for WhatsApp, Instagram, Messenger, email and website chat, where an AI sells and supports.",
-  "logo": "omnichannel.svg",
+  "logo": "harbor.svg",
   "links": {
-    "github": "https://github.com/adarshaacharya/omnichannel",
-    "website": "https://github.com/adarshaacharya/omnichannel",
-    "docs": "https://github.com/adarshaacharya/omnichannel"
+    "github": "https://github.com/adarshaacharya/harbor",
+    "website": "https://github.com/adarshaacharya/harbor",
+    "docs": "https://github.com/adarshaacharya/harbor"
   },
   "tags": ["ai", "customer-support", "ecommerce", "chat"]
 }

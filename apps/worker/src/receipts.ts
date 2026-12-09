@@ -1,6 +1,6 @@
-import { and, approvals, type Db, desc, eq, inArray, messages, ne, orders, requestApproval, sql } from '@omni/db'
-import { amountsDue } from '@omni/payments/service'
-import { type Attachment, formatMoney } from '@omni/shared'
+import { and, approvals, type Db, desc, eq, inArray, messages, ne, orders, requestApproval, sql } from '@harbor/db'
+import { amountsDue } from '@harbor/payments/service'
+import { type Attachment, formatMoney } from '@harbor/shared'
 
 /** Receipts print O and 0, I and 1 alike, and spaces or dashes vary: "0C1Y-7KZ" is "OC1Y7KZ". */
 const sameReference = (ref: ReturnType<typeof sql>) =>

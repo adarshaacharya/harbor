@@ -1,4 +1,4 @@
-import { formatMoney, type TargetItem, type TargetStep, targetBody } from '@omni/shared'
+import { formatMoney, type TargetItem, type TargetStep, targetBody } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'

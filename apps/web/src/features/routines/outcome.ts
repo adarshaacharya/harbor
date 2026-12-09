@@ -1,4 +1,4 @@
-import type { RoutineOutcome } from '@omni/shared'
+import type { RoutineOutcome } from '@harbor/shared'
 
 /** How a routine run went, as its label and badge tone. */
 export const OUTCOME: Record<RoutineOutcome, { label: string; tone: 'warning' | 'outline' | 'muted' | 'danger' }> = {

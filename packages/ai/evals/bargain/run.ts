@@ -7,10 +7,10 @@
  * when every check holds. The limits are put back and the made-up rows removed. (The floor and the offer-price tool
  * are plain tests: tests/bargain.test.ts.)
  *
- *   pnpm --filter @omni/ai eval bargain [case-id…]
+ *   pnpm --filter @harbor/ai eval bargain [case-id…]
  */
-import { aiSettings, clearAiSettingsCache, inShop } from '@omni/db'
-import { DEFAULT_PERMISSIONS } from '@omni/shared'
+import { aiSettings, clearAiSettingsCache, inShop } from '@harbor/db'
+import { DEFAULT_PERMISSIONS } from '@harbor/shared'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { type Checked, describeRun, type ReplyRun, replyChecksScorer } from '../reply-checks.ts'

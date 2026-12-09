@@ -1,4 +1,4 @@
-import { chatIssueLabel } from '@omni/shared'
+import { chatIssueLabel } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Flag } from 'lucide-react'
 import { useState } from 'react'

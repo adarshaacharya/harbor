@@ -9,10 +9,10 @@
  * Scored by `artifact-checks` (the share of a case's checks that hold). The app's own checks (artifactProblems) run
  * inside the drafting, so every draft here can already run.
  *
- *   pnpm --filter @omni/ai eval artifact-draft [case-id…]
+ *   pnpm --filter @harbor/ai eval artifact-draft [case-id…]
  */
-import { getDb, inShop, sql } from '@omni/db'
-import type { ArtifactStep } from '@omni/shared'
+import { getDb, inShop, sql } from '@harbor/db'
+import type { ArtifactStep } from '@harbor/shared'
 import { type ArtifactDraft, draftArtifact } from '../../src/artifacts/draft.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 import { type NamedTruth, namedChecksScorer } from '../named-checks.ts'

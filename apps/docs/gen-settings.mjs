@@ -34,7 +34,7 @@ const out = [
   'These live in `.env` (or your host’s variables) and apply to the whole install. The app checks them when it starts and says exactly what is missing. Anything one shop sets up (AI keys, channels, payments) is entered in that shop’s Settings instead, never here.',
   '',
   ':::note',
-  'This page is generated from `.env.example`. Run `pnpm --filter @omni/docs gen:settings` after changing that file.',
+  'This page is generated from `.env.example`. Run `pnpm --filter @harbor/docs gen:settings` after changing that file.',
   ':::',
   '',
 ]

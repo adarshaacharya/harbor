@@ -1,4 +1,4 @@
-import { MAX_SKILL_HAND_OVERS, MAX_SKILL_USES } from '@omni/shared'
+import { MAX_SKILL_HAND_OVERS, MAX_SKILL_USES } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'

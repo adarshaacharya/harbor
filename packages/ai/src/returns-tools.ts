@@ -1,6 +1,6 @@
+import { desc, eq, getDb, getPermissions, returns } from '@harbor/db'
+import { RETURN_WANTS } from '@harbor/shared'
 import { createTool } from '@mastra/core/tools'
-import { desc, eq, getDb, getPermissions, returns } from '@omni/db'
-import { RETURN_WANTS } from '@omni/shared'
 import { z } from 'zod'
 import { judge } from './guardrails/second-opinion.ts'
 import {

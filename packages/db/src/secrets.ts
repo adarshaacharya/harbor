@@ -1,5 +1,5 @@
-import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto'
-import { env } from '@omni/env'
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
+import { env } from '@harbor/env'
 import { sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 
@@ -7,7 +7,7 @@ import type { Db } from './index.ts'
  * Secrets at rest (AI and channel keys, bot tokens, passwords): AES-256-GCM with a random 12-byte nonce, so a
  * changed or swapped byte fails to open instead of decrypting to garbage. Stored as "v2.<key id>.<iv>.<tag>.<data>"
  * in base64url. The key id lets ENCRYPTION_KEY be rotated: old keys stay in ENCRYPTION_KEYS_OLD until
- * `pnpm --filter @omni/db secrets:rotate` has re-encrypted everything with the new one.
+ * `pnpm --filter @harbor/db secrets:rotate` has re-encrypted everything with the new one.
  */
 type Key = { id: string; bytes: Buffer }
 
@@ -20,27 +20,16 @@ function parseKey(raw: string, name: string): Key {
   return keyOf(bytes)
 }
 
-let loaded: { current: Key; byId: Map<string, Key>; legacy: Buffer | null } | undefined
+let loaded: { current: Key; byId: Map<string, Key> } | undefined
 
 function keys() {
   if (loaded) return loaded
-  const auth = env.BETTER_AUTH_SECRET
   const current = parseKey(env.ENCRYPTION_KEY, 'ENCRYPTION_KEY')
-  // Installs from before ENCRYPTION_KEY derived one from the auth secret; values saved then still open.
-  const derived = keyOf(Buffer.from(hkdfSync('sha256', auth, 'omni', 'omni-secrets-v2', 32)))
-  const old = [
-    ...(env.ENCRYPTION_KEYS_OLD ?? '')
-      .split(',')
-      .filter((k) => k.trim())
-      .map((k) => parseKey(k, 'ENCRYPTION_KEYS_OLD')),
-    derived,
-  ]
-  loaded = {
-    current,
-    byId: new Map([current, ...old].map((k) => [k.id, k])),
-    // v1 values were keyed by a plain hash of the auth secret.
-    legacy: createHash('sha256').update(`${auth}:omni-secrets`).digest(),
-  }
+  const old = (env.ENCRYPTION_KEYS_OLD ?? '')
+    .split(',')
+    .filter((k) => k.trim())
+    .map((k) => parseKey(k, 'ENCRYPTION_KEYS_OLD'))
+  loaded = { current, byId: new Map([current, ...old].map((k) => [k.id, k])) }
   return loaded
 }
 
@@ -66,12 +55,6 @@ export function decryptSecret(stored: string) {
     if (!key)
       throw new Error(`Secret was encrypted with a key that is not set (id ${id}); add it to ENCRYPTION_KEYS_OLD`)
     return open(key.bytes, iv, tag, data)
-  }
-  if (parts[0] === 'v1' && parts.length === 4) {
-    const legacy = keys().legacy
-    if (!legacy) throw new Error('BETTER_AUTH_SECRET is needed to read secrets saved before ENCRYPTION_KEY')
-    const [, iv, tag, data] = parts as [string, string, string, string]
-    return open(legacy, iv, tag, data)
   }
   throw new Error('Unrecognised secret format')
 }

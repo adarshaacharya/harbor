@@ -34,5 +34,5 @@ ALTER TABLE "learnings" ADD CONSTRAINT "learnings_knowledge_source_id_knowledge_
 ALTER TABLE "learnings" ADD CONSTRAINT "learnings_decided_by_user_id_users_id_fk" FOREIGN KEY ("decided_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "learning_rounds_day_uq" ON "learning_rounds" USING btree ("shop_id","ran_on");--> statement-breakpoint
 CREATE INDEX "learnings_status_idx" ON "learnings" USING btree ("shop_id","status","created_at" DESC NULLS LAST);--> statement-breakpoint
-SELECT omni_scope_to_shop('learnings');--> statement-breakpoint
-SELECT omni_scope_to_shop('learning_rounds');
+SELECT harbor_scope_to_shop('learnings');--> statement-breakpoint
+SELECT harbor_scope_to_shop('learning_rounds');

@@ -2,10 +2,10 @@
  * Checks the per-chat AI budget on the dev data: a chat with AI use in the last 24 hours is over a tiny cap, a chat
  * without any is under, and with no cap nothing is ever over. The shop's cap is put back afterwards.
  *
- *   pnpm --filter @omni/db check:chat-limit
+ *   pnpm --filter @harbor/db check:chat-limit
  */
 
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 import { aiSettings, chatOverLimit, clearAiSettingsCache, getDb, inShop, sql } from '../src/index.ts'
 
 const db = getDb()

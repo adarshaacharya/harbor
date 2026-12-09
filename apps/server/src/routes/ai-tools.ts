@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator'
-import { callTool } from '@omni/ai'
+import { callTool } from '@harbor/ai'
 import {
   aiToolCalls,
   aiTools,
@@ -12,8 +11,9 @@ import {
   getWorkspace,
   playbooks,
   sql,
-} from '@omni/db'
-import { ACTION_TEMPLATES, type AiTool, type AiToolCall, aiToolBody, templatesFor } from '@omni/shared'
+} from '@harbor/db'
+import { ACTION_TEMPLATES, type AiTool, type AiToolCall, aiToolBody, templatesFor } from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

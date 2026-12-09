@@ -1,5 +1,5 @@
-import { type CommentContext, type CommentJudge, commentReply, judgeCommentMeanings } from '@omni/ai'
-import { ChannelError, type InboundComment } from '@omni/channels'
+import { type CommentContext, type CommentJudge, commentReply, judgeCommentMeanings } from '@harbor/ai'
+import { ChannelError, type InboundComment } from '@harbor/channels'
 import {
   addChatLabels,
   and,
@@ -24,9 +24,9 @@ import {
   requestApproval,
   socialComments,
   sql,
-} from '@omni/db'
-import { log } from '@omni/log'
-import { type CommentReplyJob, fillCommentMessage, formatMoney } from '@omni/shared'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { type CommentReplyJob, fillCommentMessage, formatMoney } from '@harbor/shared'
 import { adapterFor } from './channel-adapters.ts'
 import type { Adapters } from './inbound.ts'
 

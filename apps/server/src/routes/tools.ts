@@ -1,4 +1,4 @@
-import { POST_RULES } from '@omni/shared'
+import { POST_RULES } from '@harbor/shared'
 import { Hono } from 'hono'
 import { html, raw } from 'hono/html'
 

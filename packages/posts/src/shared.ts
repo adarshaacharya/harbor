@@ -1,5 +1,5 @@
-import { commentRules, type Db, eq, inArray, posts, products, sql } from '@omni/db'
-import type { SharedPost } from '@omni/shared'
+import { commentRules, type Db, eq, inArray, posts, products, sql } from '@harbor/db'
+import type { SharedPost } from '@harbor/shared'
 
 /**
  * Finding which of the shop's own posts a customer shared or pasted a link to, from the shop's records: the posts made

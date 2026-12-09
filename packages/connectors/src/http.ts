@@ -1,11 +1,11 @@
-import { type CallProblem, fetchLayer, problem, send } from '@omni/http'
+import { type CallProblem, fetchLayer, problem, send } from '@harbor/http'
 import { Effect, ManagedRuntime } from 'effect'
 import type { HttpClient, HttpClientRequest } from 'effect/http'
 import { ConnectorProblem } from './errors.ts'
 import { assertPublicUrl, UnsafeUrlError } from './net.ts'
 
 /**
- * How the store connectors (Shopify, WooCommerce) call a store, on @omni/http. A store's address is the owner's
+ * How the store connectors (Shopify, WooCommerce) call a store, on @harbor/http. A store's address is the owner's
  * input, so it must be public, redirects included. The rest of the app still gets promises and ConnectorProblem.
  */
 

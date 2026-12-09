@@ -1,4 +1,4 @@
-import { sheetCsvUrl } from '@omni/shared'
+import { sheetCsvUrl } from '@harbor/shared'
 import { ConnectorProblem } from './errors.ts'
 import { fetchPublic } from './net.ts'
 

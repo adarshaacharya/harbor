@@ -1,4 +1,4 @@
-import type { AiResults } from '@omni/shared'
+import type { AiResults } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**

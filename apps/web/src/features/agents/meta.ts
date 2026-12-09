@@ -1,4 +1,4 @@
-import type { BuiltInAgentId } from '@omni/shared'
+import type { BuiltInAgentId } from '@harbor/shared'
 
 /** What each built-in agent is called and does, until its row loads. */
 export const AGENT_META: Record<BuiltInAgentId, { name: string; job: string; when: string; initial: string }> = {

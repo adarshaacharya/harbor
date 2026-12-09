@@ -2,7 +2,7 @@ export { logCatalogEvent } from './activity.ts'
 export { findLeftCarts, recordLeftCarts } from './carts.ts'
 /**
  * Connectors that bring a shop's data in from where it already lives (Google Sheets today; WooCommerce and Shopify
- * next) and keep it in sync both ways. MCP servers, which give the assistant extra tools, live in @omni/ai instead.
+ * next) and keep it in sync both ways. MCP servers, which give the assistant extra tools, live in @harbor/ai instead.
  */
 export { ConnectorProblem } from './errors.ts'
 export {

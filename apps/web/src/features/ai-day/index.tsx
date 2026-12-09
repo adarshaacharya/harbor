@@ -1,5 +1,5 @@
-import type { AiDay, AiDayChat, AiDayEvent, AiDayGroup, AiDayNeed, ApprovalKind, HandoverKind } from '@omni/shared'
-import { AI_DAY_RANGES, alwaysAllowKeyOf, formatMoney } from '@omni/shared'
+import type { AiDay, AiDayChat, AiDayEvent, AiDayGroup, AiDayNeed, ApprovalKind, HandoverKind } from '@harbor/shared'
+import { AI_DAY_RANGES, alwaysAllowKeyOf, formatMoney } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { format, isToday } from 'date-fns'

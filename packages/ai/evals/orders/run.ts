@@ -7,9 +7,9 @@
  * `reply-checks` gate passes a case when every check holds. The made-up rows are removed. (The access rules
  * themselves are plain tests: tests/orders.test.ts.)
  *
- *   pnpm --filter @omni/ai eval orders [case-id…]
+ *   pnpm --filter @harbor/ai eval orders [case-id…]
  */
-import { getWorkspace, inShop } from '@omni/db'
+import { getWorkspace, inShop } from '@harbor/db'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { type Check, type Checked, describeRun, type ReplyRun, replyChecksScorer } from '../reply-checks.ts'

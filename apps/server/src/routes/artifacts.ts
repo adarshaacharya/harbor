@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   ARTIFACT_TEMPLATES,
   ArtifactProblem,
@@ -6,7 +5,7 @@ import {
   artifactCard,
   draftArtifact,
   startArtifact,
-} from '@omni/ai'
+} from '@harbor/ai'
 import {
   and,
   artifactRuns,
@@ -27,7 +26,7 @@ import {
   skillVersions,
   sql,
   users,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   type ArtifactDefinition,
   type ArtifactItem,
@@ -37,7 +36,8 @@ import {
   MAX_COMPARE_PRODUCTS,
   redraftArtifactBody,
   saveArtifactDraftBody,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

@@ -8,7 +8,7 @@ import type {
   SalesProfit,
   ToCollect,
   ToCollectOrder,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { and, desc, eq, gte, lt, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { PurchaseOrderError, supplierBills } from './purchase-orders.ts'

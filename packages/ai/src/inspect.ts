@@ -1,4 +1,4 @@
-import type { AiRunExplanation, AiRunStep } from '@omni/shared'
+import type { AiRunExplanation, AiRunStep } from '@harbor/shared'
 import { getMastra } from './index.ts'
 
 const TOOL_LABELS: Record<string, string> = {

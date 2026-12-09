@@ -8,7 +8,7 @@ import {
   type MessageTemplate,
   matchAudience,
   templateVariables,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'

@@ -1,4 +1,4 @@
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 
 /**
  * Checks posting against a fake Meta and a fake Telegram, no real Page, Instagram account or channel needed: each kind of post is sent the way
@@ -6,7 +6,7 @@ import { log } from '@omni/log'
  * in its words, results read as likes and comments, a Telegram channel gets words, a photo or an album through the
  * bot, and the apps' rules and the price check catch what they should.
  *
- *   pnpm --filter @omni/posts check:http
+ *   pnpm --filter @harbor/posts check:http
  */
 type Reply = { status?: number; body?: unknown }
 let replies: Reply[] = []
@@ -33,7 +33,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 
 const { Duration } = await import('effect')
 const { facebookPage, instagramAccount, instagramWait, PublishError, telegramChannel } = await import('../src/index.ts')
-const { postProblems, wrongCaptionPrices, captionPrices } = await import('@omni/shared')
+const { postProblems, wrongCaptionPrices, captionPrices } = await import('@harbor/shared')
 const { threadsAccount, threadsWait } = await import('../src/threads.ts')
 const { oauthHeader, xAccount, xWait } = await import('../src/x.ts')
 const { pinterestBoard, pinWords } = await import('../src/pinterest.ts')

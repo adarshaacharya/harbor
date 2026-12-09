@@ -1,5 +1,5 @@
-import { catalogSources, type Db, decryptSecret, eq } from '@omni/db'
-import { formatMoney } from '@omni/shared'
+import { catalogSources, type Db, decryptSecret, eq } from '@harbor/db'
+import { formatMoney } from '@harbor/shared'
 import { type WooStore, wooFetch } from './api.ts'
 
 type Zone = { id: number; name: string }

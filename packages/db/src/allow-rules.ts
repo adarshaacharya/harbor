@@ -5,7 +5,7 @@ import {
   allowUntil,
   alwaysAllowKeyOf,
   MONEY_ALLOW_ACTIONS,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { and, desc, eq, gt, inArray, or } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { allowRules, type approvals } from './schema.ts'

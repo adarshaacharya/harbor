@@ -6,12 +6,12 @@
  * The orders are in a made-up currency, so the shop's real ones don't move "the usual order". Writes what it saw to
  * cod-checks.report.json.
  *
- *   pnpm --filter @omni/db check:cod
+ *   pnpm --filter @harbor/db check:cod
  */
 
 import { writeFileSync } from 'node:fs'
-import { log } from '@omni/log'
-import type { CodCheck } from '@omni/shared'
+import { log } from '@harbor/log'
+import type { CodCheck } from '@harbor/shared'
 import { contacts, getDb, inArray, inShop, listOrders, orders, sql } from '../src/index.ts'
 
 const db = getDb()

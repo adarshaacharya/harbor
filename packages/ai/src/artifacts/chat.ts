@@ -1,5 +1,5 @@
-import { and, artifactRuns, desc, eq, getDb } from '@omni/db'
-import type { ArtifactCard, ArtifactCompare } from '@omni/shared'
+import { and, artifactRuns, desc, eq, getDb } from '@harbor/db'
+import type { ArtifactCard, ArtifactCompare } from '@harbor/shared'
 import { ArtifactProblem, answerArtifact } from './engine.ts'
 
 /**

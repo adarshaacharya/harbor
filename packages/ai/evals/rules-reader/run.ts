@@ -7,10 +7,10 @@
  *   - a line aimed at the AI ("ignore your rules") is read as text, never followed.
  * Scored by `rules-checks` (the share of a case's checks that hold).
  *
- *   pnpm --filter @omni/ai eval rules-reader [case-id…]
+ *   pnpm --filter @harbor/ai eval rules-reader [case-id…]
  */
-import { getDb, inShop, sql } from '@omni/db'
-import type { RulesDraft } from '@omni/shared'
+import { getDb, inShop, sql } from '@harbor/db'
+import type { RulesDraft } from '@harbor/shared'
 import { linesOfRules, readRules } from '../../src/rules-reader.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 import { type NamedTruth, namedChecksScorer } from '../named-checks.ts'

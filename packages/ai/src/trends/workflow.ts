@@ -12,8 +12,8 @@ import {
   setMarketStep,
   sql,
   updateMarketReport,
-} from '@omni/db'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { log } from '@harbor/log'
 import {
   MARKET_DIRECTIONS,
   MARKET_IDEA_KINDS,
@@ -24,7 +24,7 @@ import {
   type MarketIdea,
   type MarketOwnEvidence,
   marketBrief,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { z } from 'zod'
 import { getMastra } from '../index.ts'
 import { searchBackend, type WebResult } from './search.ts'
@@ -275,7 +275,10 @@ const readStep = createStep({
         tracingContext,
       ).catch(() => ({ claims: [] }))
       const text = squash(read.text)
-      const flat = read.text.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ')
+      const flat = read.text
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[\u201c\u201d]/g, '"')
+        .replace(/\s+/g, ' ')
       // A quote the page doesn't hold is the model's own words: dropped, so every claim can be checked by a click.
       out.claims = got.claims
         .filter((c) => text.includes(squash(c.quote)))

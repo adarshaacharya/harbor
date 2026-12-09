@@ -9,20 +9,22 @@ const columns = [
   { title: 'Open source', links: [['Open source', '/open-source'], ['GitHub', site.github], ['Licence (AGPL)', site.licence]] },
 ]
 ---
-<footer class="site-footer closing" aria-labelledby="close-h">
-  <div class="wrap">
-    <div class="close-cta" data-fx="bayer-dither" data-fx-seed="47"
-      data-fx-palette='{"bg":"#152117","surface":"#2c4a22","muted":"#46702c","accent":"#8fbf6a","ink":"#cfe6b4","accentInk":"#152117"}'
-      data-fx-params='{"pixel":3,"tones":3,"speed":0.25,"calm":0.6,"calmX":0.22,"calmY":0.5,"spread":0.8}'>
-      <h2 id="close-h">Give your shop <em>an AI team</em> today</h2>
+<footer class="site-footer" aria-labelledby="close-h">
+  <div class="close-cta">
+    <div class="wrap">
+      <h2 id="close-h">Bring every customer <em>into one harbor.</em></h2>
       <p class="lead">Free and open source. One command to install.</p>
-      <a class="btn btn--primary" href={site.selfHost}>Get started</a>
+      <div class="ctas">
+        <a class="btn btn--primary" href={site.selfHost}>Get started</a>
+        <a class="btn btn--secondary" href={site.github}>View on GitHub</a>
+      </div>
     </div>
-    <div class="closing__links">
+  </div>
+  <div class="wrap">
     <div class="foot">
       <div>
-        <a class="logo" href="/" aria-label="Moss home"><Logo />Moss</a>
-        <p>AI agents that sell and run your shop.</p>
+        <a class="logo" href="/" aria-label="Harbor home"><Logo /><span class="wordmark">harbor</span></a>
+        <p>{site.tagline}</p>
       </div>
       {columns.map((c) => (
         <div>
@@ -32,9 +34,8 @@ const columns = [
       ))}
     </div>
     <div class="foot-bottom">
-      <span>© 2026 Moss</span>
+      <span>© 2026 Harbor</span>
       <a class="nav-link" href="/credits">Photo credits</a>
-    </div>
     </div>
   </div>
 </footer>

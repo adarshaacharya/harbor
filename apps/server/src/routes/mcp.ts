@@ -1,9 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createMcpProtectedRequestHandler } from '@better-auth/mcp'
-import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response'
-import { zValidator } from '@hono/zod-validator'
-import { runAsMcpCaller, shopMcpServer } from '@omni/ai'
+import { runAsMcpCaller, shopMcpServer } from '@harbor/ai'
 import {
   and,
   apiTokens,
@@ -17,9 +15,11 @@ import {
   oauthClients,
   oauthConsents,
   users,
-} from '@omni/db'
-import { publicUrl } from '@omni/env'
-import { type ApiTokenItem, type ConnectedAppItem, createApiTokenBody } from '@omni/shared'
+} from '@harbor/db'
+import { publicUrl } from '@harbor/env'
+import { type ApiTokenItem, type ConnectedAppItem, createApiTokenBody } from '@harbor/shared'
+import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { rateLimit } from '../rate-limit.ts'
@@ -58,7 +58,7 @@ export function mcpEndpoint({ db }: { db: Db }) {
       c.json({ jsonrpc: '2.0', error: { code: -32001, message }, id: null }, 401)
 
     // Signed-in apps: the token names the teammate, the shop they picked and whether changes were allowed.
-    if (!token.startsWith('omni_')) {
+    if (!token.startsWith('harbor_')) {
       const { response, claims } = await verifyOAuth(
         new Request(c.req.url, { method: c.req.method, headers: c.req.raw.headers }),
       )
@@ -216,7 +216,7 @@ export function apiTokenRoutes({ db }: { db: Db }) {
   // The token is returned once; only its hash is kept.
   app.post('/', zValidator('json', createApiTokenBody), async (c) => {
     const { name, scope } = c.req.valid('json')
-    const token = `omni_${randomBytes(24).toString('base64url')}`
+    const token = `harbor_${randomBytes(24).toString('base64url')}`
     await db
       .insert(apiTokens)
       .values({ userId: c.get('user').id, name, scope, tokenHash: hash(token), hint: token.slice(-4) })

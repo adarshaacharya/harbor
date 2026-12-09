@@ -3,10 +3,11 @@
  * approve? Shares add up to the goal, products come from the facts (nothing invented), discounts stay small, no one
  * is singled out, and it writes in the target's language. Facts are fixed here, so no shop data is needed.
  *
- *   pnpm --filter @omni/ai eval target-plan [case-id…]
+ *   pnpm --filter @harbor/ai eval target-plan [case-id…]
  */
+
+import { inShop } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { inShop } from '@omni/db'
 import { draftTargetPlan } from '../../src/copilot.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { evalShop } from '../sales-chat.ts'

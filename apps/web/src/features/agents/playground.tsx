@@ -1,5 +1,5 @@
 import { useChat } from '@ai-sdk/react'
-import type { Followed } from '@omni/shared'
+import type { Followed } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowUp, LoaderCircle, MessagesSquare, RotateCcw, Square } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'

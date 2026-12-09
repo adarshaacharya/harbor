@@ -1,4 +1,4 @@
-import { describeTrigger, formatUsd } from '@omni/shared'
+import { describeTrigger, formatUsd } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { differenceInSeconds } from 'date-fns'

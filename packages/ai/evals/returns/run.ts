@@ -8,10 +8,10 @@
  * passes a case when every check holds. The permission is put back and the made-up rows removed. (What code keeps
  * whatever the agent does is a plain test: tests/returns.test.ts.)
  *
- *   pnpm --filter @omni/ai eval returns [case-id…]
+ *   pnpm --filter @harbor/ai eval returns [case-id…]
  */
-import { aiSettings, approvals, clearAiSettingsCache, eq, getAiSettings, getWorkspace, inShop, returns } from '@omni/db'
-import { DEFAULT_PERMISSIONS } from '@omni/shared'
+import { aiSettings, approvals, clearAiSettingsCache, eq, getAiSettings, getWorkspace, inShop, returns } from '@harbor/db'
+import { DEFAULT_PERMISSIONS } from '@harbor/shared'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { type Check, type Checked, describeRun, type ReplyRun, replyChecksScorer } from '../reply-checks.ts'

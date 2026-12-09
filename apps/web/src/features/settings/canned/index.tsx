@@ -1,4 +1,4 @@
-import { type CannedResponseBody, type CannedResponseItem, cannedResponseBody } from '@omni/shared'
+import { type CannedResponseBody, type CannedResponseItem, cannedResponseBody } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MoreHorizontal, Pencil, Plus, Trash2, Zap } from 'lucide-react'

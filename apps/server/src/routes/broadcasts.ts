@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   audienceContacts,
   broadcasts,
@@ -9,7 +8,7 @@ import {
   inboxes,
   messageTemplates,
   sql,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   BROADCAST_GROUPS,
   type BroadcastAudience,
@@ -19,7 +18,8 @@ import {
   createBroadcastBody,
   QUEUES,
   templateVariables,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'

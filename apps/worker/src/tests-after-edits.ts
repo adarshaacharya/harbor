@@ -1,6 +1,6 @@
-import { runTestsAfterEdits, testsAfterEditsDue } from '@omni/ai'
-import { type Db, inShop, organizations } from '@omni/db'
-import { log } from '@omni/log'
+import { runTestsAfterEdits, testsAfterEditsDue } from '@harbor/ai'
+import { type Db, inShop, organizations } from '@harbor/db'
+import { log } from '@harbor/log'
 
 /**
  * In each shop that turned it on: its test chats rerun once the owner's latest edits (prices, products, skills,

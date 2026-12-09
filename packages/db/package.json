@@ -1,5 +1,5 @@
 {
-  "name": "@omni/db",
+  "name": "@harbor/db",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -24,9 +24,9 @@
     "check:gaps": "tsx --env-file-if-exists=../../.env checks/gaps.ts"
   },
   "dependencies": {
-    "@omni/env": "workspace:*",
-    "@omni/log": "workspace:*",
-    "@omni/shared": "workspace:*",
+    "@harbor/env": "workspace:*",
+    "@harbor/log": "workspace:*",
+    "@harbor/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1"
   },

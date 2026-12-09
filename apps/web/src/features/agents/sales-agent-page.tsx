@@ -1,4 +1,4 @@
-import type { AgentSummary } from '@omni/shared'
+import type { AgentSummary } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'

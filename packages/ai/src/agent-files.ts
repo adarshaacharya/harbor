@@ -1,4 +1,4 @@
-import { and, asc, createAgent, eq, getAgents, getDb, inShop, isNull, playbooks, sql, testChats } from '@omni/db'
+import { and, asc, createAgent, eq, getAgents, getDb, inShop, isNull, playbooks, sql, testChats } from '@harbor/db'
 import {
   AGENT_FILE_VERSION,
   AGENT_ICONS,
@@ -13,7 +13,7 @@ import {
   MAX_HAND_OVERS,
   SKILL_FILE_MAX_BYTES,
   type SkillFileFlag,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { strToU8, zipSync } from 'fflate'
 import { z } from 'zod'
 import { addTests } from './library/index.ts'

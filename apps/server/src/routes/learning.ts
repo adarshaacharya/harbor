@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   addHardCases,
   createTestChat,
@@ -8,7 +7,7 @@ import {
   runTestChatsWith,
   runTestsFor,
   tryLearning,
-} from '@omni/ai'
+} from '@harbor/ai'
 import {
   aiSettings,
   and,
@@ -27,14 +26,15 @@ import {
   routines,
   sql,
   testChats,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   approveLearningBody,
   createTestChatBody,
   type LearnedSkill,
   type Learning,
   updateTestChatBody,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

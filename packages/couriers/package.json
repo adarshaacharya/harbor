@@ -1,5 +1,5 @@
 {
-  "name": "@omni/couriers",
+  "name": "@harbor/couriers",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -16,10 +16,10 @@
     "check:courier-record": "tsx --env-file-if-exists=../../.env checks/courier-record.ts"
   },
   "dependencies": {
-    "@omni/db": "workspace:*",
-    "@omni/http": "workspace:*",
-    "@omni/log": "workspace:*",
-    "@omni/shared": "workspace:*",
+    "@harbor/db": "workspace:*",
+    "@harbor/http": "workspace:*",
+    "@harbor/log": "workspace:*",
+    "@harbor/shared": "workspace:*",
     "effect": "^4.1.2"
   },
   "devDependencies": {

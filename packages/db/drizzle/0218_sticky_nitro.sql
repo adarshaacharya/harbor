@@ -14,4 +14,4 @@ CREATE TABLE "post_accounts" (
 --> statement-breakpoint
 ALTER TABLE "post_accounts" ADD CONSTRAINT "post_accounts_shop_id_organizations_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "post_accounts_network_uq" ON "post_accounts" USING btree ("shop_id","network","external_id");--> statement-breakpoint
-SELECT omni_scope_to_shop('post_accounts');
+SELECT harbor_scope_to_shop('post_accounts');

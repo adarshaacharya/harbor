@@ -1,4 +1,4 @@
-import { findLeftCarts } from '@omni/connectors'
+import { findLeftCarts } from '@harbor/connectors'
 import {
   and,
   catalogSources,
@@ -12,9 +12,9 @@ import {
   organizations,
   routines,
   sql,
-} from '@omni/db'
-import { log } from '@omni/log'
-import { type CatalogSyncJob, QUEUES } from '@omni/shared'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { type CatalogSyncJob, QUEUES } from '@harbor/shared'
 import type { PgBoss } from 'pg-boss'
 
 const CHECK_MS = 60_000

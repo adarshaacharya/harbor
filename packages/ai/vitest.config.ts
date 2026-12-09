@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config'
 
 /**
- * Plain tests of our own code against the dev database (`pnpm --filter @omni/ai test`): no model calls. What the AI
+ * Plain tests of our own code against the dev database (`pnpm --filter @harbor/ai test`): no model calls. What the AI
  * says is measured by the evals (evals/, on Mastra), not here.
  */
 export default defineConfig({

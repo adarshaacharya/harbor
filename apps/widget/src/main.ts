@@ -1,13 +1,13 @@
-import type { ArtifactCard, WidgetConfig, WidgetMessage, WidgetSession } from '@omni/shared'
+import type { ArtifactCard, WidgetConfig, WidgetMessage, WidgetSession } from '@harbor/shared'
 import { RTL, widgetWords } from './i18n.ts'
 import { styles } from './styles.ts'
 
 /**
- * Omnichannel website chat widget.
+ * Harbor website chat widget.
  * Embed: <script src="https://your-inbox.example/widget.js" data-key="wk_..." async></script>
  */
 
-// Same limits as the server (@omni/shared), repeated so the widget bundle stays free of zod.
+// Same limits as the server (@harbor/shared), repeated so the widget bundle stays free of zod.
 const MAX_IMAGES = 4
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
@@ -31,7 +31,7 @@ const icons = {
   send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 }
 
-class OmnichannelWidget extends HTMLElement {
+class HarborWidget extends HTMLElement {
   private readonly key: string
   private readonly api: string
   private token = ''
@@ -70,7 +70,7 @@ class OmnichannelWidget extends HTMLElement {
 
   async connectedCallback() {
     if (!this.key) {
-      console.warn('[omnichannel] widget is missing data-key')
+      console.warn('[harbor] widget is missing data-key')
       return
     }
     this.render()
@@ -83,7 +83,7 @@ class OmnichannelWidget extends HTMLElement {
       void this.poll()
       if (this.config.countVisits !== false) void this.countVisit()
     } catch (err) {
-      console.warn('[omnichannel] widget failed to start', err)
+      console.warn('[harbor] widget failed to start', err)
     }
   }
 
@@ -92,7 +92,7 @@ class OmnichannelWidget extends HTMLElement {
   }
 
   private get storageKey() {
-    return `omnichannel:${this.key}`
+    return `harbor:${this.key}`
   }
 
   private async startSession() {
@@ -118,7 +118,7 @@ class OmnichannelWidget extends HTMLElement {
    * Counts this page for the shop's "chatted vs didn't" numbers (anonymous: the id this browser keeps). On Shopify it
    * also puts that id on the cart, so the order it becomes is linked, and notes whether the cart has anything in it.
    * WooCommerce's "order received" page reports its order (the server checks it with the store), and any other site
-   * can report one with `omnichannel.purchase(order, total)` on its thank-you page.
+   * can report one with `harbor.purchase(order, total)` on its thank-you page.
    */
   private async countVisit() {
     const visitorId = this.token.split('.')[0] ?? ''
@@ -137,11 +137,11 @@ class OmnichannelWidget extends HTMLElement {
           attributes?: Record<string, string>
         }
         cart = (now.item_count ?? 0) > 0
-        if (now.attributes?._omni_visitor !== visitorId)
+        if (now.attributes?._harbor_visitor !== visitorId)
           await fetch('/cart/update.js', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ attributes: { _omni_visitor: visitorId } }),
+            body: JSON.stringify({ attributes: { _harbor_visitor: visitorId } }),
           })
       } catch {}
     }
@@ -149,7 +149,7 @@ class OmnichannelWidget extends HTMLElement {
     const received = /\/order-received\/(\d+)/.exec(location.pathname)
     const orderKey = new URLSearchParams(location.search).get('key')
     if (received?.[1] && orderKey) void post('purchase', { source: 'woocommerce', order: received[1], key: orderKey })
-    ;(window as unknown as { omnichannel?: object }).omnichannel = {
+    ;(window as unknown as { harbor?: object }).harbor = {
       purchase: (order: string | number, total?: number) =>
         post('purchase', { source: 'site', order: String(order), total }),
     }
@@ -160,7 +160,7 @@ class OmnichannelWidget extends HTMLElement {
     try {
       // The page they're on, so a reply emailed after they leave links back to it.
       const res = await fetch(`${this.api}/api/widget/${this.key}/messages`, {
-        headers: { Authorization: `Bearer ${this.token}`, 'X-Omni-Page': location.href.slice(0, 500) },
+        headers: { Authorization: `Bearer ${this.token}`, 'X-Harbor-Page': location.href.slice(0, 500) },
       })
       if (res.ok) {
         this.setMode(res.headers.get('X-Chat-Mode') === 'team' ? 'team' : 'ai')
@@ -281,7 +281,7 @@ class OmnichannelWidget extends HTMLElement {
   }
 
   private applyTheme() {
-    this.style.setProperty('--omni-accent', this.config.color)
+    this.style.setProperty('--harbor-accent', this.config.color)
     this.$('.title').textContent = this.config.name
     this.$('.avatar').textContent = this.config.name.trim().charAt(0).toUpperCase()
   }
@@ -306,7 +306,7 @@ class OmnichannelWidget extends HTMLElement {
           <textarea rows="1" maxlength="2000" placeholder="${t.placeholder}" aria-label="${t.message}"></textarea>
           <button class="icon send" type="submit" aria-label="${t.send}">${icons.send}</button>
         </form>
-        <footer>Powered by <a href="https://github.com/adarshaacharya/omnichannel" target="_blank" rel="noopener">Omnichannel</a></footer>
+        <footer>Powered by <a href="https://getharbor.fyi" target="_blank" rel="noopener">Harbor</a></footer>
       </section>
       <button class="launcher" aria-label="${t.openChat}" aria-expanded="false"><span class="icon-chat">${icons.chat}</span><span class="icon-close">${icons.close}</span><span class="badge" hidden></span></button>
     `
@@ -730,8 +730,8 @@ class OmnichannelWidget extends HTMLElement {
     li.className = 'code-ask'
     li.innerHTML = `
       <form>
-        <label for="omni-code">${t.codeAsk(code.to)}</label>
-        <input id="omni-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="••••••">
+        <label for="harbor-code">${t.codeAsk(code.to)}</label>
+        <input id="harbor-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="••••••">
         <button type="button" class="resend"></button>
       </form>`
     const input = li.querySelector('input') as HTMLInputElement
@@ -783,9 +783,9 @@ class OmnichannelWidget extends HTMLElement {
     li.className = 'email-ask'
     li.innerHTML = `
       <form>
-        <label for="omni-email">${t.emailAsk}</label>
+        <label for="harbor-email">${t.emailAsk}</label>
         <div class="row">
-          <input id="omni-email" type="email" required maxlength="200" placeholder="you@example.com" autocomplete="email">
+          <input id="harbor-email" type="email" required maxlength="200" placeholder="you@example.com" autocomplete="email">
           <button type="submit">${t.save}</button>
         </div>
         <button type="button" class="skip">${t.noThanks}</button>
@@ -885,7 +885,7 @@ class OmnichannelWidget extends HTMLElement {
   }
 }
 
-if (!customElements.get('omnichannel-widget')) {
-  customElements.define('omnichannel-widget', OmnichannelWidget)
-  document.body.append(document.createElement('omnichannel-widget'))
+if (!customElements.get('harbor-widget')) {
+  customElements.define('harbor-widget', HarborWidget)
+  document.body.append(document.createElement('harbor-widget'))
 }

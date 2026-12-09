@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator'
-import { syncShopSchedules } from '@omni/ai'
+import { syncShopSchedules } from '@harbor/ai'
 import {
   type Db,
   eq,
@@ -8,10 +7,11 @@ import {
   requireShopId,
   shopPageClickCounts,
   workspaceSettings,
-} from '@omni/db'
-import { log } from '@omni/log'
-import { shopTaxBody, workspaceSettingsBody } from '@omni/shared'
-import { deleteUpload } from '@omni/storage'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { shopTaxBody, workspaceSettingsBody } from '@harbor/shared'
+import { deleteUpload } from '@harbor/storage'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

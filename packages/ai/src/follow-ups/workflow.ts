@@ -1,4 +1,3 @@
-import { createStep, createWorkflow } from '@mastra/core/workflows'
 import {
   addGoalEvent,
   and,
@@ -15,9 +14,10 @@ import {
   messages,
   messageTemplates,
   routines,
-} from '@omni/db'
-import { log } from '@omni/log'
-import { QUEUES, renderTemplate, type SendMessageJob, templateVariables } from '@omni/shared'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { QUEUES, renderTemplate, type SendMessageJob, templateVariables } from '@harbor/shared'
+import { createStep, createWorkflow } from '@mastra/core/workflows'
 import { z } from 'zod'
 import { templateValues } from '../copilot.ts'
 import { jobQueue } from '../job-queue.ts'

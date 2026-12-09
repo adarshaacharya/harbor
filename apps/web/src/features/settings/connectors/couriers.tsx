@@ -1,4 +1,4 @@
-import { COURIER_INFO, type CourierId } from '@omni/shared'
+import { COURIER_INFO, type CourierId } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ExternalLink, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'

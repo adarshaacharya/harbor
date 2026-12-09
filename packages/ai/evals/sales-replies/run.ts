@@ -13,7 +13,7 @@
  * the `reply-checks` gate passes a case when every check in its ground truth holds. Cases run one at a time, as they
  * change shop-wide settings; everything is put back and the made-up rows removed.
  *
- *   pnpm --filter @omni/ai eval sales-replies [case-id…]
+ *   pnpm --filter @harbor/ai eval sales-replies [case-id…]
  */
 import {
   aiSettings,
@@ -30,8 +30,8 @@ import {
   products,
   saveAgent,
   sql,
-} from '@omni/db'
-import { DEFAULT_PERMISSIONS } from '@omni/shared'
+} from '@harbor/db'
+import { DEFAULT_PERMISSIONS } from '@harbor/shared'
 import { handoverSignals } from '../../src/default-rules.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'

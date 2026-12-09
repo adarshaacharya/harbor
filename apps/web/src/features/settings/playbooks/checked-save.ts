@@ -1,4 +1,4 @@
-import { brokenBy, type PlaybookBody, type TestChatRunSummary, testsForSkill } from '@omni/shared'
+import { brokenBy, type PlaybookBody, type TestChatRunSummary, testsForSkill } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { checkSkill, playbooksQuery, savePlaybook, testChatsQuery } from '@/lib/api'

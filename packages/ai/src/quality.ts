@@ -11,9 +11,9 @@ import {
   gte,
   messages,
   shopEvents,
-} from '@omni/db'
-import { log } from '@omni/log'
-import type { ChatReviewSignals, MessageChecks, ShopEventData } from '@omni/shared'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import type { ChatReviewSignals, MessageChecks, ShopEventData } from '@harbor/shared'
 import { type JudgedLine, judgeChat, type Verdict } from './judge.ts'
 import { catalogueLines, getShopContext, policyLines } from './shop-context.ts'
 import { chance, jevAccessOf, jevClassifier, yesNo } from './triage/jev.ts'

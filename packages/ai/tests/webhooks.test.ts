@@ -9,7 +9,7 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { encryptSecret, eq, getDb, notifications, sql, webhookDeliveries, webhooks } from '@omni/db'
+import { encryptSecret, eq, getDb, notifications, sql, webhookDeliveries, webhooks } from '@harbor/db'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { fanOutToWebhooks, RETRY_AFTER_S, sendDelivery } from '../../../apps/worker/src/webhooks.ts'
 import { inDevShop } from './shop.ts'

@@ -5,10 +5,11 @@
  * A Mastra experiment with an inline task; the connector is removed afterwards. Needs the internet; if DeepWiki
  * can't be reached the eval says so and stops.
  *
- *   pnpm --filter @omni/ai eval connectors [case-id…]
+ *   pnpm --filter @harbor/ai eval connectors [case-id…]
  */
+
+import { connectorCalls, connectors, eq, getDb, inShop, sql } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { connectorCalls, connectors, eq, getDb, inShop, sql } from '@omni/db'
 import { discoverConnector, streamShopAssistantChat } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'

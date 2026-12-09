@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator'
-import { remindForBooking } from '@omni/ai'
+import { remindForBooking } from '@harbor/ai'
 import {
   and,
   BookingError,
@@ -11,9 +10,10 @@ import {
   listBookings,
   products,
   updateBooking,
-} from '@omni/db'
-import { log } from '@omni/log'
-import { createBookingBody, updateBookingBody } from '@omni/shared'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { createBookingBody, updateBookingBody } from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

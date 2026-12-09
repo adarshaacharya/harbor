@@ -229,7 +229,7 @@ def sweep() -> None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "omni-sandbox"
+    server_version = "harbor-sandbox"
 
     def log_message(self, fmt, *args) -> None:  # quiet: one line per request is enough
         sys.stderr.write(f"[sandbox] {self.command} {self.path.split('?')[0]} {args[1] if len(args) > 1 else ''}\n")

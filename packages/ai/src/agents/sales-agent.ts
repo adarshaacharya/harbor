@@ -1,15 +1,5 @@
 import { createHash } from 'node:crypto'
-import { Agent } from '@mastra/core/agent'
-import {
-  type ComputeStateSignalArgs,
-  type ProcessInputStepArgs,
-  type Processor,
-  RegexFilterProcessor,
-  TokenLimiterProcessor,
-  ToolSearchProcessor,
-} from '@mastra/core/processors'
-import type { RequestContext } from '@mastra/core/request-context'
-import { hasOnlineStore, storeDeliveryReadable } from '@omni/connectors'
+import { hasOnlineStore, storeDeliveryReadable } from '@harbor/connectors'
 import {
   type AiSettingsRow,
   activeGoals,
@@ -37,8 +27,18 @@ import {
   sql,
   stampCard,
   workspaceSettings,
-} from '@omni/db'
-import { type AiSellingStyle, type AiTone, agentWordsText, type Channel, shopStatus } from '@omni/shared'
+} from '@harbor/db'
+import { type AiSellingStyle, type AiTone, agentWordsText, type Channel, shopStatus } from '@harbor/shared'
+import { Agent } from '@mastra/core/agent'
+import {
+  type ComputeStateSignalArgs,
+  type ProcessInputStepArgs,
+  type Processor,
+  RegexFilterProcessor,
+  TokenLimiterProcessor,
+  ToolSearchProcessor,
+} from '@mastra/core/processors'
+import type { RequestContext } from '@mastra/core/request-context'
 import { artifactsPrompt, openArtifactTool, openableArtifacts } from '../artifacts/tool.ts'
 import { BOOKING_TOOL_IDS, bookingTools } from '../booking-tools.ts'
 import { chatMemory } from '../chat-memory.ts'

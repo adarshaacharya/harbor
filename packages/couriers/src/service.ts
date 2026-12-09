@@ -20,9 +20,9 @@ import {
   or,
   orders,
   workspaceSettings,
-} from '@omni/db'
-import { log } from '@omni/log'
-import { COURIER_INFO, COURIERS, type CourierId, cashToCollect } from '@omni/shared'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { COURIER_INFO, COURIERS, type CourierId, cashToCollect } from '@harbor/shared'
 import { type Booking, CourierError, type CourierPlug, courierPlug } from './index.ts'
 
 /** A courier the shop turned on with its keys, as a plug; null when it isn't set up. */

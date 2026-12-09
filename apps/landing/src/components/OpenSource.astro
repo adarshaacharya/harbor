@@ -1,0 +1,58 @@
+---
+// Open source and self-hosting, near the end (Chatwoot's "host it yourself" section).
+import { stars } from '../data/github'
+import { site } from '../site'
+import Brand from './Brand.astro'
+import Eyebrow from './Eyebrow.astro'
+import Icon from './Icon.astro'
+
+const hosts = ['Render', 'Railway', 'Fly.io', 'Dokploy']
+const models = [
+  { name: 'claude', label: 'Claude' },
+  { name: 'googlegemini', label: 'Gemini' },
+  { name: 'deepseek', label: 'DeepSeek' },
+  { name: 'openrouter', label: 'OpenRouter' },
+]
+---
+<section class="os" id="open-source" aria-labelledby="os-h">
+  <div class="wrap">
+    <div class="head">
+      <Eyebrow label="Open source" />
+      <h2 id="os-h">Free and open source. <em>Your server, your data, every feature.</em></h2>
+    </div>
+    <div class="os-grid" data-visual>
+      <div class="os-cell os-cell--install">
+        <b>Install in a couple of minutes</b>
+        <div class="term">
+          <code><span>$</span> {site.install}</code>
+          <button type="button" class="term-copy" data-copy={site.install} aria-label="Copy the install command"><Icon name="copy" size={15} /></button>
+        </div>
+        <p>Or one click on {hosts.join(', ').replace(/, ([^,]*)$/, ' or $1')}. <a href="/self-host">Self-host guide</a></p>
+      </div>
+      <a class="os-cell" href={site.github}>
+        <span class="os-ic"><img src="/icons/brand-github.svg" alt="" width="18" height="18" /></span>
+        <b>Read every line</b>
+        <p>One edition under the AGPL. No paid tier.</p>
+        <span class="os-more">{stars ? `${stars} stars on GitHub` : 'View on GitHub'}<Icon name="arrow-right" size={14} /></span>
+      </a>
+      <a class="os-cell" href="/pricing">
+        <span class="os-logos">{models.map((m) => <Brand name={m.name} label="" size={18} />)}</span>
+        <b>Bring any AI model</b>
+        <p>Pay your provider directly, about $0.002 a reply.</p>
+        <span class="os-more">Pricing<Icon name="arrow-right" size={14} /></span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(b.dataset.copy!)
+        b.classList.add('is-done')
+        setTimeout(() => b.classList.remove('is-done'), 1500)
+      } catch {}
+    })
+  })
+</script>

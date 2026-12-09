@@ -3,10 +3,11 @@
  * the owner's words, in any wording, language or spelling, and leave the rest alone? A comment rule that misfires
  * sends a stranger a DM, so a wrong yes is the costly mistake. Each case is one comment against two meanings.
  *
- *   pnpm --filter @omni/ai eval comment-meaning [case-id…]
+ *   pnpm --filter @harbor/ai eval comment-meaning [case-id…]
  */
+
+import { inShop } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { inShop } from '@omni/db'
 import { judgeCommentMeanings } from '../../src/comment-meanings.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { evalShop } from '../sales-chat.ts'

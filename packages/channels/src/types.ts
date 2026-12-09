@@ -1,4 +1,4 @@
-import type { AdReferral, Attachment, Channel, EmailMeta, ProductCard, SocialPost } from '@omni/shared'
+import type { AdReferral, Attachment, Channel, EmailMeta, ProductCard, SocialPost } from '@harbor/shared'
 
 export type { SocialPost }
 

@@ -12,8 +12,8 @@ import {
   revisions,
   routines,
   UNDO_CREATE,
-} from '@omni/db'
-import type { AgentId } from '@omni/shared'
+} from '@harbor/db'
+import type { AgentId } from '@harbor/shared'
 
 /**
  * Brings back a saved version (History's Restore, or the assistant's restore tool) and does what saving it by hand

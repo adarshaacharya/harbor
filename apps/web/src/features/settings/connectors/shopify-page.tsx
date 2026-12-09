@@ -1,4 +1,4 @@
-import { type CatalogSourceItem, type SheetPreview, shopifyConnectBody } from '@omni/shared'
+import { type CatalogSourceItem, type SheetPreview, shopifyConnectBody } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, CircleHelp, ExternalLink, Package, ShoppingBag, TriangleAlert } from 'lucide-react'

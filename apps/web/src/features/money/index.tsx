@@ -5,7 +5,7 @@ import {
   type MoneyOverview,
   type MoneyPeriodKey,
   type ToCollect,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { format } from 'date-fns'

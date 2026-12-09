@@ -1,4 +1,4 @@
-import { type AgentFileRead, CUSTOMER_TOOL_GROUPS } from '@omni/shared'
+import { type AgentFileRead, CUSTOMER_TOOL_GROUPS } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import type { ReactNode } from 'react'

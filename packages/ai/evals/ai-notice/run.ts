@@ -3,10 +3,11 @@
  * it's an AI, in any language? A wrong yes means a customer is never told, so that's the costly mistake; a wrong no
  * only adds the fixed line twice.
  *
- *   pnpm --filter @omni/ai eval ai-notice [case-id…]
+ *   pnpm --filter @harbor/ai eval ai-notice [case-id…]
  */
+
+import { inShop } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { inShop } from '@omni/db'
 import { judgeSaysItsAi } from '../../src/ai-notice.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { evalShop } from '../sales-chat.ts'

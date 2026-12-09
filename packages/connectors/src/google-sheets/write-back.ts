@@ -1,5 +1,5 @@
-import { catalogSources, type Db, eq, inArray, orderItems, orders, products, productVariants } from '@omni/db'
-import { type CatalogPushJob, productKey, sheetColumns, variantKey } from '@omni/shared'
+import { catalogSources, type Db, eq, inArray, orderItems, orders, products, productVariants } from '@harbor/db'
+import { type CatalogPushJob, productKey, sheetColumns, variantKey } from '@harbor/shared'
 import { logCatalogEvent } from '../activity.ts'
 import { ConnectorProblem } from '../errors.ts'
 import { pushShopifyOrder } from '../shopify/orders.ts'

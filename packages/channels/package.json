@@ -1,5 +1,5 @@
 {
-  "name": "@omni/channels",
+  "name": "@harbor/channels",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,10 +13,10 @@
     "check:stories": "tsx checks/instagram-stories.ts"
   },
   "dependencies": {
-    "@omni/env": "workspace:*",
-    "@omni/http": "workspace:*",
-    "@omni/log": "workspace:*",
-    "@omni/shared": "workspace:*",
+    "@harbor/env": "workspace:*",
+    "@harbor/http": "workspace:*",
+    "@harbor/log": "workspace:*",
+    "@harbor/shared": "workspace:*",
     "effect": "^4.1.2",
     "imapflow": "2.2.11",
     "mailparser": "3.9.37",

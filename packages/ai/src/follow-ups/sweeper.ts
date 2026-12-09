@@ -1,6 +1,6 @@
+import { getDb, inShop, sql } from '@harbor/db'
+import { log } from '@harbor/log'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
-import { getDb, inShop, sql } from '@omni/db'
-import { log } from '@omni/log'
 import { z } from 'zod'
 import type { Ending } from './finish.ts'
 import { endFollowUp, wakeFollowUp } from './run.ts'

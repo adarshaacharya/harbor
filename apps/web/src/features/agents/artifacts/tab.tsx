@@ -1,4 +1,4 @@
-import type { ArtifactItem } from '@omni/shared'
+import type { ArtifactItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'

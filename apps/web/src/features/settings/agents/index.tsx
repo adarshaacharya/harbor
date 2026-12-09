@@ -1,4 +1,4 @@
-import { createApiTokenBody } from '@omni/shared'
+import { createApiTokenBody } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Blocks, ChevronRight, Copy, ExternalLink, Globe, KeyRound, Plus, TriangleAlert } from 'lucide-react'

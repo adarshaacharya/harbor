@@ -1,4 +1,4 @@
-import { type AgentId, isBuiltInAgent } from '@omni/shared'
+import { type AgentId, isBuiltInAgent } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { PageHeader } from '@/components/layout/page-header'

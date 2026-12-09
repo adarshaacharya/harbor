@@ -2,7 +2,7 @@
  * A teammate's note reaches the AI only when it's marked for the AI, from any of the customer's chats; plain notes
  * and messages never do. (Whether the sales agent follows such a note is the `sales-chat` eval.)
  */
-import { contacts, conversations, eq, getDb, inboxes, messages, notesForAi } from '@omni/db'
+import { contacts, conversations, eq, getDb, inboxes, messages, notesForAi } from '@harbor/db'
 import { expect, it } from 'vitest'
 import { inDevShop } from './shop.ts'
 

@@ -1,4 +1,4 @@
-import { addShopEvent, type Db, sql } from '@omni/db'
+import { addShopEvent, type Db, sql } from '@harbor/db'
 import type { ShopifyStore } from './shopify/api.ts'
 import { type LeftCart, shopifyLeftCarts } from './shopify/carts.ts'
 import { activeStore } from './store.ts'

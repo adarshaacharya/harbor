@@ -6,9 +6,9 @@
  * customer chat memory (chat-memory.ts) to compare. The test customer, chat and its
  * memory are deleted afterwards.
  *
- *   pnpm --filter @omni/ai eval customer-memory [label]
+ *   pnpm --filter @harbor/ai eval customer-memory [label]
  */
-import { contacts, conversations, eq, getDb, inboxes, inShop, messages, orders, sql } from '@omni/db'
+import { contacts, conversations, eq, getDb, inboxes, inShop, messages, orders, sql } from '@harbor/db'
 import { generateReply, getMastra } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { patternsFoundScorer } from '../../src/scorers.ts'

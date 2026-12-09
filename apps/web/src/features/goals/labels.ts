@@ -1,4 +1,4 @@
-import type { GoalItem } from '@omni/shared'
+import type { GoalItem } from '@harbor/shared'
 import { formatDistanceToNowStrict } from 'date-fns'
 
 const KIND_LABEL: Record<GoalItem['kind'], string> = {

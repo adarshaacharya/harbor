@@ -1,4 +1,4 @@
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 import { and, eq, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { notifyTeam } from './notifications.ts'

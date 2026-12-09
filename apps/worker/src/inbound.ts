@@ -10,8 +10,8 @@ import {
   replyRunning,
   TRICK_FROM,
   transcribe,
-} from '@omni/ai'
-import type { ChannelAdapter, InboundMessage } from '@omni/channels'
+} from '@harbor/ai'
+import type { ChannelAdapter, InboundMessage } from '@harbor/channels'
 import {
   aiOn,
   and,
@@ -37,8 +37,8 @@ import {
   tagChatFromLink,
   webhookEvents,
   workspaceSettings,
-} from '@omni/db'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { log } from '@harbor/log'
 import {
   type AiReplyJob,
   type Attachment,
@@ -48,8 +48,8 @@ import {
   standardPhone,
   WINDOWED_CHANNELS,
   withFactSources,
-} from '@omni/shared'
-import { mimeTypeOf, readUpload, saveUpload } from '@omni/storage'
+} from '@harbor/shared'
+import { mimeTypeOf, readUpload, saveUpload } from '@harbor/storage'
 import type { PgBoss } from 'pg-boss'
 import { adapterFor } from './channel-adapters.ts'
 import { checkCodeMessage } from './chat-codes.ts'

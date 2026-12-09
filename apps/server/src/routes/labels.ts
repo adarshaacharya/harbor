@@ -1,6 +1,6 @@
+import { contacts, type Db, eq, labels, sql } from '@harbor/db'
+import { type LabelItem, labelBody } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
-import { contacts, type Db, eq, labels, sql } from '@omni/db'
-import { type LabelItem, labelBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

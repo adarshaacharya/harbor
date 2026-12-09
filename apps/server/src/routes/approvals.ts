@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator'
-import { ApprovalError, decideAsk } from '@omni/ai'
+import { ApprovalError, decideAsk } from '@harbor/ai'
 import {
   aiSettings,
   allowFromAsk,
@@ -20,8 +19,9 @@ import {
   toApprovalItem,
   users,
   withRequesters,
-} from '@omni/db'
-import { type ApprovalDetail, aiPermissionsBody, allowChoice, approveBody, permissionModeBody } from '@omni/shared'
+} from '@harbor/db'
+import { type ApprovalDetail, aiPermissionsBody, allowChoice, approveBody, permissionModeBody } from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { type Context, Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'

@@ -1,6 +1,6 @@
-import { type ChannelAdapter, metaAdapter } from '@omni/channels'
-import { type Db, metaCredentials } from '@omni/db'
-import { type Channel, META_CHANNELS, type MetaChannel } from '@omni/shared'
+import { type ChannelAdapter, metaAdapter } from '@harbor/channels'
+import { type Db, metaCredentials } from '@harbor/db'
+import { type Channel, META_CHANNELS, type MetaChannel } from '@harbor/shared'
 import type { Adapters } from './inbound.ts'
 
 const isMeta = (channel: Channel): channel is MetaChannel => (META_CHANNELS as readonly string[]).includes(channel)

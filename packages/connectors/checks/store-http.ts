@@ -3,10 +3,10 @@
  * passing problems are retried, a change is never sent twice unless the store said it didn't run it, and refusals
  * stop at once with the owner's words. Needs DNS (store addresses are checked to be public).
  *
- *   pnpm --filter @omni/connectors check:http
+ *   pnpm --filter @harbor/connectors check:http
  */
 
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 import { Effect, Layer } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
 import { shopifyGraphql } from '../src/shopify/api.ts'

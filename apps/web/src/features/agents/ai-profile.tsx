@@ -11,7 +11,7 @@ import {
   type ShopExamples,
   shopExamples,
   updateAiSettingsBody,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'

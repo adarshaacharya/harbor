@@ -13,7 +13,7 @@ import {
   type TablePage,
   type TableQuery,
   taxLine,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { and, asc, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import { openOffers } from './bargain.ts'

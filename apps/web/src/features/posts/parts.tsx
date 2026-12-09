@@ -1,4 +1,4 @@
-import type { Post, PostAccount } from '@omni/shared'
+import type { Post, PostAccount } from '@harbor/shared'
 import { Images, Type } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'

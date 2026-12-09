@@ -1,6 +1,6 @@
+import { currentShopId, getAiSettingsCached, getDb, inShop, recentModelRate } from '@harbor/db'
+import { log } from '@harbor/log'
 import type { ProcessInputStepArgs, ProcessInputStepResult, Processor } from '@mastra/core/processors'
-import { currentShopId, getAiSettingsCached, getDb, inShop, recentModelRate } from '@omni/db'
-import { log } from '@omni/log'
 
 /**
  * What each owner task has spent so far, by trace: an assistant reply, a background job, a specialist's task or a

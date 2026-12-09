@@ -1,4 +1,4 @@
-import { type PostAccountBody, type PostAccountNetwork, postAccountBody } from '@omni/shared'
+import { type PostAccountBody, type PostAccountNetwork, postAccountBody } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'

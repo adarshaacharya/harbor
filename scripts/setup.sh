@@ -38,9 +38,9 @@ if $new_env && [ ! -d data/postgres ]; then
   password=$(openssl rand -hex 24)
   tmp=$(mktemp)
   awk -v password="$password" '
-    $0 == "DB_PASSWORD=omni" { print "DB_PASSWORD=" password; next }
-    $0 == "DATABASE_URL=postgres://omni:omni@localhost:5432/omni" {
-      print "DATABASE_URL=postgres://omni:" password "@localhost:5432/omni"; next
+    $0 == "DB_PASSWORD=harbor" { print "DB_PASSWORD=" password; next }
+    $0 == "DATABASE_URL=postgres://harbor:harbor@localhost:5432/harbor" {
+      print "DATABASE_URL=postgres://harbor:" password "@localhost:5432/harbor"; next
     }
     { print }' .env >"$tmp"
   cat "$tmp" >.env

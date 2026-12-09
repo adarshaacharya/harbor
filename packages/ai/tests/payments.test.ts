@@ -19,9 +19,9 @@ import {
   requestApproval,
   sql,
   users,
-} from '@omni/db'
-import { paymentOptions } from '@omni/payments/service'
-import { advanceFor } from '@omni/shared'
+} from '@harbor/db'
+import { paymentOptions } from '@harbor/payments/service'
+import { advanceFor } from '@harbor/shared'
 import { describe, expect, it } from 'vitest'
 import { decideApproval } from '../src/approvals.ts'
 import { getShopContext } from '../src/shop-context.ts'

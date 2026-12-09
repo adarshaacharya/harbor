@@ -1,5 +1,5 @@
-import { type Db, knowledgeSources } from '@omni/db'
-import type { ShopSiteRead } from '@omni/shared'
+import { type Db, knowledgeSources } from '@harbor/db'
+import type { ShopSiteRead } from '@harbor/shared'
 import { SourceError, saveKnowledge } from './knowledge-files.ts'
 import { fetchHtml, fetchPage } from './web-pages.ts'
 

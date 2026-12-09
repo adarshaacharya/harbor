@@ -1,6 +1,6 @@
+import { getDb, getWorkspace, requireShopId } from '@harbor/db'
+import { log } from '@harbor/log'
 import { Memory } from '@mastra/memory'
-import { getDb, getWorkspace, requireShopId } from '@omni/db'
-import { log } from '@omni/log'
 import { z } from 'zod'
 import { helper } from './copilot.ts'
 import { shopModel } from './model.ts'

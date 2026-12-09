@@ -3,9 +3,9 @@
 // ready-made jobs in packages/ai/src/routines/templates.ts; the shop is the same sample shop as the
 // home page (Linden & Thread), so names and numbers agree across the site.
 import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
-import Icon from '../components/Icon.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
 import '../styles/pages/routines.css'
@@ -50,7 +50,7 @@ const tools = [
   { name: 'Refund a payment', app: 'stripe', label: 'Stripe', mode: 'Ask me', lock: true },
 ]
 ---
-<Base title="Routines · Moss" description="Jobs your agents do at set times or when something happens: start from a ready-made one, read every run, and nothing beyond what you wrote.">
+<Base title="Routines · Harbor" description="Jobs your agents do at set times or when something happens: start from a ready-made one, read every run, and nothing beyond what you wrote.">
   <PageHero label="Routines" lead="A morning check, a weekly report, a reminder tomorrow at 10. Each job wakes an agent, does what you wrote and tells you only when something needs you." more={{ label: 'See how it works', href: '#new-job' }}>
     <span slot="title">Jobs that run<br /><em>while you sleep</em></span>
 
@@ -75,7 +75,7 @@ const tools = [
     </div>
   </PageHero>
 
-  <Feature id="new-job" n={1} label="Make a job" layout="split"
+  <Feature id="new-job" label="Make a job" layout="split"
     points={[
       { icon: 'pen-line', name: 'In your words', line: 'A runbook says the goal, what to check and what to report. The agent reads it every run.' },
       { icon: 'calendar', name: 'Any rhythm', line: 'Every day, some days, every few hours to check in, or once.' },
@@ -100,7 +100,7 @@ const tools = [
     </div>
   </Feature>
 
-  <Feature id="examples" n={2} label="Templates"
+  <Feature id="examples" label="Templates"
     points={[
       { icon: 'clock', name: 'At set times', line: 'Morning checks, weekly reports, slow sellers, unpaid orders and money checks.' },
       { icon: 'zap', name: 'When something happens', line: 'A new order, a paid order, low stock, a customer going quiet. Start from Examples on an agent.' },
@@ -135,7 +135,7 @@ const tools = [
     </div>
   </Feature>
 
-  <Feature id="runs" n={3} label="Updates" layout="split" flip
+  <Feature id="runs" label="Updates" layout="split" flip
     points={[
       { icon: 'eye', name: 'Why?', line: 'Shows exactly what it read and did on that run.' },
       { icon: 'book-open', name: 'Teach it once', line: 'Add a note to the runbook and every later run reads it.' },
@@ -169,7 +169,7 @@ const tools = [
     </div>
   </Feature>
 
-  <Feature id="only-what-you-wrote" n={4} label="Ask first" tone="sunk"
+  <Feature id="only-what-you-wrote" label="Ask first" tone="sunk"
     points={[
       { icon: 'shield-check', name: 'Checked before each step', line: '“Does this job ask for this?” If not, the step is skipped.' },
       { icon: 'lock', name: 'Money always asks', line: 'Refunds, payouts and payments can’t be set to run on their own.' },

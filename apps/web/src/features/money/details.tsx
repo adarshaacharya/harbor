@@ -1,4 +1,4 @@
-import { formatMoney } from '@omni/shared'
+import { formatMoney } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'

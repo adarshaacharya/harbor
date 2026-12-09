@@ -1,4 +1,4 @@
-import { type AgentId, chatIssueLabel, type Playbook, pct, type TestChat } from '@omni/shared'
+import { type AgentId, chatIssueLabel, type Playbook, pct, type TestChat } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'

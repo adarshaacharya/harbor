@@ -1,4 +1,4 @@
-import { addTeammateBody } from '@omni/shared'
+import { addTeammateBody } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useRef, useState } from 'react'
 import { z } from 'zod'

@@ -1,4 +1,4 @@
-import { saveUpload, sniffImage } from '@omni/storage'
+import { saveUpload, sniffImage } from '@harbor/storage'
 import { fetchPublic } from './net.ts'
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024

@@ -1,4 +1,4 @@
-import { ORDER_FIELD_LABELS, type OrderView } from '@omni/shared'
+import { ORDER_FIELD_LABELS, type OrderView } from '@harbor/shared'
 
 /** Details the AI guessed when it placed the order, until the order is on its way. */
 export function UnsureDetails({ order }: { order: OrderView }) {

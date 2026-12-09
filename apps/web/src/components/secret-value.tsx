@@ -1,5 +1,5 @@
-import type { RevealSecretBody } from '@omni/shared'
-import { CONFIRM_MINUTES } from '@omni/shared'
+import type { RevealSecretBody } from '@harbor/shared'
+import { CONFIRM_MINUTES } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Eye, EyeOff, Pencil } from 'lucide-react'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react'

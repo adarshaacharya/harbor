@@ -1,4 +1,4 @@
-import { ONBOARDING_STEPS, type OnboardingStatus, type OnboardingStep, type WorkspaceSettings } from '@omni/shared'
+import { ONBOARDING_STEPS, type OnboardingStatus, type OnboardingStep, type WorkspaceSettings } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Check, LogOut } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'

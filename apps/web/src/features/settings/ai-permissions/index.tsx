@@ -1,4 +1,4 @@
-import type { AiPermissions, PermissionMode } from '@omni/shared'
+import type { AiPermissions, PermissionMode } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Ban, CheckCircle2, Hand } from 'lucide-react'

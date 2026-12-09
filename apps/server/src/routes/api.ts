@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   DRAFT_ASKS,
   explainTrace,
@@ -7,7 +6,7 @@ import {
   suggestReply,
   summarizeChat,
   translateMessage,
-} from '@omni/ai'
+} from '@harbor/ai'
 import {
   agentStatus,
   and,
@@ -38,7 +37,7 @@ import {
   shopRole,
   sql,
   users,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   AGENT_STATUSES,
   bulkConversationsBody,
@@ -56,7 +55,8 @@ import {
   type TeamMember,
   templateVariables,
   updateConversationBody,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'

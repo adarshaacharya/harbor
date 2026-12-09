@@ -28,12 +28,12 @@ ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_shop_id_organizati
 ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_supplier_id_suppliers_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."suppliers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "purchase_order_items_order_idx" ON "purchase_order_items" USING btree ("purchase_order_id");--> statement-breakpoint
 CREATE INDEX "purchase_orders_status_idx" ON "purchase_orders" USING btree ("shop_id","status","created_at" DESC NULLS LAST);--> statement-breakpoint
-SELECT omni_scope_to_shop('purchase_orders');--> statement-breakpoint
-SELECT omni_scope_to_shop('purchase_order_items');--> statement-breakpoint
-GRANT SELECT ON public.purchase_orders, public.purchase_order_items TO omni_analyst;--> statement-breakpoint
+SELECT harbor_scope_to_shop('purchase_orders');--> statement-breakpoint
+SELECT harbor_scope_to_shop('purchase_order_items');--> statement-breakpoint
+GRANT SELECT ON public.purchase_orders, public.purchase_order_items TO harbor_analyst;--> statement-breakpoint
 DROP POLICY IF EXISTS analyst_read ON public.purchase_orders;--> statement-breakpoint
-CREATE POLICY analyst_read ON public.purchase_orders FOR SELECT TO omni_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
+CREATE POLICY analyst_read ON public.purchase_orders FOR SELECT TO harbor_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
 DROP POLICY IF EXISTS analyst_read ON public.purchase_order_items;--> statement-breakpoint
-CREATE POLICY analyst_read ON public.purchase_order_items FOR SELECT TO omni_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
+CREATE POLICY analyst_read ON public.purchase_order_items FOR SELECT TO harbor_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
 COMMENT ON TABLE public.purchase_orders IS 'Orders to suppliers: supplier_id, status (draft: waiting for the owner; ordered; received: goods arrived and added to stock; cancelled), message (what to send the supplier), reason, created_by (ai or user), ordered_at, received_at. Lines are in purchase_order_items.';--> statement-breakpoint
 COMMENT ON TABLE public.purchase_order_items IS 'Lines of orders to suppliers: purchase_order_id, variant_id (product_variants), quantity ordered, received (how many arrived, set on receiving).';

@@ -1,5 +1,5 @@
-import { type Db, getWorkspace, sql } from '@omni/db'
-import type { InsightsRange, PostChannel, PostInsights } from '@omni/shared'
+import { type Db, getWorkspace, sql } from '@harbor/db'
+import type { InsightsRange, PostChannel, PostInsights } from '@harbor/shared'
 import { postAccounts } from './service.ts'
 
 /** Days after a post in which an order of a product it shows counts towards it. */

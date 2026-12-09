@@ -1,4 +1,4 @@
-import { samePhone } from '@omni/shared'
+import { samePhone } from '@harbor/shared'
 import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import { verifiedTargets } from './chat-codes.ts'
 import type { Db } from './index.ts'

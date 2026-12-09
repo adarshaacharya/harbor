@@ -26,7 +26,7 @@ CREATE INDEX "allow_rules_lookup_idx" ON "allow_rules" USING btree ("shop_id","a
 ALTER TABLE "approvals" ADD CONSTRAINT "approvals_requested_by_user_id_users_id_fk" FOREIGN KEY ("requested_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "approvals_waiting_idx" ON "approvals" USING btree ("shop_id","status","expires_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "approvals_tool_call_uq" ON "approvals" USING btree ("run_id","tool_call_id");--> statement-breakpoint
-SELECT omni_scope_to_shop('allow_rules');--> statement-breakpoint
+SELECT harbor_scope_to_shop('allow_rules');--> statement-breakpoint
 -- Asks already waiting get a deadline from now, so silence means no for them too.
 UPDATE "approvals" SET "expires_at" = now() + CASE "kind"
   WHEN 'payment_link' THEN interval '2 hours'

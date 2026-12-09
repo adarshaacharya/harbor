@@ -1,5 +1,5 @@
 {
-  "name": "@omni/connectors",
+  "name": "@harbor/connectors",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,12 +11,12 @@
     "check:http": "tsx checks/store-http.ts"
   },
   "dependencies": {
-    "@omni/db": "workspace:*",
-    "@omni/env": "workspace:*",
-    "@omni/http": "workspace:*",
-    "@omni/log": "workspace:*",
-    "@omni/shared": "workspace:*",
-    "@omni/storage": "workspace:*",
+    "@harbor/db": "workspace:*",
+    "@harbor/env": "workspace:*",
+    "@harbor/http": "workspace:*",
+    "@harbor/log": "workspace:*",
+    "@harbor/shared": "workspace:*",
+    "@harbor/storage": "workspace:*",
     "effect": "^4.1.2"
   },
   "devDependencies": {

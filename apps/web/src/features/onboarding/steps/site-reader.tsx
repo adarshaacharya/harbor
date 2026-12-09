@@ -1,4 +1,4 @@
-import type { ShopSiteRead } from '@omni/shared'
+import type { ShopSiteRead } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import { useState } from 'react'

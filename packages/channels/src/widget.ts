@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { WidgetInboundPayload } from '@omni/shared'
+import type { WidgetInboundPayload } from '@harbor/shared'
 import type { ChannelAdapter, InboundEvent } from './types.ts'
 
 /**

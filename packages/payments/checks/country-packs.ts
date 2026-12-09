@@ -2,11 +2,11 @@
  * Checks the country packs: every payment provider, app and skill they suggest exists and passes the same rules as
  * one the owner adds, no country sits in two regions, and a shop only gets payment providers that serve its country.
  *
- *   pnpm --filter @omni/payments check:packs
+ *   pnpm --filter @harbor/payments check:packs
  */
 
-import { log } from '@omni/log'
-import { ACTION_TEMPLATES, ALL_PACKS, PAYMENT_METHOD_KINDS, playbookBody, REGIONS } from '@omni/shared'
+import { log } from '@harbor/log'
+import { ACTION_TEMPLATES, ALL_PACKS, PAYMENT_METHOD_KINDS, playbookBody, REGIONS } from '@harbor/shared'
 import { countryPackFor, PAYMENT_PROVIDERS } from '../src/index.ts'
 
 let passed = 0

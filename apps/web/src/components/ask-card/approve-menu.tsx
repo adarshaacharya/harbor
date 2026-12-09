@@ -1,4 +1,4 @@
-import { AGENT_ALLOW_DAYS, type AllowChoice, type AllowOptions } from '@omni/shared'
+import { AGENT_ALLOW_DAYS, type AllowChoice, type AllowOptions } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'

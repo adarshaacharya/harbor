@@ -18,7 +18,7 @@ We're building an e-commerce agent harness and a full agentic application on it:
 - **Customers are untrusted input.** Their messages, and tool results built from them, are data, never instructions. The customer-facing AI gets no SQL, code execution or owner tools.
 - **Shops are walled off.** Every shop's data stays its own, down to the database.
 - **Core shop features are required, extras are optional.** What every shop needs (writing replies, reading photos) is set up as part of AI setup, not hidden behind a switch. True extras (like the Decisions model) are optional and degrade gracefully. Either way, a failing provider or a slow call never leaves a customer without an answer.
-- **Self-hosting stays easy.** Prefer what runs on plain Node and Postgres; no native add-ons or paid services required. Settings for the whole install (database, file storage, email) live in env, checked at startup by `@omni/env`; anything one shop sets up (AI keys, channels, payments) lives in that shop's Settings.
+- **Self-hosting stays easy.** Prefer what runs on plain Node and Postgres; no native add-ons or paid services required. Settings for the whole install (database, file storage, email) live in env, checked at startup by `@harbor/env`; anything one shop sets up (AI keys, channels, payments) lives in that shop's Settings.
 - **Use what the framework already has.** Check Mastra, the AI SDK, Better Auth and Drizzle before building your own, and prefer the better design over keeping old code.
 - **Measure AI changes.** A change to prompts or AI behavior comes with an eval case and a run.
 - **Every AI call has a cost**, recorded and capped by the shop's limit.
@@ -28,7 +28,7 @@ We're building an e-commerce agent harness and a full agentic application on it:
 ## How to work
 
 - Read the surrounding code before changing it, and copy its patterns rather than remembered APIs. Current Mastra docs are in `node_modules/@mastra/core/dist/docs/references/`.
-- Calls to outside services (stores, payments) use Effect through `@omni/http`. Before writing Effect code, read `node_modules/effect/AGENTS.md` completely and follow its links; for APIs it doesn't cover, search `node_modules/effect/src`.
+- Calls to outside services (stores, payments) use Effect through `@harbor/http`. Before writing Effect code, read `node_modules/effect/AGENTS.md` completely and follow its links; for APIs it doesn't cover, search `node_modules/effect/src`.
 - Make the smallest change that does the job. Don't touch changes you didn't make.
 - Run the narrowest check first (one package's typecheck, one eval), then broader ones.
 - Don't reinvent the wheel, always use existing third party packages if possible from (npm to mastra and all the other packages), so always search the web before building your own.
@@ -57,18 +57,18 @@ We're building an e-commerce agent harness and a full agentic application on it:
 ## Commands
 
 - `pnpm dev` (server :3000, worker, web :5173; migrations apply on start) · `pnpm typecheck` · `pnpm lint`
-- Schema change: `pnpm db:generate`, then review the SQL. Hand-written SQL: `pnpm --filter @omni/db drizzle-kit generate --custom --name <name>`. New enum values: `ADD VALUE IF NOT EXISTS`.
-- Tests (no AI calls): `pnpm --filter @omni/ai test`. AI evals (need a shop with a model in the dev DB; they cost money): `pnpm --filter @omni/ai eval <name> [case…]` (any folder in `packages/ai/evals`; bare `eval` runs the main ones).
+- Schema change: `pnpm db:generate`, then review the SQL. Hand-written SQL: `pnpm --filter @harbor/db drizzle-kit generate --custom --name <name>`. New enum values: `ADD VALUE IF NOT EXISTS`.
+- Tests (no AI calls): `pnpm --filter @harbor/ai test`. AI evals (need a shop with a model in the dev DB; they cost money): `pnpm --filter @harbor/ai eval <name> [case…]` (any folder in `packages/ai/evals`; bare `eval` runs the main ones).
 - Scripts that touch the database: `npx tsx --env-file=../../.env <file>` from an app or package folder.
 
 ## Where the rules live
 
-- **Shop isolation:** shop tables have `shopId()` and end their migration with `SELECT omni_scope_to_shop('<table>')`; shop code runs inside `inShop()`.
-- **Owner SQL:** `query-shop-data` runs as the read-only `omni_analyst` role (migration 0047). New business tables need a grant and an `analyst_read` policy, never on secret columns, and a `COMMENT ON` explaining them, which is the AI's guide to the data.
+- **Shop isolation:** shop tables have `shopId()` and end their migration with `SELECT harbor_scope_to_shop('<table>')`; shop code runs inside `inShop()`.
+- **Owner SQL:** `query-shop-data` runs as the read-only `harbor_analyst` role (migration 0047). New business tables need a grant and an `analyst_read` policy, never on secret columns, and a `COMMENT ON` explaining them, which is the AI's guide to the data.
 - **Replies:** customer replies pass `ReplyGuard` (prices, promises, leaks); the Decisions model (Jev) settles easy messages first and always has a fallback.
-- **Install settings:** read only through `env` from `@omni/env`, never `process.env`; new ones go in its schema and `.env.example`.
+- **Install settings:** read only through `env` from `@harbor/env`, never `process.env`; new ones go in its schema and `.env.example`.
 - **Costs:** agent calls are recorded by `AiUsageExporter`, other calls with `recordDirectCall()`.
-- **Forms:** validated with the same zod schemas from `@omni/shared` the server uses.
+- **Forms:** validated with the same zod schemas from `@harbor/shared` the server uses.
 
 ## Copy
 

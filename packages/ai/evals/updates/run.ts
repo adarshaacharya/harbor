@@ -5,11 +5,12 @@
  * assistant's own note is put back afterwards. (A run that leaves posts waiting for the owner says Needs you: see the
  * posts eval.)
  *
- *   pnpm --filter @omni/ai eval updates [case-id…]
+ *   pnpm --filter @harbor/ai eval updates [case-id…]
  */
+
+import { eq, getDb, inShop, routines, sql } from '@harbor/db'
+import type { RoutineTemplate } from '@harbor/shared'
 import { createScorer } from '@mastra/core/evals'
-import { eq, getDb, inShop, routines, sql } from '@omni/db'
-import type { RoutineTemplate } from '@omni/shared'
 import { agentNote } from '../../src/index.ts'
 import { addRoutineFromTemplate, runRoutine } from '../../src/routines/run.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'

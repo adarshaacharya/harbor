@@ -1,9 +1,9 @@
 ---
+import Icon from '../components/Icon.astro'
 // Self-host: install, deploy, the server, files and email, upgrade and backup. Facts from the docs
 // (apps/docs/.../self-host/*.md), scripts/install.sh (the terminal lines are its own) and the deploy files.
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
-import Icon from '../components/Icon.astro'
 import Base from '../layouts/Base.astro'
 import { site } from '../site'
 import '../styles/product.css'
@@ -42,8 +42,8 @@ const ops = [
   { name: 'Restore', flag: '--restore', out: [`This replaces everything in the install with the backup from ${stamp}.`, 'Anything added since then is lost. Type yes to go ahead.', '> yes', 'Put the database back.', 'Put the files back.', `Restored the backup from ${stamp}.`] },
 ]
 ---
-<Base title="Self-host · Moss" description="Install Moss on your own server with one command, or deploy it to Render, Railway, Fly.io or Dokploy. Upgrade, back up and restore in one line each.">
-  <PageHero label="Self-host" lead="Install Moss on a small server in a couple of minutes, or deploy it to Render, Railway, Fly.io or Dokploy." more={{ label: 'Deploy guides', href: '#deploy' }}>
+<Base title="Self-host · Harbor" description="Install Harbor on your own server with one command, or deploy it to Render, Railway, Fly.io or Dokploy. Upgrade, back up and restore in one line each.">
+  <PageHero label="Self-host" lead="Install Harbor on a small server in a couple of minutes, or deploy it to Render, Railway, Fly.io or Dokploy." more={{ label: 'Deploy guides', href: '#deploy' }}>
     <span slot="title">Your server,<br /><em>one command</em></span>
 
     <div class="app sh-term" data-ui="install">
@@ -66,7 +66,7 @@ const ops = [
     </div>
   </PageHero>
 
-  <Feature id="deploy" n={1} label="Deploy"
+  <Feature id="deploy" label="Deploy"
     points={[
       { icon: 'lock', name: 'HTTPS included', line: 'The platform gives an address, and the app uses it by itself.' },
       { icon: 'file-text', name: 'No sandbox there', line: 'Spreadsheets, charts and PDFs need your own server. Everything else works.' },
@@ -94,7 +94,7 @@ const ops = [
     </div>
   </Feature>
 
-  <Feature id="server" n={2} label="The server" layout="split"
+  <Feature id="server" label="The server" layout="split"
     points={[
       { icon: 'gauge', name: '2 GB is enough', line: 'With nothing happening, the whole app uses about 600 MB.' },
       { icon: 'globe', name: 'A domain for HTTPS', line: 'WhatsApp, Instagram and Messenger only talk to HTTPS.' },
@@ -118,7 +118,7 @@ const ops = [
     </div>
   </Feature>
 
-  <Feature id="files" n={3} label="Files and email" layout="split" flip tone="sunk"
+  <Feature id="files" label="Files and email" layout="split" flip tone="sunk"
     points={[
       { icon: 'hard-drive', name: 'Any S3 bucket', line: 'Cloudflare R2, AWS S3, Backblaze B2 or MinIO. Saved links keep working.' },
       { icon: 'mail', name: 'Any SMTP server', line: 'Password resets, invites, and handed-over chats left unseen for 5 minutes.' },
@@ -140,7 +140,7 @@ const ops = [
     </div>
   </Feature>
 
-  <Feature id="backup" n={4} label="Upgrade and back up"
+  <Feature id="backup" label="Upgrade and back up"
     points={[
       { icon: 'refresh-cw', name: 'Upgrade any time', line: 'Go back to an earlier version with --version and its commit id.' },
       { icon: 'archive-restore', name: 'Restore in one command', line: 'It asks first. Add --from to pick an older backup.' },

@@ -1,4 +1,4 @@
-import { CHANNELS } from '@omni/shared'
+import { CHANNELS } from '@harbor/shared'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { InboxLayout } from '@/features/inbox/inbox-layout'

@@ -1,4 +1,4 @@
-import { formatMoney } from '@omni/shared'
+import { formatMoney } from '@harbor/shared'
 import { ConnectorProblem } from '../errors.ts'
 import { type ShopifyStore, shopifyQuery } from './api.ts'
 

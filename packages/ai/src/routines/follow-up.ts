@@ -12,8 +12,8 @@ import {
   routines,
   shopEvents,
   sql,
-} from '@omni/db'
-import { type FollowUpCondition, type FollowUpStop, isOrderEvent, type RoutineEvent } from '@omni/shared'
+} from '@harbor/db'
+import { type FollowUpCondition, type FollowUpStop, isOrderEvent, type RoutineEvent } from '@harbor/shared'
 import { beginFollowUp, endFollowUp } from '../follow-ups/run.ts'
 
 type Routine = typeof routines.$inferSelect

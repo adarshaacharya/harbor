@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { MailServer } from '@omni/shared'
+import type { MailServer } from '@harbor/shared'
 import { ImapFlow } from 'imapflow'
 import { type ParsedMail, simpleParser } from 'mailparser'
 import nodemailer from 'nodemailer'
@@ -139,7 +139,7 @@ const references = (value: ParsedMail['references']) => (Array.isArray(value) ? 
 function toMessage(mail: ParsedMail, account: EmailAccount, uid: number): FetchedEmail['message'] {
   const sender = mail.from?.value[0]
   const subject = mail.subject?.trim() || '(no subject)'
-  const messageId = mail.messageId ?? `<${account.address}-${uid}@omni.local>`
+  const messageId = mail.messageId ?? `<${account.address}-${uid}@harbor.local>`
   const text = cleanEmailText(mail.text ?? '')
   return {
     kind: 'message',
@@ -224,7 +224,7 @@ export function createEmailAdapter(options: { account: (accountId: string) => Pr
   async function sendEmail(message: OutboundEmail) {
     const account = await options.account(message.accountId)
     if (!account) throw new ChannelError('This mailbox is not connected any more', true)
-    const domain = account.address.split('@')[1] ?? 'omni.local'
+    const domain = account.address.split('@')[1] ?? 'harbor.local'
     const messageId = `<${randomUUID()}@${domain}>`
     try {
       await transportFor(message.accountId, account).sendMail({

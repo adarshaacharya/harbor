@@ -1,4 +1,4 @@
-import { answerQuestionBody } from '@omni/shared'
+import { answerQuestionBody } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MessageCircleQuestion } from 'lucide-react'
 import { toast } from 'sonner'

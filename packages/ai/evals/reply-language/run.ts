@@ -4,12 +4,12 @@
  * starts a fresh chat whose memory note carries that line, asks one question, and checks the script of the answer.
  * A Mastra experiment with an inline task; one or two of the assistant's model calls per case.
  *
- *   pnpm --filter @omni/ai eval reply-language [case-id…]
+ *   pnpm --filter @harbor/ai eval reply-language [case-id…]
  */
 import { randomUUID } from 'node:crypto'
+import { getDb, inShop, sql } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
 import { RequestContext } from '@mastra/core/request-context'
-import { getDb, inShop, sql } from '@omni/db'
 import { getMastra } from '../../src/index.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 

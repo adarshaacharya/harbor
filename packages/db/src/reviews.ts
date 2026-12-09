@@ -1,4 +1,4 @@
-import type { ReviewItem } from '@omni/shared'
+import type { ReviewItem } from '@harbor/shared'
 import { and, desc, eq, gte, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { contacts, orderItems, orders, productVariants, reviews } from './schema.ts'

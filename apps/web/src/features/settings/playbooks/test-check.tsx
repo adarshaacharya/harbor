@@ -1,4 +1,4 @@
-import { brokenBy, type TestChatRunSummary, triesNote } from '@omni/shared'
+import { brokenBy, type TestChatRunSummary, triesNote } from '@harbor/shared'
 import { CircleX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'

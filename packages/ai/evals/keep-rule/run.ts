@@ -8,11 +8,12 @@
  *
  * Calls the shop's AI; nothing is saved.
  *
- *   pnpm --filter @omni/ai eval keep-rule [case-id…]
+ *   pnpm --filter @harbor/ai eval keep-rule [case-id…]
  */
+
+import { getDb, inShop, sql } from '@harbor/db'
+import type { RuleDraft } from '@harbor/shared'
 import { createScorer } from '@mastra/core/evals'
-import { getDb, inShop, sql } from '@omni/db'
-import type { RuleDraft } from '@omni/shared'
 import { askRule, type RuleInput, toRuleDraft } from '../../src/skill-rule.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 

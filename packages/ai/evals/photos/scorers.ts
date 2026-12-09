@@ -3,8 +3,9 @@
  * words it shows), and a pick of photos sorted into products and drafted without a price. Each scores 0–1 and says
  * what was wrong.
  */
+
+import type { PhotoReading } from '@harbor/shared'
 import { createScorer } from '@mastra/core/evals'
-import type { PhotoReading } from '@omni/shared'
 import type { ProductDraft } from '../../src/photos.ts'
 
 /** What a photo should read as (cases.jsonl). */

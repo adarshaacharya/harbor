@@ -2,7 +2,7 @@
  * Checks reading Instagram story events from sample webhooks: a reply to the shop's story keeps which story, a story
  * that tags the shop is marked as a mention (not a blank message), and a plain message has neither.
  *
- *   pnpm --filter @omni/channels check:stories
+ *   pnpm --filter @harbor/channels check:stories
  */
 import { createMetaMessagingAdapter } from '../src/meta-messaging.ts'
 

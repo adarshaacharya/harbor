@@ -1,6 +1,6 @@
+import { asc, type Db, eq, products, sql, suppliers } from '@harbor/db'
+import { type SupplierItem, supplierBody } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
-import { asc, type Db, eq, products, sql, suppliers } from '@omni/db'
-import { type SupplierItem, supplierBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

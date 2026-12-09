@@ -1,4 +1,4 @@
-import type { NotificationItem } from '@omni/shared'
+import type { NotificationItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'

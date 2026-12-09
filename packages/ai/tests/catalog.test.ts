@@ -32,7 +32,7 @@ import {
   wooCoupon,
   wooDeliveryZones,
   wooRefund,
-} from '@omni/connectors'
+} from '@harbor/connectors'
 import {
   catalogSources,
   catalogSyncRuns,
@@ -45,8 +45,8 @@ import {
   products,
   productVariants,
   syncedVariantIds,
-} from '@omni/db'
-import { parseCsv, sheetCsvUrl } from '@omni/shared'
+} from '@harbor/db'
+import { parseCsv, sheetCsvUrl } from '@harbor/shared'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { inDevShop } from './shop.ts'
 

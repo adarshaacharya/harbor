@@ -10,7 +10,7 @@ import {
   type TodayItem,
   type TodayKind,
   type TodayNumber,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { sql } from 'drizzle-orm'
 import { customersOwing } from './balances.ts'
 import { latestThemes, unmetDemand } from './demand.ts'

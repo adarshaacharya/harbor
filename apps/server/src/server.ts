@@ -1,14 +1,14 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
+import { recoverAssistantRuns } from '@harbor/ai'
+import { asActor, type Db, inShop, listShops, sql } from '@harbor/db'
+import { emailConfigured, env, publicUrl, storageConfigured } from '@harbor/env'
+import { log } from '@harbor/log'
+import { defineAbilityFor } from '@harbor/shared/ability'
+import { openUpload, uploadDir } from '@harbor/storage'
 import { serve, upgradeWebSocket } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
-import { recoverAssistantRuns } from '@omni/ai'
-import { asActor, type Db, inShop, listShops, sql } from '@omni/db'
-import { emailConfigured, env, publicUrl, storageConfigured } from '@omni/env'
-import { log } from '@omni/log'
-import { defineAbilityFor } from '@omni/shared/ability'
-import { openUpload, uploadDir } from '@omni/storage'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { logger } from 'hono/logger'
@@ -115,7 +115,7 @@ export async function startServer({ db, boss }: { db: Db; boss: PgBoss }) {
   app.get('/ready', async (c) => {
     try {
       const { rows } = await db.execute<{ n: number }>(
-        sql`select count(*)::int as n from pg_stat_activity where application_name = 'omni-worker'`,
+        sql`select count(*)::int as n from pg_stat_activity where application_name = 'harbor-worker'`,
       )
       return c.json({ ok: true, worker: (rows[0]?.n ?? 0) > 0 })
     } catch {
@@ -193,7 +193,7 @@ export async function startServer({ db, boss }: { db: Db; boss: PgBoss }) {
   const widgetFile = env.WIDGET_FILE ?? fileURLToPath(new URL('../../widget/dist/widget.js', import.meta.url))
   app.get('/widget.js', async (c) => {
     const script = await readFile(widgetFile, 'utf8').catch(() => null)
-    if (!script) return c.text('// widget not built: run pnpm --filter @omni/widget build', 404)
+    if (!script) return c.text('// widget not built: run pnpm --filter @harbor/widget build', 404)
     c.header('Content-Type', 'application/javascript; charset=utf-8')
     c.header('Cache-Control', 'public, max-age=300')
     return c.body(script)

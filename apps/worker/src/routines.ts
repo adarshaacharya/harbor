@@ -1,6 +1,6 @@
-import { followUpsOnEvent, installRoutines, type RoutineRunResult, runRoutine, syncShopSchedules } from '@omni/ai'
-import { telegram, toTelegramHtml } from '@omni/channels'
-import { activeStore } from '@omni/connectors'
+import { followUpsOnEvent, installRoutines, type RoutineRunResult, runRoutine, syncShopSchedules } from '@harbor/ai'
+import { telegram, toTelegramHtml } from '@harbor/channels'
+import { activeStore } from '@harbor/connectors'
 import {
   and,
   catalogSources,
@@ -28,12 +28,12 @@ import {
   telegramLinks,
   users,
   workspaceSettings,
-} from '@omni/db'
-import { publicUrl as base, emailConfigured } from '@omni/env'
-import { log } from '@omni/log'
-import { sendMail } from '@omni/mail'
-import { type CatalogPushJob, type ChatEventJob, isRoutineEvent, QUEUES, type RoutineRunJob } from '@omni/shared'
-import { readUpload } from '@omni/storage'
+} from '@harbor/db'
+import { publicUrl as base, emailConfigured } from '@harbor/env'
+import { log } from '@harbor/log'
+import { sendMail } from '@harbor/mail'
+import { type CatalogPushJob, type ChatEventJob, isRoutineEvent, QUEUES, type RoutineRunJob } from '@harbor/shared'
+import { readUpload } from '@harbor/storage'
 import type { PgBoss } from 'pg-boss'
 import { hasChatListeners } from './chat-events.ts'
 import { fanOutToWebhooks } from './webhooks.ts'

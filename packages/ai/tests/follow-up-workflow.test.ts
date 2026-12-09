@@ -5,7 +5,6 @@
  * Made-up customers in the dev shop, removed after; nothing is sent.
  */
 
-import { RequestContext } from '@mastra/core/request-context'
 import {
   and,
   contacts,
@@ -19,9 +18,10 @@ import {
   messages,
   orders,
   sql,
-} from '@omni/db'
-import type { FollowUpStop } from '@omni/shared'
-import { quietUntil } from '@omni/shared'
+} from '@harbor/db'
+import type { FollowUpStop } from '@harbor/shared'
+import { quietUntil } from '@harbor/shared'
+import { RequestContext } from '@mastra/core/request-context'
 import { afterAll, expect, it, vi } from 'vitest'
 import { scheduleFollowUpTool } from '../src/tools.ts'
 import { inDevShop } from './shop.ts'
@@ -35,8 +35,8 @@ vi.mock('../src/reply.ts', () => ({
   },
 }))
 // Quiet hours depend on the time the test runs; here there are none.
-vi.mock('@omni/db', async (actual) => {
-  const db = await actual<typeof import('@omni/db')>()
+vi.mock('@harbor/db', async (actual) => {
+  const db = await actual<typeof import('@harbor/db')>()
   return {
     ...db,
     getWorkspace: async (...args: Parameters<typeof db.getWorkspace>) => ({

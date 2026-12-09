@@ -1,6 +1,6 @@
+import { courierAccounts, type Db, decryptSecret, encryptSecret, eq } from '@harbor/db'
+import { COURIERS, type CourierSetting, paymentProviderBody } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
-import { courierAccounts, type Db, decryptSecret, encryptSecret, eq } from '@omni/db'
-import { COURIERS, type CourierSetting, paymentProviderBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

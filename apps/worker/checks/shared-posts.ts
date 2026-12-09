@@ -6,11 +6,11 @@
  * account's recent posts), links that aren't the shop's adding nothing, someone else's shared post kept with its
  * caption, and the line the AI reads. Writes shared-posts.report.json.
  *
- *   pnpm --filter @omni/worker check:shared-posts
+ *   pnpm --filter @harbor/worker check:shared-posts
  */
 import { writeFileSync } from 'node:fs'
-import { chatHistory } from '@omni/ai'
-import { createMetaMessagingAdapter, type InboundMessage } from '@omni/channels'
+import { chatHistory } from '@harbor/ai'
+import { createMetaMessagingAdapter, type InboundMessage } from '@harbor/channels'
 import {
   commentRules,
   contacts,
@@ -25,9 +25,9 @@ import {
   posts,
   products,
   sql,
-} from '@omni/db'
-import { log } from '@omni/log'
-import type { Attachment } from '@omni/shared'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import type { Attachment } from '@harbor/shared'
 import { withSharedPosts } from '../src/shared-posts.ts'
 
 const results: { check: string; ok: boolean; detail: string }[] = []

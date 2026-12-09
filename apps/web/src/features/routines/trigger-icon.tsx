@@ -1,4 +1,4 @@
-import type { RoutineTrigger } from '@omni/shared'
+import type { RoutineTrigger } from '@harbor/shared'
 import { CalendarClock, Repeat, Zap } from 'lucide-react'
 import { cn } from '@/lib/utils'
 

@@ -1,4 +1,4 @@
-import { type Attachment, attachmentLabel } from '@omni/shared'
+import { type Attachment, attachmentLabel } from '@harbor/shared'
 import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, ImageOff, Reply } from 'lucide-react'
 import { useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'

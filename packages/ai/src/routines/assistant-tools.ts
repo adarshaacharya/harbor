@@ -1,5 +1,4 @@
-import { createTool } from '@mastra/core/tools'
-import { eq, getDb, listRoutines, routines } from '@omni/db'
+import { eq, getDb, listRoutines, routines } from '@harbor/db'
 import {
   CUSTOMER_EVENTS,
   describeTrigger,
@@ -11,8 +10,9 @@ import {
   routineBody,
   routineFollowUpSchema,
   routineTriggerSchema,
-} from '@omni/shared'
-import { type Action, defineAbilityFor, type Subject } from '@omni/shared/ability'
+} from '@harbor/shared'
+import { type Action, defineAbilityFor, type Subject } from '@harbor/shared/ability'
+import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
 import { changeTool } from '../change-tool.ts'
 import { findTemplate, ROUTINE_TEMPLATES } from './templates.ts'

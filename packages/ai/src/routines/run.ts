@@ -1,7 +1,3 @@
-import { Agent } from '@mastra/core/agent'
-import { RequestContext } from '@mastra/core/request-context'
-import { createTool } from '@mastra/core/tools'
-import { createStep, createWorkflow } from '@mastra/core/workflows'
 import {
   agentOverLimit,
   aiLimitCached,
@@ -23,9 +19,9 @@ import {
   routines,
   sql,
   telegramBots,
-} from '@omni/db'
-import { emailConfigured } from '@omni/env'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { emailConfigured } from '@harbor/env'
+import { log } from '@harbor/log'
 import {
   ROUTINE_MAX_TRIGGERS,
   type RoutineEvent,
@@ -35,7 +31,11 @@ import {
   type RoutineTemplate,
   type RoutineToolset,
   routineCron,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { Agent } from '@mastra/core/agent'
+import { RequestContext } from '@mastra/core/request-context'
+import { createTool } from '@mastra/core/tools'
+import { createStep, createWorkflow } from '@mastra/core/workflows'
 import { z } from 'zod'
 import { AGENT_MEMORY_RULES, agentMemory, agentResource, agentThread, cleanAgentMemory } from '../agent-memory.ts'
 import { agentOf, ownerWords, whoYouAre } from '../agents/owner-words.ts'

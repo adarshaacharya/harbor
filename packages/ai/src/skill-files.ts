@@ -1,7 +1,5 @@
-import { RequestContext } from '@mastra/core/request-context'
-import { collectSkillForPublish, type SkillSource } from '@mastra/core/workspace'
-import { asc, eq, getDb, inShop, playbooks, testChats } from '@omni/db'
-import { log } from '@omni/log'
+import { asc, eq, getDb, inShop, playbooks, testChats } from '@harbor/db'
+import { log } from '@harbor/log'
 import {
   MAX_SKILL_FILE_TESTS,
   MAX_SKILL_HAND_OVERS,
@@ -9,7 +7,9 @@ import {
   type SkillFile,
   type SkillFileFlag,
   skillFile,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { RequestContext } from '@mastra/core/request-context'
+import { collectSkillForPublish, type SkillSource } from '@mastra/core/workspace'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import { z } from 'zod'
 import { getMastra } from './index.ts'

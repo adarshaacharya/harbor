@@ -11,4 +11,4 @@ CREATE TABLE "assistant_chats" (
 ALTER TABLE "assistant_chats" ADD CONSTRAINT "assistant_chats_shop_id_organizations_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "assistant_chats" ADD CONSTRAINT "assistant_chats_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "assistant_chats_user_idx" ON "assistant_chats" USING btree ("user_id","updated_at");--> statement-breakpoint
-SELECT omni_scope_to_shop('assistant_chats');
+SELECT harbor_scope_to_shop('assistant_chats');

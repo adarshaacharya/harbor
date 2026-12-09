@@ -1,4 +1,4 @@
-import { emailConfigured, env } from '@omni/env'
+import { emailConfigured, env } from '@harbor/env'
 import nodemailer, { type Transporter } from 'nodemailer'
 import { render } from 'react-email'
 import { ActionEmail, type ActionEmailProps } from './action-email.tsx'
@@ -22,7 +22,7 @@ export async function verifyMail() {
 export async function sendMail({
   to,
   subject,
-  from = 'Omnichannel',
+  from = 'Harbor',
   ...content
 }: { to: string; subject: string } & Omit<ActionEmailProps, 'from' | 'preview'> & { from?: string }) {
   if (!emailConfigured || !env.SMTP_URL) throw new Error('Email is not set up on this install')

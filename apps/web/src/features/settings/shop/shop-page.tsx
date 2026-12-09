@@ -1,4 +1,4 @@
-import type { WorkspaceSettings } from '@omni/shared'
+import type { WorkspaceSettings } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, ExternalLink, QrCode } from 'lucide-react'
 import { useState } from 'react'

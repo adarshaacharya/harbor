@@ -1,10 +1,10 @@
 ---
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
 // Product page: Channels. Facts from the docs (apps/docs/.../channels/*.md, connect/store-or-sheet.md,
 // grow/posts.md for comments); the shop is the home page's sample shop, Linden & Thread.
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
-import Brand from '../components/Brand.astro'
-import Icon from '../components/Icon.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
 import '../styles/pages/channels.css'
@@ -36,8 +36,8 @@ const activity = [
   { icon: 'refresh-cw', text: 'Denim jacket: new price $78', at: '1h' },
 ]
 ---
-<Base title="Channels · Moss" description="WhatsApp, Instagram, Messenger, email and website chat in one inbox, with products from your Shopify, WooCommerce or Google Sheet.">
-  <PageHero label="Channels" lead="WhatsApp, Instagram, Messenger, email and a chat box on your website. Every message lands in one inbox, and the AI answers on each." more={{ label: 'See each channel', href: '#whatsapp' }} seed={57}>
+<Base title="Channels · Harbor" description="WhatsApp, Instagram, Messenger, email and website chat in one inbox, with products from your Shopify, WooCommerce or Google Sheet.">
+  <PageHero label="Channels" lead="WhatsApp, Instagram, Messenger, email and a chat box on your website. Every message lands in one inbox, and the AI answers on each." more={{ label: 'See each channel', href: '#whatsapp' }}>
     <span slot="title">Sell where your customers <em>already are</em></span>
 
     <div class="app ch-app" data-ui="channels">
@@ -59,7 +59,7 @@ const activity = [
     </div>
   </PageHero>
 
-  <Feature id="whatsapp" n={1} label="WhatsApp"
+  <Feature id="whatsapp" label="WhatsApp"
     points={[
       { icon: 'layout-grid', name: 'Product cards', line: 'A photo with a button, or a row of up to 10 to swipe.' },
       { icon: 'list-checks', name: 'Buttons and lists', line: 'Up to 3 reply buttons, or a list of 10 to choose from.' },
@@ -98,7 +98,7 @@ const activity = [
     </div>
   </Feature>
 
-  <Feature id="instagram" n={2} label="Instagram" layout="split"
+  <Feature id="instagram" label="Instagram" layout="split"
     points={[
       { icon: 'message-circle', name: 'Messages and comments', line: 'Both land in the inbox, ready to answer.' },
       { icon: 'image', name: 'Reads what they share', line: 'Send a post or reel and the AI reads it.' },
@@ -128,7 +128,7 @@ const activity = [
     </div>
   </Feature>
 
-  <Feature id="messenger" n={3} label="Messenger" layout="split" flip
+  <Feature id="messenger" label="Messenger" layout="split" flip
     points={[
       { icon: 'message-square', name: 'Page messages and comments', line: 'Both arrive in the inbox.' },
       { icon: 'mouse-pointer-click', name: 'Quick replies', line: 'Up to 13 buttons customers can tap.' },
@@ -151,7 +151,7 @@ const activity = [
     </div>
   </Feature>
 
-  <Feature id="email" n={4} label="Email" tone="sunk"
+  <Feature id="email" label="Email" tone="sunk"
     points={[
       { icon: 'mail', name: 'Any mailbox', line: 'Gmail, Zoho, Yahoo, iCloud or one on your own domain.' },
       { icon: 'message-square', name: 'Normal threads', line: 'Replies go out as one “Re:” thread, like any email.' },
@@ -182,7 +182,7 @@ const activity = [
     </div>
   </Feature>
 
-  <Feature id="website-chat" n={5} label="Website chat" layout="split"
+  <Feature id="website-chat" label="Website chat" layout="split"
     points={[
       { icon: 'zap', name: 'Ready in a minute', line: 'Paste one line on your site, or add the WordPress plugin.' },
       { icon: 'palette', name: 'Looks like you', line: 'Your name, colour and greeting. Ask for a phone or email first if you like.' },
@@ -209,7 +209,7 @@ const activity = [
     </div>
   </Feature>
 
-  <Feature id="stores" n={6} label="Stores"
+  <Feature id="stores" label="Stores"
     points={[
       { icon: 'package', name: 'Sells what you stock', line: 'Products, sizes, prices, stock and photos come from your store or sheet.' },
       { icon: 'refresh-cw', name: 'Always in step', line: 'Store changes arrive in seconds; a sheet every 15 minutes.' },

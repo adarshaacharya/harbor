@@ -1,6 +1,6 @@
-import { type AiSettingsRow, type Db, decryptSecret, getAiSettingsCached, savedKeyOf } from '@omni/db'
-import { log } from '@omni/log'
-import { VOICE_PROVIDERS, type VoiceProviderId } from '@omni/shared'
+import { type AiSettingsRow, type Db, decryptSecret, getAiSettingsCached, savedKeyOf } from '@harbor/db'
+import { log } from '@harbor/log'
+import { VOICE_PROVIDERS, type VoiceProviderId } from '@harbor/shared'
 import { recordDirectCall } from './usage.ts'
 
 /** OpenAI-compatible /audio/transcriptions (multipart upload). Vercel AI Gateway has its own endpoint, below. */

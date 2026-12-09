@@ -18,8 +18,8 @@ import {
   searchKnowledge,
   sql,
   workspaceSettings,
-} from '@omni/db'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { log } from '@harbor/log'
 import { playbookList } from '../src/playbooks.ts'
 
 /**
@@ -28,7 +28,7 @@ import { playbookList } from '../src/playbooks.ts'
  * while one that ends later is; an entry with no end stays; and the "until" day is read in the shop's timezone (in
  * Kathmandu, "until 5 Dec" ends at 00:00 on 6 Dec there, which is 18:15 UTC on 5 Dec). Writes end-dates.report.json.
  *
- *   pnpm --filter @omni/ai check:end-dates
+ *   pnpm --filter @harbor/ai check:end-dates
  */
 const results: { check: string; ok: boolean; detail: string }[] = []
 const check = (name: string, ok: boolean, detail = '') => {

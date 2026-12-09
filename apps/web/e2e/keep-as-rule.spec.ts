@@ -1,4 +1,4 @@
-import type { ApprovalItem, Playbook, RuleDraft, TestChat, TestChatRunSummary } from '@omni/shared'
+import type { ApprovalItem, Playbook, RuleDraft, TestChat, TestChatRunSummary } from '@harbor/shared'
 import { expect, type Page, test } from '@playwright/test'
 
 /**

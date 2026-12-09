@@ -1,4 +1,4 @@
-import { cleanEmoji } from '@omni/shared'
+import { cleanEmoji } from '@harbor/shared'
 import { z } from 'zod'
 import {
   type ChannelAdapter,

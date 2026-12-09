@@ -1,4 +1,4 @@
-import type { CatalogEvent } from '@omni/shared'
+import type { CatalogEvent } from '@harbor/shared'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { format, formatDistanceToNowStrict, isToday, isYesterday } from 'date-fns'
 import { Package, Plug, RefreshCw, ShoppingBag, TriangleAlert } from 'lucide-react'

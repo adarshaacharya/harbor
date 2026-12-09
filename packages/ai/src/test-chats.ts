@@ -13,7 +13,7 @@ import {
   sql,
   testChatRuns,
   testChats,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   type ApproveLearningBody,
   type CreateTestChatBody,
@@ -24,7 +24,7 @@ import {
   type TestChatTurn,
   type TestSource,
   testsForSkill,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { helper } from './copilot.ts'
 import { judge } from './guardrails/second-opinion.ts'
 import { trialOf } from './learning-trial.ts'

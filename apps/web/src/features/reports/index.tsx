@@ -9,7 +9,7 @@ import {
   REPORT_RANGES,
   type ReportData,
   type ReportSummary,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { format, parseISO } from 'date-fns'

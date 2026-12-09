@@ -1,4 +1,4 @@
-import { FOLLOW_UP_CONDITIONS, FOLLOW_UP_STOPS, type RoutineFollowUp, type RoutineTrigger } from '@omni/shared'
+import { FOLLOW_UP_CONDITIONS, FOLLOW_UP_STOPS, type RoutineFollowUp, type RoutineTrigger } from '@harbor/shared'
 
 const hours = (h: number) =>
   h >= 24 && h % 24 === 0 ? `${h / 24} ${h === 24 ? 'day' : 'days'}` : `${h} ${h === 1 ? 'hour' : 'hours'}`

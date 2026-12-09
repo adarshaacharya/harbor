@@ -1,7 +1,7 @@
 # `docker compose pull` gets the ready-built images; `docker compose up -d --build` builds them from this folder.
 services:
   app:
-    image: ${APP_IMAGE:-ghcr.io/adarshaacharya/omnichannel}:${APP_VERSION:-latest}
+    image: ${APP_IMAGE:-ghcr.io/adarshaacharya/harbor}:${APP_VERSION:-latest}
     build:
       context: .
       dockerfile: docker/Dockerfile
@@ -16,7 +16,7 @@ services:
       start_period: 20s
     env_file: .env
     environment:
-      DATABASE_URL: postgres://omni:${DB_PASSWORD:-omni}@db:5432/omni
+      DATABASE_URL: postgres://harbor:${DB_PASSWORD:-harbor}@db:5432/harbor
       UPLOAD_DIR: /app/data/uploads
       SANDBOX_URL: http://sandbox:8000
     # Photos and chat files, shared with the worker.
@@ -31,14 +31,14 @@ services:
     restart: unless-stopped
 
   worker:
-    image: ${APP_IMAGE:-ghcr.io/adarshaacharya/omnichannel}:${APP_VERSION:-latest}
+    image: ${APP_IMAGE:-ghcr.io/adarshaacharya/harbor}:${APP_VERSION:-latest}
     build:
       context: .
       dockerfile: docker/Dockerfile
     command: ["node", "apps/worker/dist/index.js"]
     env_file: .env
     environment:
-      DATABASE_URL: postgres://omni:${DB_PASSWORD:-omni}@db:5432/omni
+      DATABASE_URL: postgres://harbor:${DB_PASSWORD:-harbor}@db:5432/harbor
       UPLOAD_DIR: /app/data/uploads
       SANDBOX_URL: http://sandbox:8000
     volumes:
@@ -52,7 +52,7 @@ services:
   # Runs the owner assistant's file jobs (spreadsheets, charts, PDFs). Only the app and worker can reach it, it
   # has no internet, and it gets just its token: no database, keys or .env.
   sandbox:
-    image: ${APP_IMAGE:-ghcr.io/adarshaacharya/omnichannel}-sandbox:${APP_VERSION:-latest}
+    image: ${APP_IMAGE:-ghcr.io/adarshaacharya/harbor}-sandbox:${APP_VERSION:-latest}
     build:
       context: .
       dockerfile: docker/sandbox.Dockerfile
@@ -89,15 +89,15 @@ services:
   db:
     image: pgvector/pgvector:pg17
     environment:
-      POSTGRES_USER: omni
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-omni}
-      POSTGRES_DB: omni
+      POSTGRES_USER: harbor
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-harbor}
+      POSTGRES_DB: harbor
     # Only this machine can reach the database (for backups and tools), never the internet.
     ports: ["127.0.0.1:5432:5432"]
     volumes:
       - ./data/postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U omni -d omni"]
+      test: ["CMD-SHELL", "pg_isready -U harbor -d harbor"]
       interval: 5s
       timeout: 5s
       retries: 10

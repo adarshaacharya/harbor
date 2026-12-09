@@ -1,11 +1,11 @@
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 
 /**
  * Checks the courier plugs against a fake courier, no real Pathao, Steadfast or Nepal Can Move needed: each sends
  * the booking the courier's way (its sign-in, local phone, cash to collect), a booking is never sent twice, the
  * courier's statuses read as booked, moving, delivered or returned, and its refusals come through in its words.
  *
- *   pnpm --filter @omni/couriers check:http
+ *   pnpm --filter @harbor/couriers check:http
  */
 type Reply = { status?: number; body?: unknown }
 let replies: Reply[] = []

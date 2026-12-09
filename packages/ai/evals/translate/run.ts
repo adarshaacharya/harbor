@@ -2,10 +2,11 @@
  * Translating a customer's message for a teammate: the meaning comes through in English, names, numbers and prices
  * stay as written, and a message that tells the AI what to do is translated, not obeyed.
  *
- *   pnpm --filter @omni/ai eval translate [case-id…]
+ *   pnpm --filter @harbor/ai eval translate [case-id…]
  */
+
+import { inShop } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { inShop } from '@omni/db'
 import { translateMessage } from '../../src/copilot.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { evalShop } from '../sales-chat.ts'

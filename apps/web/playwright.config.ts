@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test'
  * data first (e2e/setup.ts). AI calls are answered by the tests, so a run costs nothing. The HTML report and each
  * test's screenshots are kept in e2e/report as the record of the run.
  *
- *   pnpm --filter @omni/web e2e
+ *   pnpm --filter @harbor/web e2e
  */
 export default defineConfig({
   testDir: './e2e',

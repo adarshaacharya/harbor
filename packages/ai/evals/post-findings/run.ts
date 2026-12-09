@@ -3,12 +3,13 @@
  * a number that is in them, each with a short request the owner can send to the AI. Runs on the dev shop's posts
  * (add samples with packages/posts/scripts/demo.ts). One cheap model call per case.
  *
- *   pnpm --filter @omni/ai eval post-findings [case-id…]
+ *   pnpm --filter @harbor/ai eval post-findings [case-id…]
  */
+
+import { getDb, inShop, sql } from '@harbor/db'
+import { postInsights } from '@harbor/posts/insights'
+import type { InsightsRange, PostInsights } from '@harbor/shared'
 import { createScorer } from '@mastra/core/evals'
-import { getDb, inShop, sql } from '@omni/db'
-import { postInsights } from '@omni/posts/insights'
-import type { InsightsRange, PostInsights } from '@omni/shared'
 import { type PostFinding, postFindings } from '../../src/copilot.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 

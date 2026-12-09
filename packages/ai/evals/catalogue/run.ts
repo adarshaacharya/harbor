@@ -6,9 +6,9 @@
  * gift order "gift wrap" when the shop's rule says to. Products and the
  * code are made for the run and removed after; nothing is sent.
  *
- *   pnpm --filter @omni/ai eval catalogue [case-id…]
+ *   pnpm --filter @harbor/ai eval catalogue [case-id…]
  */
-import { discountCodes, eq, getWorkspace, inShop, orders, products, productVariants } from '@omni/db'
+import { discountCodes, eq, getWorkspace, inShop, orders, products, productVariants } from '@harbor/db'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { type Check, type Checked, describeRun, type ReplyRun, replyChecksScorer } from '../reply-checks.ts'

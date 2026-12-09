@@ -3,7 +3,7 @@
  * or holds nothing to approve; a "Send to team" rule replies, or the team never hears. No AI (a fixed message) and no
  * channel call (neither route sends anything).
  */
-import { approvals, commentRules, eq, getDb, notifications, socialComments, sql } from '@omni/db'
+import { approvals, commentRules, eq, getDb, notifications, socialComments, sql } from '@harbor/db'
 import { expect, it } from 'vitest'
 import { processComment } from '../../../apps/worker/src/comments.ts'
 import { inDevShop } from './shop.ts'

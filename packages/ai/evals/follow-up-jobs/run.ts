@@ -6,9 +6,9 @@
  * scored by `follow-up-right`. The stops code keeps (cancelled, paid) are a plain test: tests/follow-up-jobs.test.ts.
  * Made-up customers and orders in the dev shop, removed afterwards; nothing is sent.
  *
- *   pnpm --filter @omni/ai eval follow-up-jobs [case-id…]
+ *   pnpm --filter @harbor/ai eval follow-up-jobs [case-id…]
  */
-import { createScorer } from '@mastra/core/evals'
+
 import {
   contacts,
   conversations,
@@ -24,7 +24,8 @@ import {
   routines,
   shopEvents,
   sql,
-} from '@omni/db'
+} from '@harbor/db'
+import { createScorer } from '@mastra/core/evals'
 import { generateReply } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { startFollowUp } from '../../src/routines/follow-up.ts'

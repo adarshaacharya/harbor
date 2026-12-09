@@ -1,7 +1,7 @@
 import { Zap } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-/** Omnichannel mark: a bolt in a rounded coral tile. */
+/** Harbor mark: a bolt in a rounded coral tile. */
 export function Logo({ className }: { className?: string }) {
   return (
     <span

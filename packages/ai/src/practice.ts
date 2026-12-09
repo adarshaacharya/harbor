@@ -1,6 +1,6 @@
+import { getDb } from '@harbor/db'
+import { PRACTICE_PERSONAS, type PracticePersonaId, type PracticeResult } from '@harbor/shared'
 import { RequestContext } from '@mastra/core/request-context'
-import { getDb } from '@omni/db'
-import { PRACTICE_PERSONAS, type PracticePersonaId, type PracticeResult } from '@omni/shared'
 import { getMastra } from './index.ts'
 import { helper, judgeChat } from './judge.ts'
 import { catalogueLines, getShopContext, policyLines } from './shop-context.ts'

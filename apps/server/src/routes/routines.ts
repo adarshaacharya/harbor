@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   addRoutineFromTemplate,
   draftJob,
@@ -8,8 +7,8 @@ import {
   ROUTINE_TEMPLATES,
   runRoutine,
   syncRoutineSchedule,
-} from '@omni/ai'
-import { activeStore } from '@omni/connectors'
+} from '@harbor/ai'
+import { activeStore } from '@harbor/connectors'
 import {
   aiSettings,
   and,
@@ -29,7 +28,7 @@ import {
   routines,
   toRoutineItem,
   toRoutineRunItem,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   createRoutineBody,
   draftJobBody,
@@ -40,7 +39,8 @@ import {
   routinePatchBody,
   routineRunsParams,
   runbookNoteBody,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

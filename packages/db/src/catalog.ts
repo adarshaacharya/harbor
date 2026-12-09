@@ -6,7 +6,7 @@ import {
   SALES_PACE_DAYS,
   type TablePage,
   type TableQuery,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { products, productVariants } from './schema.ts'

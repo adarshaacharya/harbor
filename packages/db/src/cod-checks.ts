@@ -1,4 +1,4 @@
-import { type CodCheck, phoneLooksWrong, samePhone } from '@omni/shared'
+import { type CodCheck, phoneLooksWrong, samePhone } from '@harbor/shared'
 import { and, gte, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { orders, workspaceSettings } from './schema.ts'

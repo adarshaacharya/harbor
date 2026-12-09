@@ -1,4 +1,4 @@
-import type { PostChannel } from '@omni/shared'
+import type { PostChannel } from '@harbor/shared'
 import { Bookmark, Globe, Heart, MessageCircle, Send, Share2, ThumbsUp } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'

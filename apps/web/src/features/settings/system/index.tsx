@@ -1,4 +1,4 @@
-import type { SystemCheck } from '@omni/shared'
+import type { SystemCheck } from '@harbor/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
 import { RefreshCw } from 'lucide-react'

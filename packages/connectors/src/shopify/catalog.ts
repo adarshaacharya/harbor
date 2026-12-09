@@ -1,4 +1,4 @@
-import type { SheetProduct } from '@omni/shared'
+import type { SheetProduct } from '@harbor/shared'
 import { UNTRACKED_IN_STOCK } from '../woocommerce/catalog.ts'
 import { type ShopifyStore, shopifyQuery, shopifyShop } from './api.ts'
 

@@ -1,4 +1,4 @@
-import type { CustomerThemes, UnmetDemand } from '@omni/shared'
+import type { CustomerThemes, UnmetDemand } from '@harbor/shared'
 import { desc, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { customerThemes, missedSearches } from './schema.ts'

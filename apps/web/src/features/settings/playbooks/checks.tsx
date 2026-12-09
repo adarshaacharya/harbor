@@ -1,4 +1,4 @@
-import { SKILL_CHECK_ACTIONS, type SkillCheck, type SkillCheckAction } from '@omni/shared'
+import { SKILL_CHECK_ACTIONS, type SkillCheck, type SkillCheckAction } from '@harbor/shared'
 import { useMutation } from '@tanstack/react-query'
 import { Check, Lightbulb, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'

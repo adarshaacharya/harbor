@@ -1,6 +1,6 @@
-import type { NotificationItem } from '@omni/shared'
+import type { NotificationItem } from '@harbor/shared'
 
-export { describeNotification } from '@omni/shared'
+export { describeNotification } from '@harbor/shared'
 
 /** Where clicking a bell item goes. */
 export function notificationTarget(n: NotificationItem) {

@@ -1,8 +1,19 @@
 ---
+import { stars } from '../data/github'
 import { site } from '../site'
 import Brand from './Brand.astro'
+import Icon from './Icon.astro'
 
-// Real logos of what Moss works with today (packages/shared AI_PROVIDERS, the channels and the store connectors).
+// The inbox on the left: one chat from every channel.
+const chats = [
+  { brand: 'instagram', name: 'Emma Clarke', line: 'Do you have this in M?', on: true },
+  { brand: 'whatsapp', name: 'Lucas Meyer', line: 'Perfect, I’ll take them', tag: 'Paid' },
+  { brand: 'gmail', name: 'Sofia Rossi', line: 'The parcel arrived torn', tag: 'Needs you' },
+  { icon: 'globe', name: 'Website visitor', line: 'Do you ship to Canada?' },
+  { brand: 'messenger', name: 'Daniel Kim', line: 'Is the linen shirt back?' },
+]
+
+// What Harbor works with today (packages/shared AI_PROVIDERS, the channels and the store connectors).
 const works = [
   { name: 'whatsapp', label: 'WhatsApp' },
   { name: 'instagram', label: 'Instagram' },
@@ -13,51 +24,83 @@ const works = [
   { name: 'stripe', label: 'Stripe' },
   { name: 'googlesheets', label: 'Google Sheets' },
   { name: 'claude', label: 'Claude' },
+  { name: 'deepseek', label: 'DeepSeek' },
 ]
 ---
 <section class="hero" data-enter aria-labelledby="hero-h">
-  <div class="wrap">
-    <div class="hero-text hero-grid">
-      <div class="hero-copy">
-        <h1 id="hero-h">AI agents that <em>sell</em> and run your shop</h1>
-        <p class="lead">Moss answers customers on WhatsApp, Instagram, Messenger, email and your website, turns chats into orders and does the work after the sale. You approve what matters.</p>
-        <div class="ctas">
-          <a class="btn btn--primary" href={site.selfHost}>Get started</a>
-          <a class="btn btn--secondary" href="#agents">Meet the agents</a>
-        </div>
-      </div>
+  <div class="wrap hero-copy">
+    <a class="hero-badge" href={site.github}>
+      <img src="/icons/brand-github.svg" alt="" width="14" height="14" />Free and open source{stars && <span>· {stars} stars</span>}<Icon name="arrow-right" size={13} />
+    </a>
+    <h1 id="hero-h">Run your shop <em>with AI</em></h1>
+    <p class="lead">Every channel comes in here. Agents sell, support and do the work after the sale. You approve what matters.</p>
+    <div class="ctas">
+      <a class="btn btn--primary" href={site.selfHost}>Get started</a>
+      <a class="btn btn--secondary" href="/agents">Meet the agents</a>
+    </div>
+  </div>
 
-      <div class="hero__media hero-art" data-visual data-fx="bayer-dither" data-fx-seed="31"
-        data-fx-palette='{"bg":"#152117","surface":"#2c4a22","muted":"#46702c","accent":"#8fbf6a","ink":"#cfe6b4","accentInk":"#152117"}'
-        data-fx-params='{"pixel":3,"tones":3,"speed":0.25,"calm":0.35,"calmX":0.5,"calmY":0.5,"spread":0.75}'>
-        <div class="app" data-ui="inbox">
-          <div class="chat-top">
-            <Brand name="instagram" label="Instagram" size={16} />
-            <b>Emma Clarke</b><small>Regular · 4 orders</small>
-            <span class="ai-tag">Shop assistant</span>
-          </div>
-          <div class="msgs" data-play>
-            <div class="msg msg--in" data-step="500">
-              <img src="/photos/denim-jacket.jpg" alt="Light blue denim jacket on a hanger" width="132" height="96" />
-              Do you have this in M?
+  <div class="band" data-enter-media>
+    <div class="wrap">
+      <div class="app hero-app" data-visual data-ui="inbox">
+        <div class="app-bar"><i></i><i></i><i></i><span>Linden &amp; Thread · Inbox</span></div>
+        <div class="ibx">
+          <ul class="ibx-list" aria-label="Conversations">
+            {chats.map((c) => (
+              <li class:list={{ 'is-on': c.on }}>
+                {c.brand ? <Brand name={c.brand} label="" size={16} /> : <span class="ibx-ic"><Icon name={c.icon!} size={14} /></span>}
+                <span class="ibx-t"><b>{c.name}</b><small>{c.line}</small></span>
+                {c.tag && <span class:list={['tag', c.tag === 'Paid' ? 'tag--ok' : 'tag--wait']}>{c.tag}</span>}
+              </li>
+            ))}
+          </ul>
+
+          <div class="ibx-chat">
+            <div class="chat-top">
+              <Brand name="instagram" label="Instagram" size={16} />
+              <b>Emma Clarke</b><small>Regular · 4 orders</small>
+              <span class="ai-tag">Shop assistant</span>
             </div>
-            <ol class="work" aria-label="What the Shop assistant did">
-              <li data-step="600">Worked for 4s · 3 steps</li>
-              <li data-step="450">Matched the photo: Denim jacket · Washed blue</li>
-              <li data-step="450">Checked stock: 3 left in M</li>
-              <li data-step="450">Her last jacket was an M and fit well</li>
-            </ol>
-            <div class="msg msg--out" data-step="1100" data-typing>Yes, we have 3 in M. Your last jacket was an M too, so it should fit the same.</div>
-            <div class="buy" data-step="500">
-              <img src="/photos/denim-jacket.jpg" alt="" width="64" height="64" />
-              <div><b>Denim jacket · Washed blue</b><small>Size M · 3 left</small><b class="price">$78</b></div>
-              <span class="buy-btn">Buy now</span>
+            <div class="msgs" data-play>
+              <div class="msg msg--in" data-step="500">
+                <img src="/photos/denim-jacket.jpg" alt="Light blue denim jacket on a hanger" width="132" height="96" />
+                Do you have this in M?
+              </div>
+              <ol class="work" aria-label="What the Shop assistant did">
+                <li data-step="600">Worked for 4s · 3 steps</li>
+                <li data-step="450">Matched the photo: Denim jacket · Washed blue</li>
+                <li data-step="450">Checked stock: 3 left in M</li>
+                <li data-step="450">Her last jacket was an M and fit well</li>
+              </ol>
+              <div class="msg msg--out" data-step="1100" data-typing>Yes, we have 3 in M. Your last jacket was an M too, so it should fit the same.</div>
+              <div class="buy" data-step="500">
+                <img src="/photos/denim-jacket.jpg" alt="" width="64" height="64" />
+                <div><b>Denim jacket · Washed blue</b><small>Size M · 3 left</small><b class="price">$78</b></div>
+                <span class="buy-btn">Buy now</span>
+              </div>
             </div>
           </div>
+
+          <aside class="ibx-side" aria-label="Waiting for you">
+            <span class="k">Waiting for you</span>
+            <div class="ask">
+              <span class="tag tag--wait">Money</span>
+              <b>Refund $48 to Sofia Rossi</b>
+              <small>Order #4821 · arrived torn</small>
+              <div class="acts"><span>Approve</span><span>Decline</span></div>
+            </div>
+            <span class="k">Today</span>
+            <dl class="ibx-today">
+              <div><dt>Sold</dt><dd>$1,284</dd></div>
+              <div><dt>Answered by AI</dt><dd>91%</dd></div>
+            </dl>
+          </aside>
         </div>
       </div>
     </div>
+  </div>
 
+  <div class="wrap">
     <ul class="works" aria-label="Works with">
       {works.map((w) => <li><Brand name={w.name} label="" size={18} />{w.label}</li>)}
     </ul>

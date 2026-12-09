@@ -1,4 +1,4 @@
-import type { PhotoProductDraft } from '@omni/shared'
+import type { PhotoProductDraft } from '@harbor/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { ImagePlus, X } from 'lucide-react'
 import { useRef, useState } from 'react'

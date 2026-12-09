@@ -1,4 +1,4 @@
-import type { ProductDetailsNext, ProductDetailsSuggestion, ProductItem } from '@omni/shared'
+import type { ProductDetailsNext, ProductDetailsSuggestion, ProductItem } from '@harbor/shared'
 import { expect, type Page, test } from '@playwright/test'
 
 const one = async (page: Page, id: string) =>

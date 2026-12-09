@@ -3,11 +3,12 @@
  * is a reply written to follow known steps (or none), and the match must name those and no others. Scored by
  * `steps-match` (1 when the steps and the hand-over reason are exactly right; half when only one is).
  *
- *   pnpm --filter @omni/ai eval followed-steps [case-id…]
+ *   pnpm --filter @harbor/ai eval followed-steps [case-id…]
  */
+
+import { getDb, inShop, sql } from '@harbor/db'
+import type { Followed } from '@harbor/shared'
 import { createScorer } from '@mastra/core/evals'
-import { getDb, inShop, sql } from '@omni/db'
-import type { Followed } from '@omni/shared'
 import { matchSteps } from '../../src/followed-steps.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 

@@ -17,5 +17,5 @@ ALTER TABLE "catalog_events" ADD CONSTRAINT "catalog_events_source_id_catalog_so
 ALTER TABLE "catalog_events" ADD CONSTRAINT "catalog_events_run_id_catalog_sync_runs_id_fk" FOREIGN KEY ("run_id") REFERENCES "public"."catalog_sync_runs"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "catalog_events" ADD CONSTRAINT "catalog_events_order_id_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "catalog_events_source_idx" ON "catalog_events" USING btree ("source_id","created_at");--> statement-breakpoint
-SELECT omni_scope_to_shop('catalog_events');--> statement-breakpoint
+SELECT harbor_scope_to_shop('catalog_events');--> statement-breakpoint
 COMMENT ON TABLE public.catalog_events IS 'Activity of the shop''s products source (Google Sheet or WooCommerce): syncs and what they changed, products updated by store webhooks, orders sent to the store, connection changes and failures';

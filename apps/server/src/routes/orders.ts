@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator'
-import { refreshStoreStock } from '@omni/connectors'
+import { refreshStoreStock } from '@harbor/connectors'
 import {
   and,
   cancelOrder,
@@ -30,10 +29,10 @@ import {
   setOrderTags,
   setOrderTracking,
   setPayBy,
-} from '@omni/db'
-import { publicUrl } from '@omni/env'
-import { PaymentError } from '@omni/payments'
-import { paymentDetailsText, paymentOptions } from '@omni/payments/service'
+} from '@harbor/db'
+import { publicUrl } from '@harbor/env'
+import { PaymentError } from '@harbor/payments'
+import { paymentDetailsText, paymentOptions } from '@harbor/payments/service'
 import {
   cancelOrderBody,
   confirmOrderBody,
@@ -47,7 +46,8 @@ import {
   parseTableQuery,
   returnOrderBody,
   trackingBody,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'

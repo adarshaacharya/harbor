@@ -7,7 +7,7 @@
  * afterwards; nothing is sent. Follow-ups make no AI calls.
  */
 import { randomUUID } from 'node:crypto'
-import { type LeftCart, recordLeftCarts } from '@omni/connectors'
+import { type LeftCart, recordLeftCarts } from '@harbor/connectors'
 import {
   contacts,
   conversations,
@@ -20,7 +20,7 @@ import {
   routines,
   shopEvents,
   sql,
-} from '@omni/db'
+} from '@harbor/db'
 import { expect, it } from 'vitest'
 import { addRoutineFromTemplate, findTemplate, runRoutine } from '../src/index.ts'
 import { inDevShop } from './shop.ts'

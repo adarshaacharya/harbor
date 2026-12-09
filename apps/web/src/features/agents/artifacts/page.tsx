@@ -9,7 +9,7 @@ import {
   artifactProblems,
   MAX_COMPARE_PRODUCTS,
   stepKind,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'

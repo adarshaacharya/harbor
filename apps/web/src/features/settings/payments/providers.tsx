@@ -1,4 +1,4 @@
-import type { PaymentProviderSetting } from '@omni/shared'
+import type { PaymentProviderSetting } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ExternalLink, Globe, KeyRound } from 'lucide-react'
 import { useState } from 'react'

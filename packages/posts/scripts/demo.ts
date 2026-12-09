@@ -26,9 +26,9 @@ import {
   sql,
   telegramBots,
   telegramChannels,
-} from '@omni/db'
-import { log } from '@omni/log'
-import type { PostResult } from '@omni/shared'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import type { PostResult } from '@harbor/shared'
 
 /** Marks what this script made: inbox ids, the channel's chat id, posts' external ids and the buyer's label. */
 const MARK = 'demo'

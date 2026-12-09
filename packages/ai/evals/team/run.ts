@@ -4,12 +4,12 @@
  * delegation hook), so a case costs one or two of the lead’s model calls; one case lets the Stock agent run, to check
  * it does the task as itself. Needs the starter agents (Marketing, Stock, Money) in the dev shop. A Mastra experiment with an inline task.
  *
- *   pnpm --filter @omni/ai eval team [case-id…]
+ *   pnpm --filter @harbor/ai eval team [case-id…]
  */
 import { randomUUID } from 'node:crypto'
+import { getDb, inShop, sql } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
 import { RequestContext } from '@mastra/core/request-context'
-import { getDb, inShop, sql } from '@omni/db'
 import { getMastra } from '../../src/index.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 

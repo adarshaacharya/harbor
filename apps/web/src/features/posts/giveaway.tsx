@@ -1,4 +1,4 @@
-import type { Post } from '@omni/shared'
+import type { Post } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { Gift } from 'lucide-react'

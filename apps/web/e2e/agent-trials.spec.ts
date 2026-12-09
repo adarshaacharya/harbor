@@ -1,4 +1,4 @@
-import type { AgentTrial, AgentTrials } from '@omni/shared'
+import type { AgentTrial, AgentTrials } from '@harbor/shared'
 import { expect, type Page, test } from '@playwright/test'
 
 /**

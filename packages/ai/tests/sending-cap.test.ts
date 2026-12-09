@@ -14,7 +14,7 @@ import {
   overSendingCap,
   startedMessages,
   workspaceSettings,
-} from '@omni/db'
+} from '@harbor/db'
 import { expect, it } from 'vitest'
 import { inDevShop } from './shop.ts'
 

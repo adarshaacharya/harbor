@@ -1,4 +1,4 @@
-import { type ApplySetupBody, type SetupAnswers, type SetupProposal, setupAnswersBody } from '@omni/shared'
+import { type ApplySetupBody, type SetupAnswers, type SetupProposal, setupAnswersBody } from '@harbor/shared'
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Lightbulb } from 'lucide-react'
 import { useId, useState } from 'react'

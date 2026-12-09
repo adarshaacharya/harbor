@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto'
-import type { GiveawayDraw } from '@omni/shared'
+import type { GiveawayDraw } from '@harbor/shared'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { giveawayDraws, posts, socialComments } from './schema.ts'

@@ -1,8 +1,8 @@
-import { type InboundMessage, metaAdapter, type SocialPost } from '@omni/channels'
-import { type Db, metaCredentials } from '@omni/db'
-import { log } from '@omni/log'
-import { findShopPost, linksIn, metaPostChannel, postKey } from '@omni/posts/shared'
-import type { Attachment, SharedPost } from '@omni/shared'
+import { type InboundMessage, metaAdapter, type SocialPost } from '@harbor/channels'
+import { type Db, metaCredentials } from '@harbor/db'
+import { log } from '@harbor/log'
+import { findShopPost, linksIn, metaPostChannel, postKey } from '@harbor/posts/shared'
+import type { Attachment, SharedPost } from '@harbor/shared'
 
 /** The shop's recent posts looked through for a link or id the shop's records don't have (posted from the phone). */
 const RECENT = 50

@@ -4,8 +4,8 @@
  * replies get Approve on the notification. That a card is answered only by the teammate whose chat paused it needs a
  * real paused run: evals/phone-approvals.
  */
-import { approvals, conversations, eq, getDb, members, users } from '@omni/db'
-import { ONE_TAP_APPROVALS } from '@omni/shared'
+import { approvals, conversations, eq, getDb, members, users } from '@harbor/db'
+import { ONE_TAP_APPROVALS } from '@harbor/shared'
 import { expect, it } from 'vitest'
 import { ApprovalError, decideApproval } from '../src/index.ts'
 import { inDevShop } from './shop.ts'

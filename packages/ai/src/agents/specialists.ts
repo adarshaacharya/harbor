@@ -1,7 +1,7 @@
+import { type AgentRow, aiLimitCached, currentShopId, type Db, specialistAgents } from '@harbor/db'
 import type { Agent, DelegationStartContext, DelegationStartResult } from '@mastra/core/agent'
 import type { AgentBackgroundConfig } from '@mastra/core/background-tasks'
 import type { RequestContext } from '@mastra/core/request-context'
-import { type AgentRow, aiLimitCached, currentShopId, type Db, specialistAgents } from '@omni/db'
 
 /**
  * The operations agent's team: each agent the owner made (Marketing, Stock and Money to start with) is a Mastra

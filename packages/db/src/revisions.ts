@@ -1,4 +1,4 @@
-import { type Revision, type RevisionKind, revisionFieldName, type ShopChange } from '@omni/shared'
+import { type Revision, type RevisionKind, revisionFieldName, type ShopChange } from '@harbor/shared'
 import { and, desc, eq, getTableColumns, max, sql } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { rebuildChunks } from './ai.ts'

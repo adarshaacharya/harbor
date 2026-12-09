@@ -13,7 +13,7 @@ WORKDIR /app
 RUN echo "node-linker=hoisted" > .npmrc
 COPY . .
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter @omni/server --filter @omni/worker --filter @omni/standalone --filter @omni/web --filter @omni/widget build
+RUN pnpm --filter @harbor/server --filter @harbor/worker --filter @harbor/standalone --filter @harbor/web --filter @harbor/widget build
 
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -27,7 +27,7 @@ COPY packages/shared/package.json packages/shared/
 COPY packages/storage/package.json packages/storage/
 COPY packages/payments/package.json packages/payments/
 COPY packages/env/package.json packages/env/
-RUN pnpm install --frozen-lockfile --prod --filter @omni/server... --filter @omni/worker... --filter @omni/standalone...
+RUN pnpm install --frozen-lockfile --prod --filter @harbor/server... --filter @harbor/worker... --filter @harbor/standalone...
 
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production \

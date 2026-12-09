@@ -27,9 +27,9 @@ import {
   routines,
   sql,
   workspaceSettings,
-} from '@omni/db'
-import { ACTION_TEMPLATES } from '@omni/shared'
-import { readUpload } from '@omni/storage'
+} from '@harbor/db'
+import { ACTION_TEMPLATES } from '@harbor/shared'
+import { readUpload } from '@harbor/storage'
 import { agentNote, putInSandbox, runInSandbox } from '../../src/index.ts'
 import type { Scenario } from './expect.ts'
 

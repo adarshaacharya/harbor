@@ -1,4 +1,4 @@
-import { env } from '@omni/env'
+import { env } from '@harbor/env'
 import { createMetaMessagingAdapter } from './meta-messaging.ts'
 import type { ChannelAdapter } from './types.ts'
 import { createWhatsAppAdapter, createWhatsAppTemplates } from './whatsapp.ts'

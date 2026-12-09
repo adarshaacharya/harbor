@@ -3,7 +3,7 @@
  * didn't agree to); they run mid-edit instead of once the edits settle; the same edits run them again and again; they
  * run with no tests to run. No AI is called: only whether a run is due.
  */
-import { aiSettings, changeLog, eq, getDb, inArray, products, testChats } from '@omni/db'
+import { aiSettings, changeLog, eq, getDb, inArray, products, testChats } from '@harbor/db'
 import { expect, it } from 'vitest'
 import { testsAfterEditsDue } from '../src/index.ts'
 import { inDevShop } from './shop.ts'

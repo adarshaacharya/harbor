@@ -1,4 +1,4 @@
-import { EMPTY_SHOP_PAGE, type WorkspaceSettings } from '@omni/shared'
+import { EMPTY_SHOP_PAGE, type WorkspaceSettings } from '@harbor/shared'
 import { and, eq, isNull, or, sql } from 'drizzle-orm'
 import { organizations, users } from './auth-schema.ts'
 import type { Db } from './index.ts'
@@ -65,7 +65,7 @@ export async function autoAssign(db: Db, conversationId: string, options: { noti
   const { maxOpenChats } = await getWorkspace(db)
   const assignee = await db.transaction(async (tx) => {
     await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtext('omni:auto-assign:' || current_setting('app.shop_id', true)))`,
+      sql`select pg_advisory_xact_lock(hashtext('harbor:auto-assign:' || current_setting('app.shop_id', true)))`,
     )
     const [conversation] = await tx
       .select({ assigneeUserId: conversations.assigneeUserId })

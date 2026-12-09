@@ -1,4 +1,4 @@
-import { type ChangeBatch, type ChangeItem, formatMoney, type ShopPage, type UndoResult } from '@omni/shared'
+import { type ChangeBatch, type ChangeItem, formatMoney, type ShopPage, type UndoResult } from '@harbor/shared'
 import { and, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import { users } from './auth-schema.ts'
 import type { Db } from './index.ts'

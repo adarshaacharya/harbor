@@ -2,7 +2,7 @@
  * Returns, the facts code keeps whatever the agent decides: only the customer's own sent orders, never more than was
  * bought, nothing twice. (Whether the sales agent runs returns by the shop's rules is the `returns` eval.)
  */
-import { contacts, conversations, getDb, getWorkspace, inArray, inboxes, orderItems, orders, sql } from '@omni/db'
+import { contacts, conversations, getDb, getWorkspace, inArray, inboxes, orderItems, orders, sql } from '@harbor/db'
 import { expect, it } from 'vitest'
 import { ReturnProblem, returnableOrder, startReturn } from '../src/returns.ts'
 import { inDevShop } from './shop.ts'

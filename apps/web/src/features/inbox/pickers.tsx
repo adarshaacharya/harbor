@@ -1,4 +1,4 @@
-import type { LabelItem } from '@omni/shared'
+import type { LabelItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Plus, UserRound, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'

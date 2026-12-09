@@ -3,8 +3,9 @@
  * agent the connector isn't opened to gets none, and the customer-facing AI gets no connector tools at all. The
  * connector is saved as connecting would save it (its tool list and money check), so nothing is reached.
  */
+
+import { connectors, eq, getDb } from '@harbor/db'
 import { RequestContext } from '@mastra/core/request-context'
-import { connectors, eq, getDb } from '@omni/db'
 import { describe, expect, it } from 'vitest'
 import { connectorToolsets, getMastra } from '../src/index.ts'
 import { inDevShop } from './shop.ts'

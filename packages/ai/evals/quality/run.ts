@@ -4,11 +4,12 @@
  * quick checks and full review as live chats (`assessChat`, an inline task), scored by `quality-verdict`. Nothing is
  * saved.
  *
- *   pnpm --filter @omni/ai eval quality [case-id…]
+ *   pnpm --filter @harbor/ai eval quality [case-id…]
  */
+
+import { getDb, inShop, sql } from '@harbor/db'
+import type { ChatIssueKind, ChatReviewSignals } from '@harbor/shared'
 import { createScorer } from '@mastra/core/evals'
-import { getDb, inShop, sql } from '@omni/db'
-import type { ChatIssueKind, ChatReviewSignals } from '@omni/shared'
 import type { JudgedLine } from '../../src/judge.ts'
 import { assessChat, isFlagged } from '../../src/quality.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'

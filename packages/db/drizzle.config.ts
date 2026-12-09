@@ -6,6 +6,6 @@ export default defineConfig({
   out: './drizzle',
   casing: 'snake_case',
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? 'postgres://omni:omni@localhost:5432/omni',
+    url: process.env.DATABASE_URL ?? 'postgres://harbor:harbor@localhost:5432/harbor',
   },
 })

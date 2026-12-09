@@ -22,5 +22,5 @@ ALTER TABLE "site_visits" ADD CONSTRAINT "site_visits_shop_id_organizations_id_f
 CREATE UNIQUE INDEX "site_purchases_order_uq" ON "site_purchases" USING btree ("shop_id","source","order_ref");--> statement-breakpoint
 CREATE INDEX "site_purchases_created_idx" ON "site_purchases" USING btree ("shop_id","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "site_visits_visitor_day_uq" ON "site_visits" USING btree ("shop_id","visitor_id","day");--> statement-breakpoint
-SELECT omni_scope_to_shop('site_visits');--> statement-breakpoint
-SELECT omni_scope_to_shop('site_purchases');
+SELECT harbor_scope_to_shop('site_visits');--> statement-breakpoint
+SELECT harbor_scope_to_shop('site_purchases');

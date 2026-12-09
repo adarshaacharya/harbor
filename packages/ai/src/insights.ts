@@ -1,4 +1,4 @@
-import { type CustomerInsights, formatMoney } from '@omni/shared'
+import { type CustomerInsights, formatMoney } from '@harbor/shared'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 

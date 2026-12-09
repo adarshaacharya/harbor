@@ -1,4 +1,4 @@
-import { addTeammateBody, SHOP_ROLES, type ShopRole, type ShopTeammate } from '@omni/shared'
+import { addTeammateBody, SHOP_ROLES, type ShopRole, type ShopTeammate } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { Copy, KeyRound, MoreHorizontal, ShieldCheck, Trash2, UserPlus } from 'lucide-react'

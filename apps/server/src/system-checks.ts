@@ -1,10 +1,10 @@
-import { sandboxHealth } from '@omni/ai'
-import { googleReady } from '@omni/connectors'
-import { type Db, sql } from '@omni/db'
-import { emailConfigured, publicUrl, sandboxConfigured, storageConfigured } from '@omni/env'
-import { verifyMail } from '@omni/mail'
-import type { SystemCheck } from '@omni/shared'
-import { deleteUpload, saveUpload } from '@omni/storage'
+import { sandboxHealth } from '@harbor/ai'
+import { googleReady } from '@harbor/connectors'
+import { type Db, sql } from '@harbor/db'
+import { emailConfigured, publicUrl, sandboxConfigured, storageConfigured } from '@harbor/env'
+import { verifyMail } from '@harbor/mail'
+import type { SystemCheck } from '@harbor/shared'
+import { deleteUpload, saveUpload } from '@harbor/storage'
 
 const timed = async <T>(work: () => Promise<T>) => {
   const started = Date.now()
@@ -29,7 +29,7 @@ export function systemChecks(db: Db) {
     })(),
     (async () => {
       const { rows } = await db.execute<{ n: number }>(
-        sql`select count(*)::int as n from pg_stat_activity where application_name = 'omni-worker'`,
+        sql`select count(*)::int as n from pg_stat_activity where application_name = 'harbor-worker'`,
       )
       return (rows[0]?.n ?? 0) > 0
         ? { id: 'worker', label: 'Worker', status: 'ok', detail: 'Running' }

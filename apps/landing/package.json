@@ -1,5 +1,5 @@
 {
-  "name": "@omni/landing",
+  "name": "@harbor/landing",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,6 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource-variable/geist-mono": "5.3.0",
-    "@fontsource/instrument-serif": "5.3.0",
     "astro": "7.3.8",
     "motion": "14.14.0"
   }

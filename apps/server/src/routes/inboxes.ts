@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import { zValidator } from '@hono/zod-validator'
-import { type EmailAccount, verifyEmailAccount, verifyMetaAccount } from '@omni/channels'
-import { and, conversations, type Db, decryptSecret, desc, encryptSecret, eq, inboxes, sql } from '@omni/db'
+import { type EmailAccount, verifyEmailAccount, verifyMetaAccount } from '@harbor/channels'
+import { and, conversations, type Db, decryptSecret, desc, encryptSecret, eq, inboxes, sql } from '@harbor/db'
 import {
   connectEmailBody,
   connectMetaBody,
@@ -13,7 +12,8 @@ import {
   type MetaInboxConfig,
   type MetaInboxPublic,
   updateInboxBody,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

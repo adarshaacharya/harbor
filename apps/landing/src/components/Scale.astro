@@ -1,5 +1,6 @@
 ---
 import Eyebrow from './Eyebrow.astro'
+
 // Small shops and big brands: the same agents, two ways of working.
 const sides = [
   {
@@ -19,8 +20,8 @@ const sides = [
 <section class="scale" id="every-shop" aria-labelledby="scale-h">
   <div class="wrap">
     <div class="head">
-      <Eyebrow n={5} label="Every shop" />
-      <h2 id="scale-h">From a corner shop in Kathmandu <em>to a brand in New York</em></h2>
+      <Eyebrow label="Every shop" />
+      <h2 id="scale-h">From a corner shop <em>to a brand with many stores.</em></h2>
     </div>
     <div class="scale-grid" data-visual>
       {sides.map((s) => (

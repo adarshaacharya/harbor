@@ -1,7 +1,7 @@
+import { and, artifactRuns, artifacts, desc, eq, getDb, gt, isNotNull } from '@harbor/db'
+import type { ArtifactChannel, ArtifactDefinition, Channel } from '@harbor/shared'
+import { artifactNeedsOrder, artifactNeedsProducts, MAX_COMPARE_PRODUCTS } from '@harbor/shared'
 import { createTool } from '@mastra/core/tools'
-import { and, artifactRuns, artifacts, desc, eq, getDb, gt, isNotNull } from '@omni/db'
-import type { ArtifactChannel, ArtifactDefinition, Channel } from '@omni/shared'
-import { artifactNeedsOrder, artifactNeedsProducts, MAX_COMPARE_PRODUCTS } from '@omni/shared'
 import { z } from 'zod'
 import { ArtifactProblem, startArtifact } from './engine.ts'
 

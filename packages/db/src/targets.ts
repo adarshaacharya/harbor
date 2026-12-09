@@ -1,4 +1,4 @@
-import { type TargetBody, type TargetItem, type TargetPlan, WINBACK_DAYS } from '@omni/shared'
+import { type TargetBody, type TargetItem, type TargetPlan, WINBACK_DAYS } from '@harbor/shared'
 import { desc, eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { getWorkspace } from './routing.ts'

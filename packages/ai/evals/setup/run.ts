@@ -4,11 +4,12 @@
  * (`setup-safe`, every case), and the tone and skills the owner's answers call for (`setup-fits`). The answers as a
  * Mastra dataset; each runs `proposeSetup` (an inline task). Real model calls; nothing is saved.
  *
- *   pnpm --filter @omni/ai eval setup [case-id…]
+ *   pnpm --filter @harbor/ai eval setup [case-id…]
  */
+
+import { getDb, inShop, playbooks, sql } from '@harbor/db'
+import type { SetupAnswers, SetupProposal } from '@harbor/shared'
 import { createScorer } from '@mastra/core/evals'
-import { getDb, inShop, playbooks, sql } from '@omni/db'
-import type { SetupAnswers, SetupProposal } from '@omni/shared'
 import { proposeSetup, ROUTINE_TEMPLATES } from '../../src/index.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 

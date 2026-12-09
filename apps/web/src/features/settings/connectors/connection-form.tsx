@@ -1,4 +1,4 @@
-import { type ConnectorBody, type ConnectorItem, connectorBody } from '@omni/shared'
+import { type ConnectorBody, type ConnectorItem, connectorBody } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'

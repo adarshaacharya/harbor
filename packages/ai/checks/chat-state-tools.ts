@@ -1,7 +1,4 @@
 import { writeFileSync } from 'node:fs'
-import { Agent } from '@mastra/core/agent'
-import { RequestContext } from '@mastra/core/request-context'
-import { createTool } from '@mastra/core/tools'
 import {
   aiActivity,
   allowRules,
@@ -18,8 +15,11 @@ import {
   orderAccess,
   orders,
   sql,
-} from '@omni/db'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { Agent } from '@mastra/core/agent'
+import { RequestContext } from '@mastra/core/request-context'
+import { createTool } from '@mastra/core/tools'
 import { MockLanguageModelV3 } from 'ai/test'
 import { z } from 'zod'
 import { ChatStateTools } from '../src/guardrails/chat-state-tools.ts'
@@ -36,7 +36,7 @@ import { findOrderTool } from '../src/tools.ts'
  *   - a claimed order's change goes to the team even when the shop lets the AI confirm orders on its own.
  * A scripted model stands in for the AI and records the tools it was offered. Writes chat-state-tools.report.json.
  *
- *   pnpm --filter @omni/ai check:chat-state-tools
+ *   pnpm --filter @harbor/ai check:chat-state-tools
  */
 const results: { check: string; ok: boolean; detail: string }[] = []
 const check = (name: string, ok: boolean, detail = '') => {

@@ -1,4 +1,4 @@
-import { type AgentSummary, formatUsd } from '@omni/shared'
+import { type AgentSummary, formatUsd } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import { Fragment } from 'react'

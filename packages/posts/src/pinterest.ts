@@ -1,4 +1,4 @@
-import { decodeBody, problem, send, statusProblem } from '@omni/http'
+import { decodeBody, problem, send, statusProblem } from '@harbor/http'
 import { Effect, Schema } from 'effect'
 import { HttpClientRequest } from 'effect/http'
 import { beforePosting, type PostPhoto, type PublishPlug, runPublish } from './index.ts'

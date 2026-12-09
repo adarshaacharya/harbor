@@ -15,9 +15,9 @@ ALTER TABLE "ai_activity" ADD CONSTRAINT "ai_activity_conversation_id_conversati
 ALTER TABLE "ai_activity" ADD CONSTRAINT "ai_activity_reviewed_by_user_id_users_id_fk" FOREIGN KEY ("reviewed_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "ai_activity_shop_idx" ON "ai_activity" USING btree ("shop_id","created_at");--> statement-breakpoint
 CREATE INDEX "ai_activity_conversation_idx" ON "ai_activity" USING btree ("conversation_id","created_at");--> statement-breakpoint
-SELECT omni_scope_to_shop('ai_activity');--> statement-breakpoint
+SELECT harbor_scope_to_shop('ai_activity');--> statement-breakpoint
 COMMENT ON TABLE public.ai_activity IS 'What the AI did, one row per action: replies sent or held as drafts (replied, drafted, nudged), messages it stayed quiet on, handovers to the team with the reason (handed_over), replies a check stopped and why (reply_stopped), orders it placed, payment links, follow-ups, and what the team did with its drafts. summary is a one-line description; data holds details such as reason, orderNumber, total, currency';
 --> statement-breakpoint
-GRANT SELECT (id, shop_id, conversation_id, kind, summary, data, reviewed_at, created_at) ON public.ai_activity TO omni_analyst;--> statement-breakpoint
+GRANT SELECT (id, shop_id, conversation_id, kind, summary, data, reviewed_at, created_at) ON public.ai_activity TO harbor_analyst;--> statement-breakpoint
 DROP POLICY IF EXISTS analyst_read ON public.ai_activity;--> statement-breakpoint
-CREATE POLICY analyst_read ON public.ai_activity FOR SELECT TO omni_analyst USING (shop_id = current_setting('app.shop_id', true));
+CREATE POLICY analyst_read ON public.ai_activity FOR SELECT TO harbor_analyst USING (shop_id = current_setting('app.shop_id', true));

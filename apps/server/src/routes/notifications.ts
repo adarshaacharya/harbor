@@ -1,6 +1,6 @@
+import { and, type Db, eq, isNull, loadNotifications, markNotificationsRead, notifications, sql } from '@harbor/db'
+import { markNotificationsReadBody, type NotificationList } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
-import { and, type Db, eq, isNull, loadNotifications, markNotificationsRead, notifications, sql } from '@omni/db'
-import { markNotificationsReadBody, type NotificationList } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 

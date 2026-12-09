@@ -1,4 +1,4 @@
-import { agents, createAgent, getDb, getWorkspace, isNotNull, ne, playbooks, routines, sql, testChats } from '@omni/db'
+import { agents, createAgent, getDb, getWorkspace, isNotNull, ne, playbooks, routines, sql, testChats } from '@harbor/db'
 import {
   CUSTOMER_TOOL_GROUPS,
   countryPack,
@@ -9,7 +9,7 @@ import {
   type LibraryNeed,
   MAX_TEST_CHATS,
   type PackSkill,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { addRoutineFromTemplate } from '../routines/run.ts'
 import { findTemplate } from '../routines/templates.ts'
 import {

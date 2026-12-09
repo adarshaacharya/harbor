@@ -1,4 +1,4 @@
-import type { Attachment } from '@omni/shared'
+import type { Attachment } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 type Message = {

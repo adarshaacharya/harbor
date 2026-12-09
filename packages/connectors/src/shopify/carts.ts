@@ -1,4 +1,4 @@
-import { formatMoney } from '@omni/shared'
+import { formatMoney } from '@harbor/shared'
 import { type ShopifyStore, shopifyQuery } from './api.ts'
 
 /** A checkout someone started on the store and left without paying. */

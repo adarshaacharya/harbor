@@ -11,7 +11,7 @@ import {
   type PostPhotoNote,
   type PostRewriteMode,
   postProblems,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { addDays, format, isToday, isTomorrow, setHours, setMinutes, startOfDay } from 'date-fns'
 import {

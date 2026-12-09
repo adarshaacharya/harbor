@@ -28,13 +28,13 @@ ALTER TABLE "agent_trials" ADD CONSTRAINT "agent_trials_shop_id_organizations_id
 ALTER TABLE "agent_trials" ADD CONSTRAINT "agent_trials_started_by_users_id_fk" FOREIGN KEY ("started_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "agent_trials_agent_idx" ON "agent_trials" USING btree ("shop_id","agent_key","started_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE UNIQUE INDEX "agent_trials_running_uq" ON "agent_trials" USING btree ("shop_id","agent_key") WHERE "agent_trials"."status" = 'running';--> statement-breakpoint
-SELECT omni_scope_to_shop('agent_trials');--> statement-breakpoint
-SELECT omni_scope_to_shop('agent_trial_chats');--> statement-breakpoint
-GRANT SELECT ON public.agent_trials TO omni_analyst;--> statement-breakpoint
-GRANT SELECT ON public.agent_trial_chats TO omni_analyst;--> statement-breakpoint
+SELECT harbor_scope_to_shop('agent_trials');--> statement-breakpoint
+SELECT harbor_scope_to_shop('agent_trial_chats');--> statement-breakpoint
+GRANT SELECT ON public.agent_trials TO harbor_analyst;--> statement-breakpoint
+GRANT SELECT ON public.agent_trial_chats TO harbor_analyst;--> statement-breakpoint
 DROP POLICY IF EXISTS analyst_read ON public.agent_trials;--> statement-breakpoint
-CREATE POLICY analyst_read ON public.agent_trials FOR SELECT TO omni_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
+CREATE POLICY analyst_read ON public.agent_trials FOR SELECT TO harbor_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
 DROP POLICY IF EXISTS analyst_read ON public.agent_trial_chats;--> statement-breakpoint
-CREATE POLICY analyst_read ON public.agent_trial_chats FOR SELECT TO omni_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
+CREATE POLICY analyst_read ON public.agent_trial_chats FOR SELECT TO harbor_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
 COMMENT ON TABLE public.agent_trials IS 'An agent''s changed words tried on some real chats before they are used for all: agent_key (agents.key), changes (the new steps and/or hand_over lines), before (the saved ones then), audience ({kind: share, share: 10|25|50} or {kind: customers, contactIds}), status (running, used = applied for all, stopped), stop_reason (set when it stopped by itself), started_at, ended_at.';--> statement-breakpoint
 COMMENT ON TABLE public.agent_trial_chats IS 'Which version each chat got during an agent trial: tried = true means the new version answered it, false the current one. Compare outcomes (chat_reviews, handovers, orders) between the two.';

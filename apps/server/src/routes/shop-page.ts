@@ -16,9 +16,9 @@ import {
   productReviews,
   reviewSummaries,
   salePageBySlug,
-} from '@omni/db'
-import { publicUrl } from '@omni/env'
-import { formatMoney, standardPhone, type WorkspaceSettings } from '@omni/shared'
+} from '@harbor/db'
+import { publicUrl } from '@harbor/env'
+import { formatMoney, standardPhone, type WorkspaceSettings } from '@harbor/shared'
 import { Hono } from 'hono'
 import { html, raw } from 'hono/html'
 import { NOT_A_PERSON } from './links.ts'

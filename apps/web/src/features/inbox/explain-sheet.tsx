@@ -1,4 +1,4 @@
-import { type AiRunStep, formatUsd, type ReplySource } from '@omni/shared'
+import { type AiRunStep, formatUsd, type ReplySource } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, CircleAlert, CircleCheck, Lightbulb } from 'lucide-react'
 import { type ReactNode, useState } from 'react'

@@ -9,12 +9,13 @@
  *
  * A throwaway skill in the dev shop, removed afterwards. Calls the shop's AI for the checks.
  *
- *   pnpm --filter @omni/ai eval skill-checks [case-id…]
+ *   pnpm --filter @harbor/ai eval skill-checks [case-id…]
  */
+
+import { eq, getDb, inShop, playbooks, sql } from '@harbor/db'
+import type { SkillCheck } from '@harbor/shared'
 import { createScorer } from '@mastra/core/evals'
 import { RequestContext } from '@mastra/core/request-context'
-import { eq, getDb, inShop, playbooks, sql } from '@omni/db'
-import type { SkillCheck } from '@omni/shared'
 import { beforeSkillAction, type CheckChat, suggestSkillChecks } from '../../src/skill-checks.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 

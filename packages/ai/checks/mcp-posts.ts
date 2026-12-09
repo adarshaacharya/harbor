@@ -1,5 +1,5 @@
-import { getDb, inShop, posts, sql } from '@omni/db'
-import { log } from '@omni/log'
+import { getDb, inShop, posts, sql } from '@harbor/db'
+import { log } from '@harbor/log'
 
 /**
  * Checks posting over the shop's MCP server on the dev database, with no model and no real Meta calls: an outside
@@ -7,7 +7,7 @@ import { log } from '@omni/log'
  * can't post, and confirmed=true schedules it (as the token's owner, with the post.scheduled event). Saving an idea
  * keeps a draft with no time. Uses the sample accounts from packages/posts/scripts/demo.ts, and removes what it adds.
  *
- *   pnpm --filter @omni/ai check:mcp-posts
+ *   pnpm --filter @harbor/ai check:mcp-posts
  */
 // Through the package's entry, as the server loads it.
 const { runAsMcpCaller, shopMcpServer } = await import('../src/index.ts')

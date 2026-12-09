@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import { type AiUsageInsert, checkUsageAlerts, currentShopId, getDb, inShop, recordAiUsage } from '@harbor/db'
+import { log } from '@harbor/log'
+import type { AiUsageSource } from '@harbor/shared'
 import {
   type MetricEvent,
   type ObservabilityExporter,
@@ -7,9 +10,6 @@ import {
   type TracingEvent,
   TracingEventType,
 } from '@mastra/core/observability'
-import { type AiUsageInsert, checkUsageAlerts, currentShopId, getDb, inShop, recordAiUsage } from '@omni/db'
-import { log } from '@omni/log'
-import type { AiUsageSource } from '@omni/shared'
 import { JOB_AGENT_ID } from './agents/shop-job.ts'
 import { specialistKeyOf } from './agents/specialists.ts'
 import { priceCall } from './prices.ts'
@@ -129,7 +129,7 @@ export function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' |
  * tagged with what it was for, then checks the shop's monthly limit alerts.
  */
 export class AiUsageExporter implements ObservabilityExporter {
-  name = 'omni-ai-usage'
+  name = 'harbor-ai-usage'
   private runs = new Map<string, Run>()
   private calls = new Map<string, Call>()
   private steps = new Map<string, Steps>()

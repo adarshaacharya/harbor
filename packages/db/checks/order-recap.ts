@@ -5,11 +5,11 @@
  * delivery details later, a teammate's own order (no quote), and a chat where the shop said nothing first. Writes
  * order-recap.report.json.
  *
- *   pnpm --filter @omni/db check:order-recap
+ *   pnpm --filter @harbor/db check:order-recap
  */
 
 import { writeFileSync } from 'node:fs'
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 import {
   asc,
   contacts,

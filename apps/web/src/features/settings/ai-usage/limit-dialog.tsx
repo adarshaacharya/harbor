@@ -1,4 +1,4 @@
-import type { AiLimitAction, AiLimitReplies, AiMonthStatus } from '@omni/shared'
+import type { AiLimitAction, AiLimitReplies, AiMonthStatus } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'

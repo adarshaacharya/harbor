@@ -20,8 +20,8 @@ CREATE UNIQUE INDEX "tracked_links_code_uq" ON "tracked_links" USING btree ("cod
 CREATE UNIQUE INDEX "tracked_links_message_url_uq" ON "tracked_links" USING btree ("message_id","url");--> statement-breakpoint
 CREATE INDEX "tracked_links_contact_idx" ON "tracked_links" USING btree ("contact_id","first_click_at");--> statement-breakpoint
 CREATE INDEX "tracked_links_created_idx" ON "tracked_links" USING btree ("shop_id","created_at");--> statement-breakpoint
-SELECT omni_scope_to_shop('tracked_links');--> statement-breakpoint
-GRANT SELECT (shop_id, id, url, message_id, conversation_id, contact_id, clicks, first_click_at, last_click_at, created_at) ON public.tracked_links TO omni_analyst;--> statement-breakpoint
+SELECT harbor_scope_to_shop('tracked_links');--> statement-breakpoint
+GRANT SELECT (shop_id, id, url, message_id, conversation_id, contact_id, clicks, first_click_at, last_click_at, created_at) ON public.tracked_links TO harbor_analyst;--> statement-breakpoint
 DROP POLICY IF EXISTS analyst_read ON public.tracked_links;--> statement-breakpoint
-CREATE POLICY analyst_read ON public.tracked_links FOR SELECT TO omni_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
+CREATE POLICY analyst_read ON public.tracked_links FOR SELECT TO harbor_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
 COMMENT ON TABLE public.tracked_links IS 'Links sent to customers in chat, one row per link per message: url (where it goes), clicks (opens by people, not link previews), first_click_at, last_click_at. An order counts toward a link when the same contact placed it within 7 days after first_click_at (the latest such link wins).';

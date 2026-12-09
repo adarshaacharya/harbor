@@ -1,5 +1,4 @@
 ---
-import Eyebrow from './Eyebrow.astro'
 import { agents, stateLabel } from '../data/agents'
 import Icon from './Icon.astro'
 
@@ -11,13 +10,7 @@ const groups = [
 // The desk's own icons, inlined once here so the script can swap them without a fetch.
 const iconNames = [...new Set(agents.map((a) => a.icon))]
 ---
-<section class="team" id="agents" aria-labelledby="team-h">
-  <div class="wrap">
-    <div class="head">
-      <Eyebrow n={3} label="Agents" />
-      <h2 id="team-h">Build your team of AI agents.<br /><em class="mute">Each with a job, a memory and your rules.</em></h2>
-    </div>
-
+<div class="crew-root" data-crew-root>
     <div class="crew" data-crew data-visual data-ui="agents">
       <nav class="roster" aria-label="Agents">
         {groups.map((g) => (
@@ -59,16 +52,15 @@ const iconNames = [...new Set(agents.map((a) => a.icon))]
         </div>
       </article>
     </div>
-  </div>
   <template data-icons>{iconNames.map((n) => <span data-icon={n}><Icon name={n} size={19} /></span>)}</template>
   <script type="application/json" data-agents set:html={JSON.stringify({ agents, stateLabel })} />
-</section>
+</div>
 
 <script>
   import type { Agent, AgentState } from '../data/agents'
 
   const crew = document.querySelector<HTMLElement>('[data-crew]')!
-  const section = crew.closest('section')!
+  const section = crew.closest<HTMLElement>('[data-crew-root]')!
   const { agents, stateLabel } = JSON.parse(section.querySelector('[data-agents]')!.textContent!) as {
     agents: Agent[]
     stateLabel: Record<AgentState, string>

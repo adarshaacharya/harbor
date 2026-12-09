@@ -10,7 +10,7 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
  */
 export async function stockReason(tx: Tx, reason: string, ref?: string) {
   await tx.execute(
-    sql`select set_config('omni.stock_reason', ${reason}, true), set_config('omni.stock_ref', ${ref ?? ''}, true)`,
+    sql`select set_config('harbor.stock_reason', ${reason}, true), set_config('harbor.stock_ref', ${ref ?? ''}, true)`,
   )
 }
 

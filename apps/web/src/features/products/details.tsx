@@ -1,4 +1,4 @@
-import { MAX_PRODUCT_DETAILS, type ProductItem } from '@omni/shared'
+import { MAX_PRODUCT_DETAILS, type ProductItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Lightbulb, Plus, X } from 'lucide-react'
 import { useState } from 'react'

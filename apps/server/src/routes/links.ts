@@ -1,4 +1,4 @@
-import { type Db, openLink } from '@omni/db'
+import { type Db, openLink } from '@harbor/db'
 import { Hono } from 'hono'
 
 // Apps fetch every link sent in a chat to show its preview; those fetches aren't the customer opening it.

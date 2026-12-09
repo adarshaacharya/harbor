@@ -1,4 +1,4 @@
-import type { Post, PostAccount } from '@omni/shared'
+import type { Post, PostAccount } from '@harbor/shared'
 import { format, isBefore } from 'date-fns'
 import { Bot, Heart, MessageCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'

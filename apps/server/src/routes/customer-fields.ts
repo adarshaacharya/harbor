@@ -1,6 +1,6 @@
+import { contacts, customerFields, type Db, eq, listCustomerFields, sql } from '@harbor/db'
+import { type CustomerFieldItem, customerFieldBody } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
-import { contacts, customerFields, type Db, eq, listCustomerFields, sql } from '@omni/db'
-import { type CustomerFieldItem, customerFieldBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

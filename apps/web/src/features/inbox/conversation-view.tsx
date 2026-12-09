@@ -1,4 +1,4 @@
-import type { AdReferral, ConversationListItem, MessageItem, ReturnSummary, UpdateConversationBody } from '@omni/shared'
+import type { AdReferral, ConversationListItem, MessageItem, ReturnSummary, UpdateConversationBody } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { format, isToday, isYesterday } from 'date-fns'

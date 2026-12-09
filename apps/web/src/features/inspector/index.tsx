@@ -1,4 +1,4 @@
-import { chatIssueLabel, type InspectorFlag, type InspectorReport } from '@omni/shared'
+import { chatIssueLabel, type InspectorFlag, type InspectorReport } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'

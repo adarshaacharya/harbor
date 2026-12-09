@@ -56,9 +56,6 @@ importers:
       '@fontsource-variable/geist-mono':
         specifier: 5.3.0
         version: 5.3.0
-      '@fontsource/instrument-serif':
-        specifier: 5.3.0
-        version: 5.3.0
       astro:
         specifier: 7.3.8
         version: 7.3.8(@types/node@26.6.5)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
@@ -72,58 +69,58 @@ importers:
     dependencies:
       '@better-auth/cimd':
         specifier: 1.7.12
-        version: 1.7.12(530c8e636ffb1ab9b608f99f70dac1b5)
+        version: 1.7.12(dc49331491ebd27d4d44701451e64bfa)
       '@better-auth/mcp':
         specifier: 1.7.12
-        version: 1.7.12(@better-auth/core@1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.18)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(better-auth@1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))
+        version: 1.7.12(@better-auth/core@1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.13)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(better-auth@1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))
       '@better-auth/oauth-provider':
         specifier: 1.7.12
-        version: 1.7.12(@better-auth/core@1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.18)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(better-auth@1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))
+        version: 1.7.12(@better-auth/core@1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.13)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(better-auth@1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))
       '@casl/ability':
         specifier: ^7.0.2
         version: 7.0.2
+      '@harbor/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
+      '@harbor/channels':
+        specifier: workspace:*
+        version: link:../../packages/channels
+      '@harbor/connectors':
+        specifier: workspace:*
+        version: link:../../packages/connectors
+      '@harbor/couriers':
+        specifier: workspace:*
+        version: link:../../packages/couriers
+      '@harbor/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@harbor/env':
+        specifier: workspace:*
+        version: link:../../packages/env
+      '@harbor/log':
+        specifier: workspace:*
+        version: link:../../packages/log
+      '@harbor/mail':
+        specifier: workspace:*
+        version: link:../../packages/mail
+      '@harbor/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
+      '@harbor/posts':
+        specifier: workspace:*
+        version: link:../../packages/posts
+      '@harbor/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@harbor/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       '@hono/node-server':
         specifier: ^2.1.5
         version: 2.1.5(hono@4.13.13)
       '@hono/zod-validator':
         specifier: ^0.9.1
         version: 0.9.1(hono@4.13.13)(zod@4.6.7)
-      '@omni/ai':
-        specifier: workspace:*
-        version: link:../../packages/ai
-      '@omni/channels':
-        specifier: workspace:*
-        version: link:../../packages/channels
-      '@omni/connectors':
-        specifier: workspace:*
-        version: link:../../packages/connectors
-      '@omni/couriers':
-        specifier: workspace:*
-        version: link:../../packages/couriers
-      '@omni/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@omni/env':
-        specifier: workspace:*
-        version: link:../../packages/env
-      '@omni/log':
-        specifier: workspace:*
-        version: link:../../packages/log
-      '@omni/mail':
-        specifier: workspace:*
-        version: link:../../packages/mail
-      '@omni/payments':
-        specifier: workspace:*
-        version: link:../../packages/payments
-      '@omni/posts':
-        specifier: workspace:*
-        version: link:../../packages/posts
-      '@omni/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
-      '@omni/storage':
-        specifier: workspace:*
-        version: link:../../packages/storage
       ai:
         specifier: 7.0.138
         version: 7.0.138(zod@4.6.7)
@@ -170,16 +167,16 @@ importers:
 
   apps/standalone:
     dependencies:
-      '@omni/ai':
+      '@harbor/ai':
         specifier: workspace:*
         version: link:../../packages/ai
-      '@omni/db':
+      '@harbor/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@omni/server':
+      '@harbor/server':
         specifier: workspace:*
         version: link:../server
-      '@omni/worker':
+      '@harbor/worker':
         specifier: workspace:*
         version: link:../worker
     devDependencies:
@@ -192,24 +189,24 @@ importers:
 
   apps/studio:
     dependencies:
+      '@harbor/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
+      '@harbor/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@harbor/env':
+        specifier: workspace:*
+        version: link:../../packages/env
+      '@harbor/log':
+        specifier: workspace:*
+        version: link:../../packages/log
       '@hono/node-server':
         specifier: ^2.1.5
         version: 2.1.5(hono@4.13.13)
       '@mastra/hono':
         specifier: 1.7.28
         version: 1.7.28(@hono/node-server@2.1.5(hono@4.13.13))(@mastra/core@1.86.0(@opentelemetry/api@1.10.0)(@react-email/render@2.2.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ai@7.0.138(zod@4.6.7))(zod@4.6.7))(@mastra/mcp@2.11.0(@mastra/core@1.86.0(@opentelemetry/api@1.10.0)(@react-email/render@2.2.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ai@7.0.138(zod@4.6.7))(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tsx@4.23.15)(zod@4.6.7))(hono@4.13.13)(zod@4.6.7)
-      '@omni/ai':
-        specifier: workspace:*
-        version: link:../../packages/ai
-      '@omni/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@omni/env':
-        specifier: workspace:*
-        version: link:../../packages/env
-      '@omni/log':
-        specifier: workspace:*
-        version: link:../../packages/log
       hono:
         specifier: ^4.13.13
         version: 4.13.13
@@ -241,7 +238,7 @@ importers:
       '@fontsource-variable/geist-mono':
         specifier: 5.3.0
         version: 5.3.0
-      '@omni/shared':
+      '@harbor/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@radix-ui/react-alert-dialog':
@@ -437,7 +434,7 @@ importers:
 
   apps/widget:
     devDependencies:
-      '@omni/shared':
+      '@harbor/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       typescript:
@@ -449,40 +446,40 @@ importers:
 
   apps/worker:
     dependencies:
-      '@omni/ai':
+      '@harbor/ai':
         specifier: workspace:*
         version: link:../../packages/ai
-      '@omni/channels':
+      '@harbor/channels':
         specifier: workspace:*
         version: link:../../packages/channels
-      '@omni/connectors':
+      '@harbor/connectors':
         specifier: workspace:*
         version: link:../../packages/connectors
-      '@omni/couriers':
+      '@harbor/couriers':
         specifier: workspace:*
         version: link:../../packages/couriers
-      '@omni/db':
+      '@harbor/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@omni/env':
+      '@harbor/env':
         specifier: workspace:*
         version: link:../../packages/env
-      '@omni/log':
+      '@harbor/log':
         specifier: workspace:*
         version: link:../../packages/log
-      '@omni/mail':
+      '@harbor/mail':
         specifier: workspace:*
         version: link:../../packages/mail
-      '@omni/payments':
+      '@harbor/payments':
         specifier: workspace:*
         version: link:../../packages/payments
-      '@omni/posts':
+      '@harbor/posts':
         specifier: workspace:*
         version: link:../../packages/posts
-      '@omni/shared':
+      '@harbor/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@omni/storage':
+      '@harbor/storage':
         specifier: workspace:*
         version: link:../../packages/storage
       pg-boss:
@@ -504,6 +501,33 @@ importers:
       '@ai-sdk/typesafe-ai':
         specifier: 3.0.18
         version: 3.0.18(zod@4.6.7)
+      '@harbor/connectors':
+        specifier: workspace:*
+        version: link:../connectors
+      '@harbor/couriers':
+        specifier: workspace:*
+        version: link:../couriers
+      '@harbor/db':
+        specifier: workspace:*
+        version: link:../db
+      '@harbor/env':
+        specifier: workspace:*
+        version: link:../env
+      '@harbor/log':
+        specifier: workspace:*
+        version: link:../log
+      '@harbor/payments':
+        specifier: workspace:*
+        version: link:../payments
+      '@harbor/posts':
+        specifier: workspace:*
+        version: link:../posts
+      '@harbor/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@harbor/storage':
+        specifier: workspace:*
+        version: link:../storage
       '@mastra/ai-sdk':
         specifier: 1.12.1
         version: 1.12.1(@mastra/core@1.86.0(@opentelemetry/api@1.10.0)(@react-email/render@2.2.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ai@7.0.138(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)
@@ -528,33 +552,6 @@ importers:
       '@mastra/quickjs':
         specifier: 0.1.6
         version: 0.1.6(@mastra/core@1.86.0(@opentelemetry/api@1.10.0)(@react-email/render@2.2.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ai@7.0.138(zod@4.6.7))(zod@4.6.7))
-      '@omni/connectors':
-        specifier: workspace:*
-        version: link:../connectors
-      '@omni/couriers':
-        specifier: workspace:*
-        version: link:../couriers
-      '@omni/db':
-        specifier: workspace:*
-        version: link:../db
-      '@omni/env':
-        specifier: workspace:*
-        version: link:../env
-      '@omni/log':
-        specifier: workspace:*
-        version: link:../log
-      '@omni/payments':
-        specifier: workspace:*
-        version: link:../payments
-      '@omni/posts':
-        specifier: workspace:*
-        version: link:../posts
-      '@omni/shared':
-        specifier: workspace:*
-        version: link:../shared
-      '@omni/storage':
-        specifier: workspace:*
-        version: link:../storage
       fflate:
         specifier: 0.8.3
         version: 0.8.3
@@ -574,16 +571,16 @@ importers:
 
   packages/channels:
     dependencies:
-      '@omni/env':
+      '@harbor/env':
         specifier: workspace:*
         version: link:../env
-      '@omni/http':
+      '@harbor/http':
         specifier: workspace:*
         version: link:../http
-      '@omni/log':
+      '@harbor/log':
         specifier: workspace:*
         version: link:../log
-      '@omni/shared':
+      '@harbor/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -614,22 +611,22 @@ importers:
 
   packages/connectors:
     dependencies:
-      '@omni/db':
+      '@harbor/db':
         specifier: workspace:*
         version: link:../db
-      '@omni/env':
+      '@harbor/env':
         specifier: workspace:*
         version: link:../env
-      '@omni/http':
+      '@harbor/http':
         specifier: workspace:*
         version: link:../http
-      '@omni/log':
+      '@harbor/log':
         specifier: workspace:*
         version: link:../log
-      '@omni/shared':
+      '@harbor/shared':
         specifier: workspace:*
         version: link:../shared
-      '@omni/storage':
+      '@harbor/storage':
         specifier: workspace:*
         version: link:../storage
       effect:
@@ -642,16 +639,16 @@ importers:
 
   packages/couriers:
     dependencies:
-      '@omni/db':
+      '@harbor/db':
         specifier: workspace:*
         version: link:../db
-      '@omni/http':
+      '@harbor/http':
         specifier: workspace:*
         version: link:../http
-      '@omni/log':
+      '@harbor/log':
         specifier: workspace:*
         version: link:../log
-      '@omni/shared':
+      '@harbor/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -664,13 +661,13 @@ importers:
 
   packages/db:
     dependencies:
-      '@omni/env':
+      '@harbor/env':
         specifier: workspace:*
         version: link:../env
-      '@omni/log':
+      '@harbor/log':
         specifier: workspace:*
         version: link:../log
-      '@omni/shared':
+      '@harbor/shared':
         specifier: workspace:*
         version: link:../shared
       drizzle-orm:
@@ -707,16 +704,16 @@ importers:
 
   packages/log:
     dependencies:
+      '@harbor/env':
+        specifier: workspace:*
+        version: link:../env
       '@mastra/loggers':
         specifier: 1.3.12
         version: 1.3.12(@mastra/core@1.86.0(@opentelemetry/api@1.10.0)(@react-email/render@2.2.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ai@7.0.138(zod@4.6.7))(zod@4.6.7))
-      '@omni/env':
-        specifier: workspace:*
-        version: link:../env
 
   packages/mail:
     dependencies:
-      '@omni/env':
+      '@harbor/env':
         specifier: workspace:*
         version: link:../env
       nodemailer:
@@ -741,19 +738,19 @@ importers:
 
   packages/payments:
     dependencies:
-      '@omni/db':
+      '@harbor/db':
         specifier: workspace:*
         version: link:../db
-      '@omni/env':
+      '@harbor/env':
         specifier: workspace:*
         version: link:../env
-      '@omni/http':
+      '@harbor/http':
         specifier: workspace:*
         version: link:../http
-      '@omni/log':
+      '@harbor/log':
         specifier: workspace:*
         version: link:../log
-      '@omni/shared':
+      '@harbor/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -766,22 +763,22 @@ importers:
 
   packages/posts:
     dependencies:
-      '@omni/db':
+      '@harbor/db':
         specifier: workspace:*
         version: link:../db
-      '@omni/env':
+      '@harbor/env':
         specifier: workspace:*
         version: link:../env
-      '@omni/http':
+      '@harbor/http':
         specifier: workspace:*
         version: link:../http
-      '@omni/log':
+      '@harbor/log':
         specifier: workspace:*
         version: link:../log
-      '@omni/shared':
+      '@harbor/shared':
         specifier: workspace:*
         version: link:../shared
-      '@omni/storage':
+      '@harbor/storage':
         specifier: workspace:*
         version: link:../storage
       effect:
@@ -809,10 +806,10 @@ importers:
 
   packages/storage:
     dependencies:
-      '@omni/env':
+      '@harbor/env':
         specifier: workspace:*
         version: link:../env
-      '@omni/shared':
+      '@harbor/shared':
         specifier: workspace:*
         version: link:../shared
       aws4fetch:
@@ -2006,9 +2003,6 @@ packages:
 
   '@fontsource-variable/geist@5.3.0':
     resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
-
-  '@fontsource/instrument-serif@5.3.0':
-    resolution: {integrity: sha512-mDiaIg0u67sYV59fie92Wz4sM8UiVlbL7fLxnFPCKkX15DMASEnQTREbaP5S5/3DCcsoAOcQ0sV9E4AeY4QqYQ==}
 
   '@hono/node-server@2.1.11':
     resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
@@ -8366,10 +8360,10 @@ snapshots:
       '@babel/helper-string-parser': 8.1.3
       '@babel/helper-validator-identifier': 8.0.6
 
-  '@better-auth/cimd@1.7.12(530c8e636ffb1ab9b608f99f70dac1b5)':
+  '@better-auth/cimd@1.7.12(dc49331491ebd27d4d44701451e64bfa)':
     dependencies:
-      '@better-auth/core': 1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.18)(kysely@0.29.7)(nanostores@1.5.5)
-      '@better-auth/oauth-provider': 1.7.12(@better-auth/core@1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.18)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(better-auth@1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))
+      '@better-auth/core': 1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.13)(kysely@0.29.7)(nanostores@1.5.5)
+      '@better-auth/oauth-provider': 1.7.12(@better-auth/core@1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.13)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(better-auth@1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))
       better-auth: 1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
       better-call: 1.4.4(zod@4.6.7)
 
@@ -8413,10 +8407,10 @@ snapshots:
     optionalDependencies:
       kysely: 0.29.7
 
-  '@better-auth/mcp@1.7.12(@better-auth/core@1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.18)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(better-auth@1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))':
+  '@better-auth/mcp@1.7.12(@better-auth/core@1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.13)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(better-auth@1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))':
     dependencies:
-      '@better-auth/core': 1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.18)(kysely@0.29.7)(nanostores@1.5.5)
-      '@better-auth/oauth-provider': 1.7.12(@better-auth/core@1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.18)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(better-auth@1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))
+      '@better-auth/core': 1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.13)(kysely@0.29.7)(nanostores@1.5.5)
+      '@better-auth/oauth-provider': 1.7.12(@better-auth/core@1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.13)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(better-auth@1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))
       better-auth: 1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
       better-call: 1.4.4(zod@4.6.7)
       jose: 6.2.13
@@ -8433,6 +8427,16 @@ snapshots:
     dependencies:
       '@better-auth/core': 1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.13)(kysely@0.29.7)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.0
+
+  '@better-auth/oauth-provider@1.7.12(@better-auth/core@1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.13)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(better-auth@1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))':
+    dependencies:
+      '@better-auth/core': 1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.13)(kysely@0.29.7)(nanostores@1.5.5)
+      '@better-auth/utils': 0.5.0
+      '@better-fetch/fetch': 1.3.2
+      better-auth: 1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
+      better-call: 1.4.4(zod@4.6.7)
+      jose: 6.2.13
+      zod: 4.6.7
 
   '@better-auth/oauth-provider@1.7.12(@better-auth/core@1.7.12(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.10.0)(better-call@1.4.4(zod@4.6.7))(jose@6.2.18)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(better-auth@1.7.12(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))':
     dependencies:
@@ -8905,8 +8909,6 @@ snapshots:
   '@fontsource-variable/geist-mono@5.3.0': {}
 
   '@fontsource-variable/geist@5.3.0': {}
-
-  '@fontsource/instrument-serif@5.3.0': {}
 
   '@hono/node-server@2.1.11(hono@4.13.23)':
     dependencies:

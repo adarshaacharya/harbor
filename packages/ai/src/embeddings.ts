@@ -1,6 +1,6 @@
+import { type AiSettingsRow, type Db, decryptSecret, getAiSettingsCached, savedKeyOf } from '@harbor/db'
+import { log } from '@harbor/log'
 import { ModelRouterEmbeddingModel } from '@mastra/core/llm'
-import { type AiSettingsRow, type Db, decryptSecret, getAiSettingsCached, savedKeyOf } from '@omni/db'
-import { log } from '@omni/log'
 import { recordDirectCall } from './usage.ts'
 
 /** Inputs are cut to this many characters; well inside every provider's token limit. */

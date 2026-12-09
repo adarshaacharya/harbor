@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs'
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 
 /**
  * A courier booking can't send two parcels: against a fake courier and made-up orders in the dev shop (removed
@@ -8,7 +8,7 @@ import { log } from '@omni/log'
  * isn't there; a plain refusal frees the order; a booking cut off by a stopped server is found by the sweep, once.
  * Writes what it saw to booking-once.report.json.
  *
- *   pnpm --filter @omni/couriers check:booking
+ *   pnpm --filter @harbor/couriers check:booking
  */
 type Mode = 'ok' | 'slow' | 'no-answer' | 'refused'
 let mode: Mode = 'ok'
@@ -42,7 +42,7 @@ const {
   notifications,
   orders,
   sql,
-} = await import('@omni/db')
+} = await import('@harbor/db')
 const { CourierError } = await import('../src/index.ts')
 const { bookDelivery, BOOKING_UNFINISHED, findUnfinishedBookings } = await import('../src/service.ts')
 

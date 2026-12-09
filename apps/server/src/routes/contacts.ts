@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator'
-import { forgetChats } from '@omni/ai'
+import { forgetChats } from '@harbor/ai'
 import {
   and,
   checkFieldValues,
@@ -41,8 +40,8 @@ import {
   tableWhere,
   withFieldValues,
   workspaceSettings,
-} from '@omni/db'
-import { publicUrl } from '@omni/env'
+} from '@harbor/db'
+import { publicUrl } from '@harbor/env'
 import {
   type ContactChat,
   type ContactList,
@@ -57,7 +56,8 @@ import {
   segmentRulesSchema,
   updateContactBody,
   withFactSources,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

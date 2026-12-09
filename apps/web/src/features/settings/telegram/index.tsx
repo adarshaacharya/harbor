@@ -1,4 +1,4 @@
-import { connectTelegramBody } from '@omni/shared'
+import { connectTelegramBody } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'

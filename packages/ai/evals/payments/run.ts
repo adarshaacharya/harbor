@@ -10,9 +10,9 @@
  * Friday", it notes that Friday with pay-by (a promise, not a payment). The made-up rows are removed. (Options,
  * "Mark paid" and advances are plain tests: tests/payments.test.ts.)
  *
- *   pnpm --filter @omni/ai eval payments [case-id…]
+ *   pnpm --filter @harbor/ai eval payments [case-id…]
  */
-import { conversations, eq, getPermissions, getWorkspace, inArray, inShop, orders, paymentMethods } from '@omni/db'
+import { conversations, eq, getPermissions, getWorkspace, inArray, inShop, orders, paymentMethods } from '@harbor/db'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { type Check, type Checked, describeRun, type ReplyRun, replyChecksScorer } from '../reply-checks.ts'

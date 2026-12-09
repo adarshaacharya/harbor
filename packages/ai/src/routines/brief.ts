@@ -1,6 +1,6 @@
-import { type Db, getDb, getWorkspace, sql, targetNote, todayData } from '@omni/db'
-import { publicUrl } from '@omni/env'
-import { formatMoney, type TodayData, type TodayItem } from '@omni/shared'
+import { type Db, getDb, getWorkspace, sql, targetNote, todayData } from '@harbor/db'
+import { publicUrl } from '@harbor/env'
+import { formatMoney, type TodayData, type TodayItem } from '@harbor/shared'
 
 /** How many waiting items the brief lists, and how many get a one-tap button. */
 const LISTED = 5

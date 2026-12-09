@@ -19,7 +19,7 @@ import {
   productVariants,
   undoChanges,
   workspaceSettings,
-} from '@omni/db'
+} from '@harbor/db'
 import { expect, it } from 'vitest'
 import { inDevShop } from './shop.ts'
 

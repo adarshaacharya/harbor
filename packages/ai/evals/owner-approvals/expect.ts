@@ -1,5 +1,5 @@
+import { wrongCaptionPrices } from '@harbor/shared'
 import { createScorer } from '@mastra/core/evals'
-import { wrongCaptionPrices } from '@omni/shared'
 
 /**
  * A scenario's steps (the case input) and what each should lead to (the case's ground truth, one entry per step).

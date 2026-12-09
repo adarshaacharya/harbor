@@ -10,7 +10,7 @@ import {
   type PhotoProviderId,
   VOICE_PROVIDERS,
   type VoiceProviderId,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, ImageIcon, KeyRound, type LucideIcon, Mic, PenLine, Search, Zap } from 'lucide-react'
 import { useState } from 'react'

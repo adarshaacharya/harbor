@@ -1,4 +1,4 @@
-import { type MessageTemplate, sendTemplateBody, templateVariables } from '@omni/shared'
+import { type MessageTemplate, sendTemplateBody, templateVariables } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'

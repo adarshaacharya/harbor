@@ -1,5 +1,5 @@
-import { decryptSecret } from '@omni/db'
-import { env, publicUrl } from '@omni/env'
+import { decryptSecret } from '@harbor/db'
+import { env, publicUrl } from '@harbor/env'
 import { ConnectorProblem } from '../errors.ts'
 
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'

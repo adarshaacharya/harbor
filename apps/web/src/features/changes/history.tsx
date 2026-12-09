@@ -1,4 +1,4 @@
-import { type Revision, type RevisionKind, revisionFieldName } from '@omni/shared'
+import { type Revision, type RevisionKind, revisionFieldName } from '@harbor/shared'
 import { type QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { diffWordsWithSpace } from 'diff'

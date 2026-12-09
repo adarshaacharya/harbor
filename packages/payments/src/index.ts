@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto'
-import { type CallProblem, decodeBody, fetchLayer, retryCall, send, statusProblem } from '@omni/http'
-import { countryPack } from '@omni/shared'
+import { type CallProblem, decodeBody, fetchLayer, retryCall, send, statusProblem } from '@harbor/http'
+import { countryPack } from '@harbor/shared'
 import { Effect, ManagedRuntime, Schema } from 'effect'
 import { type HttpClient, HttpClientRequest } from 'effect/http'
 

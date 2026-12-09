@@ -1,8 +1,8 @@
-import { setJobQueue, stopAi, watchInterruptedJobs } from '@omni/ai'
-import { getDb, migrateDb } from '@omni/db'
-import { env } from '@omni/env'
-import { log } from '@omni/log'
-import { QUEUE_POLICIES, QUEUES } from '@omni/shared'
+import { setJobQueue, stopAi, watchInterruptedJobs } from '@harbor/ai'
+import { getDb, migrateDb } from '@harbor/db'
+import { env } from '@harbor/env'
+import { log } from '@harbor/log'
+import { QUEUE_POLICIES, QUEUES } from '@harbor/shared'
 import { PgBoss } from 'pg-boss'
 import { startServer } from './server.ts'
 

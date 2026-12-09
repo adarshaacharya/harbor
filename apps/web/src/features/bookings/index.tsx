@@ -1,4 +1,4 @@
-import type { BookingItem, BookingStatus } from '@omni/shared'
+import type { BookingItem, BookingStatus } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { addDays, addWeeks, format, isSameDay, startOfWeek } from 'date-fns'

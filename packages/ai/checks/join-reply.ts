@@ -1,11 +1,11 @@
 import { writeFileSync } from 'node:fs'
+import { contacts, conversations, getDb, inArray, inboxes, inShop, messages, sql } from '@harbor/db'
+import { log } from '@harbor/log'
 import { Mastra } from '@mastra/core'
 import { Agent } from '@mastra/core/agent'
 import { InMemoryStore } from '@mastra/core/storage'
 import { createTool } from '@mastra/core/tools'
 import { Memory } from '@mastra/memory'
-import { contacts, conversations, getDb, inArray, inboxes, inShop, messages, sql } from '@omni/db'
-import { log } from '@omni/log'
 import { MockLanguageModelV3 } from 'ai/test'
 import { z } from 'zod'
 import { syncChat } from '../src/chat-memory.ts'
@@ -20,7 +20,7 @@ import { joinedReply, joinRunningReply, oneReplyAtATime, replyRunning, whileRepl
  *   - a chat's reply jobs run one after another while other chats' run side by side.
  * A scripted model stands in for the AI. Writes join-reply.report.json.
  *
- *   pnpm --filter @omni/ai check:join-reply
+ *   pnpm --filter @harbor/ai check:join-reply
  */
 const results: { check: string; ok: boolean; detail: string }[] = []
 const check = (name: string, ok: boolean, detail = '') => {

@@ -5,7 +5,7 @@ import {
   type RoutineRunItem,
   type ShopEventData,
   type ShopEventType,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { and, desc, eq, getTableColumns, gte, inArray, isNotNull, lte, type SQL, sql } from 'drizzle-orm'
 import { getAiSettings } from './ai.ts'
 import type { Db } from './index.ts'

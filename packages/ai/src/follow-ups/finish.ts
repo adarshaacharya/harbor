@@ -1,5 +1,5 @@
-import { endGoal, eq, type Goal, getDb, notifyTeam, orders, routineRuns, routines } from '@omni/db'
-import type { GoalStatus } from '@omni/shared'
+import { endGoal, eq, type Goal, getDb, notifyTeam, orders, routineRuns, routines } from '@harbor/db'
+import type { GoalStatus } from '@harbor/shared'
 
 export type Ending = {
   status: Exclude<GoalStatus, 'active'>

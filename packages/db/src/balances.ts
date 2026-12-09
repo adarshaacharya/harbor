@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { formatMoney, type LedgerItem, type OwingCustomer } from '@omni/shared'
+import { formatMoney, type LedgerItem, type OwingCustomer } from '@harbor/shared'
 import { and, asc, eq, gt, isNull, ne, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { shopToday } from './money.ts'

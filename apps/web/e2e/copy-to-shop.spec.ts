@@ -1,4 +1,4 @@
-import type { AgentSummary, Playbook, ShopSummary, TestChat } from '@omni/shared'
+import type { AgentSummary, Playbook, ShopSummary, TestChat } from '@harbor/shared'
 import { expect, type Page, test } from '@playwright/test'
 
 /**

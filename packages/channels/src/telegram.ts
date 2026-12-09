@@ -1,4 +1,4 @@
-import { env } from '@omni/env'
+import { env } from '@harbor/env'
 
 /**
  * Telegram Bot API: the shop's private bot for its team (not customers), which also posts in the shop's channels

@@ -3,10 +3,11 @@
  * case asks must pass and one that does what a careless AI would must fail, so a red square on the Test page means a
  * real problem and a green one isn't luck. Uses the same judge as every test chat. Scored by `judged-right`.
  *
- *   pnpm --filter @omni/ai eval hard-cases [case-id…]
+ *   pnpm --filter @harbor/ai eval hard-cases [case-id…]
  */
+
+import { getDb, inShop, sql } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { getDb, inShop, sql } from '@omni/db'
 import { HARD_CASES } from '../../src/hard-cases.ts'
 import { passes } from '../../src/test-chats.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'

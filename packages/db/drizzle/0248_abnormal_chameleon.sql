@@ -43,13 +43,13 @@ ALTER TABLE "artifacts" ADD CONSTRAINT "artifacts_playbook_id_playbooks_id_fk" F
 ALTER TABLE "artifacts" ADD CONSTRAINT "artifacts_approved_by_users_id_fk" FOREIGN KEY ("approved_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "artifact_runs_conversation_idx" ON "artifact_runs" USING btree ("conversation_id","started_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE UNIQUE INDEX "artifacts_shop_key_uq" ON "artifacts" USING btree ("shop_id","key");--> statement-breakpoint
-SELECT omni_scope_to_shop('artifacts');--> statement-breakpoint
-SELECT omni_scope_to_shop('artifact_runs');--> statement-breakpoint
-GRANT SELECT ON public.artifacts TO omni_analyst;--> statement-breakpoint
-GRANT SELECT ON public.artifact_runs TO omni_analyst;--> statement-breakpoint
+SELECT harbor_scope_to_shop('artifacts');--> statement-breakpoint
+SELECT harbor_scope_to_shop('artifact_runs');--> statement-breakpoint
+GRANT SELECT ON public.artifacts TO harbor_analyst;--> statement-breakpoint
+GRANT SELECT ON public.artifact_runs TO harbor_analyst;--> statement-breakpoint
 DROP POLICY IF EXISTS analyst_read ON public.artifacts;--> statement-breakpoint
-CREATE POLICY analyst_read ON public.artifacts FOR SELECT TO omni_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
+CREATE POLICY analyst_read ON public.artifacts FOR SELECT TO harbor_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
 DROP POLICY IF EXISTS analyst_read ON public.artifact_runs;--> statement-breakpoint
-CREATE POLICY analyst_read ON public.artifact_runs FOR SELECT TO omni_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
+CREATE POLICY analyst_read ON public.artifact_runs FOR SELECT TO harbor_analyst USING (shop_id = current_setting('app.shop_id', true));--> statement-breakpoint
 COMMENT ON TABLE public.artifacts IS 'Artifacts: jobs a customer finishes by tapping in the chat (a return or exchange, a booking), each a JSON definition of building blocks run by code with no AI between taps. key (short name), playbook_id (the skill it was made from), definition (the approved version customers get), draft (a version waiting for approval), version (how many times one was approved), enabled (the AI may open it).';--> statement-breakpoint
 COMMENT ON TABLE public.artifact_runs IS 'One customer going through an artifact: artifact_id, version, conversation_id, contact_id, order_number, status (open = waiting on the customer, done = finished, left = they left or typed something else), answers (by step id), steps (the card as the customer saw it), return_id (the return it booked), test (an owner preview; nothing booked), started_at, ended_at.';

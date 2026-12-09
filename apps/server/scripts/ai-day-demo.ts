@@ -41,8 +41,8 @@ import {
   testChatRuns,
   testChats,
   trackedLinks,
-} from '@omni/db'
-import { askExpiresAt, riskOfKind, undoOfKind } from '@omni/shared'
+} from '@harbor/db'
+import { askExpiresAt, riskOfKind, undoOfKind } from '@harbor/shared'
 
 /** Marks what this script made: the customers' label and the routine's name. */
 const MARK = 'ai-day-demo'
@@ -52,7 +52,7 @@ const remove = process.argv.includes('--remove')
 const db = getDb()
 const { rows } = await db.execute<{ shop_id: string; user_id: string }>(sql`
   select m.organization_id as shop_id, m.user_id from members m join users u on u.id = m.user_id
-  where m.role = 'owner' and u.email <> 'e2e-owner@omni.test' order by m.created_at limit 1`)
+  where m.role = 'owner' and u.email <> 'e2e-owner@harbor.test' order by m.created_at limit 1`)
 const shopId = rows[0]?.shop_id
 const ownerId = rows[0]?.user_id
 if (!shopId || !ownerId) throw new Error('The dev database needs a shop with an owner')

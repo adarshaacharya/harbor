@@ -1,4 +1,4 @@
-import type { KnowledgeVersion } from '@omni/shared'
+import type { KnowledgeVersion } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { ChevronDown, RotateCcw } from 'lucide-react'

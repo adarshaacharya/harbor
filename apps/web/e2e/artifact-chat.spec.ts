@@ -1,4 +1,4 @@
-import type { ArtifactCard, ArtifactItem, ConversationListItem } from '@omni/shared'
+import type { ArtifactCard, ArtifactItem, ConversationListItem } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 const API = 'http://localhost:3100'

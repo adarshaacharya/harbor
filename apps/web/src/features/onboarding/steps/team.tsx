@@ -1,4 +1,4 @@
-import { SHOP_ROLES } from '@omni/shared'
+import { SHOP_ROLES } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'

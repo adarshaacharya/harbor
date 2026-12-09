@@ -1,4 +1,4 @@
-import type { SystemCheck } from '@omni/shared'
+import type { SystemCheck } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { systemQuery } from '@/lib/api'

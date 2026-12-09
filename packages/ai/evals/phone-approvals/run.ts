@@ -7,10 +7,11 @@
  * A Mastra experiment with an inline task (ask, then answer as someone else and as the teammate). The change is
  * declined, so the shop is unchanged.
  *
- *   pnpm --filter @omni/ai eval phone-approvals [case-id…]
+ *   pnpm --filter @harbor/ai eval phone-approvals [case-id…]
  */
+
+import { eq, getDb, inShop, members, productVariants, sql, users } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { eq, getDb, inShop, members, productVariants, sql, users } from '@omni/db'
 import { agentNote, answerShopAssistant, askIsWaiting, askShopAssistant, NotYourRunError } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'

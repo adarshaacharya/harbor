@@ -1,8 +1,8 @@
-import { gotWorse, whatsappHealth } from '@omni/channels'
-import { type Db, decryptSecret, eq, inboxes, inShop, notifyTeam, sql } from '@omni/db'
-import { env } from '@omni/env'
-import { log } from '@omni/log'
-import { type MetaInboxConfig, WHATSAPP_QUALITY } from '@omni/shared'
+import { gotWorse, whatsappHealth } from '@harbor/channels'
+import { type Db, decryptSecret, eq, inboxes, inShop, notifyTeam, sql } from '@harbor/db'
+import { env } from '@harbor/env'
+import { log } from '@harbor/log'
+import { type MetaInboxConfig, WHATSAPP_QUALITY } from '@harbor/shared'
 
 /**
  * Reads each connected WhatsApp number's standing with Meta, keeps it on the inbox for Settings → Channels, and tells

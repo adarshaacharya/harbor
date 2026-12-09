@@ -1,4 +1,4 @@
-import { formatMoney, type OwingCustomer } from '@omni/shared'
+import { formatMoney, type OwingCustomer } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format, formatDistanceToNowStrict } from 'date-fns'

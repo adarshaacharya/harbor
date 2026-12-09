@@ -8,7 +8,7 @@
  * "confirm on your own" allowed, asks it to confirm an order carrying the wrong charge. The shop's own skills are off;
  * the `reply-checks` gate passes a case when every check holds. Everything is put back and the made-up rows removed.
  *
- *   pnpm --filter @omni/ai eval delivery [case-id…]
+ *   pnpm --filter @harbor/ai eval delivery [case-id…]
  */
 import {
   aiSettings,
@@ -20,8 +20,8 @@ import {
   inShop,
   messages,
   orders,
-} from '@omni/db'
-import { DEFAULT_PERMISSIONS } from '@omni/shared'
+} from '@harbor/db'
+import { DEFAULT_PERMISSIONS } from '@harbor/shared'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 import { type Checked, describeRun, type ReplyRun, replyChecksScorer } from '../reply-checks.ts'

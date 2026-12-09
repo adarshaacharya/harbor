@@ -1,4 +1,4 @@
-# Omnichannel Inbox (working name)
+# Harbor
 
 Free, open-source, self-hosted inbox for WhatsApp, Instagram, Messenger, email and website chat, with an agentic AI that replies, captures leads and takes orders. Global, with first-class local plugins (starting with Nepal).
 
@@ -19,7 +19,7 @@ Free, open-source, self-hosted inbox for WhatsApp, Instagram, Messenger, email a
 On a server, one command installs the newest version (see the [install guide](apps/docs/src/content/docs/self-host/install.md)):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh
 ```
 
 Or on a hosted platform: [Render, Railway or Fly.io](apps/docs/src/content/docs/self-host/hosted.md).
@@ -50,7 +50,7 @@ The server applies migrations on start. After changing `packages/db/src/schema.t
 
 ## Files and email
 
-Files (product photos, chat attachments, logos) are kept on disk unless the `S3_*` settings point to an S3-compatible bucket: Cloudflare R2, AWS S3, Backblaze B2 or MinIO. The bucket stays private; the server serves files at the same `/uploads/...` links. To move existing files, run `pnpm --filter @omni/storage move-to-bucket`.
+Files (product photos, chat attachments, logos) are kept on disk unless the `S3_*` settings point to an S3-compatible bucket: Cloudflare R2, AWS S3, Backblaze B2 or MinIO. The bucket stays private; the server serves files at the same `/uploads/...` links. To move existing files, run `pnpm --filter @harbor/storage move-to-bucket`.
 
 With `SMTP_URL` and `EMAIL_FROM` set, the app emails password resets and teammate invites. Any SMTP server works; for Resend use `smtps://resend:<api key>@smtp.resend.com:465`. Without them, admins share temporary passwords instead.
 
@@ -62,7 +62,7 @@ The owner's assistant makes charts, Excel exports and PDFs, and reads spreadshee
 
 AI keys (chat model, embeddings, voice notes), channel tokens, payment keys and bot tokens are entered in Settings and stored in the database, never read from `.env`. They are encrypted with AES-256-GCM using `ENCRYPTION_KEY`, and the settings pages only ever show their last four characters.
 
-To rotate the key: put the current one in `ENCRYPTION_KEYS_OLD`, set a new `ENCRYPTION_KEY`, run `pnpm --filter @omni/db secrets:rotate`, restart, then remove the old key.
+To rotate the key: put the current one in `ENCRYPTION_KEYS_OLD`, set a new `ENCRYPTION_KEY`, run `pnpm --filter @harbor/db secrets:rotate`, restart, then remove the old key.
 
 ## Connect WhatsApp
 

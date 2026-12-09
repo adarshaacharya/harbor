@@ -1,4 +1,4 @@
-import { MAX_UPLOAD_BYTES } from '@omni/shared'
+import { MAX_UPLOAD_BYTES } from '@harbor/shared'
 import { useMutation } from '@tanstack/react-query'
 import { ImagePlus } from 'lucide-react'
 import { useRef, useState } from 'react'

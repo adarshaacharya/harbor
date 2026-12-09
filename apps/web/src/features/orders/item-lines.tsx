@@ -1,4 +1,4 @@
-import { formatMoney, type ProductItem } from '@omni/shared'
+import { formatMoney, type ProductItem } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Minus, PackagePlus, Plus, X } from 'lucide-react'
 import { useState } from 'react'

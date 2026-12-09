@@ -1,6 +1,6 @@
+import { and, eq, getDb, goals, requireShopId, type StartGoal, startGoal } from '@harbor/db'
+import { log } from '@harbor/log'
 import { MastraError } from '@mastra/core/error'
-import { and, eq, getDb, goals, requireShopId, type StartGoal, startGoal } from '@omni/db'
-import { log } from '@omni/log'
 import { type Ending, finishGoal } from './finish.ts'
 import { WAIT_STEP, type Wake } from './plan.ts'
 

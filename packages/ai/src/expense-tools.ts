@@ -1,6 +1,6 @@
-import { addExpense, getDb, getWorkspace } from '@omni/db'
-import { formatMoney } from '@omni/shared'
-import { defineAbilityFor } from '@omni/shared/ability'
+import { addExpense, getDb, getWorkspace } from '@harbor/db'
+import { formatMoney } from '@harbor/shared'
+import { defineAbilityFor } from '@harbor/shared/ability'
 import { z } from 'zod'
 import { type ChangeCheck, changeTool } from './change-tool.ts'
 

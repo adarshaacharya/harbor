@@ -5,7 +5,7 @@ import type {
   EmbeddingProviderId,
   PhotoProviderId,
   VoiceProviderId,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'

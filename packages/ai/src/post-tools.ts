@@ -1,4 +1,3 @@
-import { createTool } from '@mastra/core/tools'
 import {
   addShopEvent,
   and,
@@ -16,11 +15,12 @@ import {
   products,
   searchProducts,
   skillInForce,
-} from '@omni/db'
-import { checkPost, draftAiPost, postAccounts } from '@omni/posts/service'
-import { captionFor, POST_CHANNELS, POST_RULES, type PostChannel } from '@omni/shared'
-import { defineAbilityFor } from '@omni/shared/ability'
-import { saveUpload, sniffImage } from '@omni/storage'
+} from '@harbor/db'
+import { checkPost, draftAiPost, postAccounts } from '@harbor/posts/service'
+import { captionFor, POST_CHANNELS, POST_RULES, type PostChannel } from '@harbor/shared'
+import { defineAbilityFor } from '@harbor/shared/ability'
+import { saveUpload, sniffImage } from '@harbor/storage'
+import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
 import { type ChangeCheck, changeTool } from './change-tool.ts'
 import { ownerFilePath, readSandboxFile } from './sandbox.ts'

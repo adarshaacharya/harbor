@@ -1,5 +1,5 @@
 {
-  "name": "@omni/studio",
+  "name": "@harbor/studio",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,10 +10,10 @@
   "dependencies": {
     "@hono/node-server": "^2.1.5",
     "@mastra/hono": "1.7.28",
-    "@omni/ai": "workspace:*",
-    "@omni/db": "workspace:*",
-    "@omni/env": "workspace:*",
-    "@omni/log": "workspace:*",
+    "@harbor/ai": "workspace:*",
+    "@harbor/db": "workspace:*",
+    "@harbor/env": "workspace:*",
+    "@harbor/log": "workspace:*",
     "hono": "^4.13.13"
   },
   "devDependencies": {

@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator'
-import { draftTargetPlan } from '@omni/ai'
+import { draftTargetPlan } from '@harbor/ai'
 import {
   createTarget,
   type Db,
@@ -10,8 +9,9 @@ import {
   stopTarget,
   TargetError,
   targetFacts,
-} from '@omni/db'
-import { targetBody } from '@omni/shared'
+} from '@harbor/db'
+import { targetBody } from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

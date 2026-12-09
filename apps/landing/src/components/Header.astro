@@ -1,23 +1,11 @@
 ---
+import { stars } from '../data/github'
 import { channels, product, resources, stores } from '../data/nav'
 import { site } from '../site'
 import Icon from './Icon.astro'
 import Logo from './Logo.astro'
 import NavLink from './NavLink.astro'
 
-// The star count, read once at build time; left out when GitHub can't be reached or the repo is private.
-async function stars(): Promise<number | null> {
-  try {
-    const res = await fetch(site.github.replace('https://github.com/', 'https://api.github.com/repos/'), { signal: AbortSignal.timeout(4000) })
-    if (!res.ok) return null
-    const { stargazers_count } = (await res.json()) as { stargazers_count: number }
-    return stargazers_count
-  } catch {
-    return null
-  }
-}
-const count = await stars()
-const shown = count === null ? null : count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count)
 const menus = [
   { id: 'product', label: 'Product' },
   { id: 'channels', label: 'Channels' },
@@ -26,7 +14,7 @@ const menus = [
 <header class="site-header nav" data-header>
   <a class="skip-link" href="#main">Skip to content</a>
   <div class="wrap bar">
-    <a class="logo" href="/" aria-label="Moss home"><Logo />Moss</a>
+    <a class="logo" href="/" aria-label="Harbor home"><Logo /><span class="wordmark">harbor</span></a>
 
     <nav class="menu" aria-label="Main">
       {menus.map((m) => (
@@ -44,9 +32,9 @@ const menus = [
     <div class="header-end">
       <a class="gh" href={site.github}>
         <img src="/icons/brand-github.svg" alt="" width="17" height="17" />GitHub
-        {shown && <span class="stars"><Icon name="star" size={13} />{shown}</span>}
+        {stars && <span class="stars"><Icon name="star" size={13} />{stars}</span>}
       </a>
-      <a class="signin" href={site.app}>Sign in</a>
+      <a class="btn btn--secondary btn--sm signin" href={site.app}>Sign in</a>
       <a class="btn btn--primary btn--sm" href={site.selfHost}>Get started</a>
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Open menu" data-menu>
         <Icon name="menu" size={22} />

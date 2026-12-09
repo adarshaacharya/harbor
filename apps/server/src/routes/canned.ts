@@ -1,6 +1,6 @@
+import { cannedResponses, type Db, eq, users } from '@harbor/db'
+import { type CannedResponseItem, cannedResponseBody } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
-import { cannedResponses, type Db, eq, users } from '@omni/db'
-import { type CannedResponseItem, cannedResponseBody } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can, forbidden } from '../authorize.ts'

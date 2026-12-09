@@ -1,4 +1,4 @@
-import { CUSTOMER_TOOL_GROUPS, MAX_RULES_LINES, type RulesDraft, rulesDraft } from '@omni/shared'
+import { CUSTOMER_TOOL_GROUPS, MAX_RULES_LINES, type RulesDraft, rulesDraft } from '@harbor/shared'
 import { helper } from './copilot.ts'
 import { THINKING } from './model.ts'
 

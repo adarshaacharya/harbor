@@ -14,8 +14,8 @@ import {
   SKIP_REPLY_BELOW,
   TRICK_FROM,
   withAiNotice,
-} from '@omni/ai'
-import { ChannelError } from '@omni/channels'
+} from '@harbor/ai'
+import { ChannelError } from '@harbor/channels'
 import {
   agentOverLimit,
   aiLimitCached,
@@ -40,10 +40,10 @@ import {
   sql,
   trackLinks,
   workspaceSettings,
-} from '@omni/db'
-import { log } from '@omni/log'
-import type { ProductCard } from '@omni/shared'
-import { readUpload } from '@omni/storage'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import type { ProductCard } from '@harbor/shared'
+import { readUpload } from '@harbor/storage'
 import type { PgBoss } from 'pg-boss'
 import { adapterFor } from './channel-adapters.ts'
 import type { Adapters } from './inbound.ts'

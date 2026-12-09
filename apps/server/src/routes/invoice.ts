@@ -1,5 +1,5 @@
-import { type Db, getAiSettings, getOrder, getWorkspace, inShop, invoiceOrder, workspaceSettings } from '@omni/db'
-import { formatMoney, type OrderView } from '@omni/shared'
+import { type Db, getAiSettings, getOrder, getWorkspace, inShop, invoiceOrder, workspaceSettings } from '@harbor/db'
+import { formatMoney, type OrderView } from '@harbor/shared'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { html } from 'hono/html'

@@ -697,7 +697,7 @@ export type ApprovalCard = {
   notes?: string[]
   /** A plan's changes, each its own card, approved together and run in this order. */
   steps?: ApprovalCard[]
-  /** How much is at stake, set in code from the action and its values (see `@omni/ai` risk.ts), never by the model. */
+  /** How much is at stake, set in code from the action and its values (see `@harbor/ai` risk.ts), never by the model. */
   risk?: AskRisk
   /** Whether Undo can put it back: yes, partly (some of it), or no (a sent message, money moved). */
   undo?: AskUndo
@@ -1132,7 +1132,7 @@ export function notificationPath(n: NotificationItem) {
 export const markNotificationsReadBody = z.object({ ids: z.array(z.uuid()).max(100).optional() })
 
 /** Postgres NOTIFY channel fed by database triggers on messages and conversations. */
-export const REALTIME_CHANNEL = 'omni_events'
+export const REALTIME_CHANNEL = 'harbor_events'
 
 /** Pushed to browsers over the /ws WebSocket. */
 export type RealtimeEvent =
@@ -6054,7 +6054,7 @@ export const DEFAULT_CUSTOMER_TOOL_GROUPS: CustomerToolGroup[] = ['products', 'o
 
 /**
  * The Library: ready-made agents, skills and routines a shop adds in one click (BIK's agent catalogue, self-serve).
- * The entries themselves live in @omni/ai; this is how the app sees them.
+ * The entries themselves live in @harbor/ai; this is how the app sees them.
  */
 export const LIBRARY_KINDS = ['agent', 'skill', 'routine'] as const
 export type LibraryKind = (typeof LIBRARY_KINDS)[number]

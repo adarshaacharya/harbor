@@ -8,7 +8,7 @@ import {
   MAX_HAND_OVERS,
   type TestChatRunSummary,
   updateAgentBody,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Check, ChevronDown, Pencil } from 'lucide-react'

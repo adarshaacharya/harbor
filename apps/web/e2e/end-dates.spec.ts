@@ -1,4 +1,4 @@
-import type { KnowledgeSource, Playbook } from '@omni/shared'
+import type { KnowledgeSource, Playbook } from '@harbor/shared'
 import { expect, type Page, test } from '@playwright/test'
 import { format, parseISO } from 'date-fns'
 

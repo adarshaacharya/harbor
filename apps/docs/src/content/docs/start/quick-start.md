@@ -12,7 +12,7 @@ By the end of this page the AI is answering a test customer from your own produc
 On a server or your own computer with Docker:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/adarshaacharya/omnichannel/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh
 ```
 
 It asks for your address and your email, then prints a link to open. No server yet? [Put it on a server](/self-host/server/) walks through renting one from about $5 a month. [Hosted platforms](/self-host/hosted/) covers Render, Railway and Fly.io.

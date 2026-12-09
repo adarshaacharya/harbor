@@ -1,5 +1,5 @@
-import { type Db, inboxes, inShop, notifyTeam, sql } from '@omni/db'
-import { log } from '@omni/log'
+import { type Db, inboxes, inShop, notifyTeam, sql } from '@harbor/db'
+import { log } from '@harbor/log'
 
 /** Only channels busy enough to notice: at least this many customer messages in the last two weeks. */
 const MIN_MESSAGES = 20

@@ -1,5 +1,5 @@
 /** Every ready-made connection's tools pass the same rules as a tool the owner writes by hand. */
-import { ACTION_TEMPLATES, aiToolBody } from '@omni/shared'
+import { ACTION_TEMPLATES, aiToolBody } from '@harbor/shared'
 import { expect, it } from 'vitest'
 
 it('every ready-made template tool passes the rules a hand-made tool does', () => {

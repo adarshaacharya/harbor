@@ -5,7 +5,7 @@ import type {
   MarketReport,
   MarketReportRow,
   MarketStep,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { desc, eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { aiUsage, marketReports } from './schema.ts'

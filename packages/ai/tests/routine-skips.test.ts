@@ -18,7 +18,7 @@ import {
   routineRuns,
   routines,
   sql,
-} from '@omni/db'
+} from '@harbor/db'
 import { expect, it } from 'vitest'
 import { nudgeIdleRoutines } from '../../../apps/worker/src/routines.ts'
 import { runRoutine } from '../src/index.ts'

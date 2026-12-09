@@ -1,4 +1,4 @@
-import type { TemplateComponent, TemplateParams } from '@omni/shared'
+import type { TemplateComponent, TemplateParams } from '@harbor/shared'
 import { ExternalLink, Image, Phone, Reply } from 'lucide-react'
 import { cn } from '@/lib/utils'
 

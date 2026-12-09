@@ -9,7 +9,7 @@
  *     close is said plainly (a writing-model call each).
  * Products are made for the run, prefixed "PF ", and removed after.
  *
- *   pnpm --filter @omni/ai eval product-finder [case-id…]
+ *   pnpm --filter @harbor/ai eval product-finder [case-id…]
  */
 import {
   eq,
@@ -20,8 +20,8 @@ import {
   productSearchText,
   products,
   productVariants,
-} from '@omni/db'
-import type { ProductMustHaves } from '@omni/shared'
+} from '@harbor/db'
+import type { ProductMustHaves } from '@harbor/shared'
 import { embedderFor, embedQuery, embedWith } from '../../src/embeddings.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 import { type NamedTruth, namedChecksScorer } from '../named-checks.ts'

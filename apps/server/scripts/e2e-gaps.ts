@@ -5,14 +5,14 @@
  *
  *   npx tsx --env-file=../../.env scripts/e2e-gaps.ts seed <run>
  */
-import { contacts, conversations, getDb, inboxes, inShop, learnings, noteGap, sql } from '@omni/db'
+import { contacts, conversations, getDb, inboxes, inShop, learnings, noteGap, sql } from '@harbor/db'
 
 const [action, run] = process.argv.slice(2)
 if (!run || !/^\d+$/.test(run)) throw new Error('Use: seed <run> | clean <run>')
 const db = getDb()
 const { rows } = await db.execute<{ shop_id: string }>(sql`
   select m.organization_id as shop_id from members m join users u on u.id = m.user_id
-  where u.email = 'e2e-owner@omni.test' limit 1`)
+  where u.email = 'e2e-owner@harbor.test' limit 1`)
 const shopId = rows[0]?.shop_id
 if (!shopId) throw new Error('Run the browser test setup first')
 const name = `E2E gap ${run}`

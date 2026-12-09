@@ -5,7 +5,7 @@ import {
   factValues,
   standardPhone,
   withFactSources,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { and, desc, eq, isNotNull, ne, type SQL, sql } from 'drizzle-orm'
 import { checkFieldValues, fieldsOf, withFieldValues } from './customer-fields.ts'
 import type { Db } from './index.ts'

@@ -11,7 +11,7 @@ import {
   type TrialSide,
   type TrialVerdict,
   trialPace,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { CircleAlert, X } from 'lucide-react'
@@ -274,7 +274,7 @@ function StoppedNotice({ trial, onDismiss }: { trial: AgentTrial; onDismiss: () 
   )
 }
 
-const DISMISSED_KEY = 'omni.trials.dismissed'
+const DISMISSED_KEY = 'harbor.trials.dismissed'
 const readDismissed = (): string[] => {
   try {
     return JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]') as string[]

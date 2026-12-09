@@ -13,7 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 
 /**
- * Forms are TanStack Form with the zod schemas the server validates with (from @omni/shared), so the
+ * Forms are TanStack Form with the zod schemas the server validates with (from @harbor/shared), so the
  * browser checks exactly what the API checks. Fields below wire a shadcn Field to the form: label, hint,
  * and the error under the field once it has been left or the form submitted.
  *

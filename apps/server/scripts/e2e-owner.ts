@@ -4,10 +4,10 @@
  *
  *   npx tsx --env-file=../../.env scripts/e2e-owner.ts
  */
-import { accounts, eq, getDb, members, sql, users } from '@omni/db'
+import { accounts, eq, getDb, members, sql, users } from '@harbor/db'
 import { hashPassword } from 'better-auth/crypto'
 
-export const E2E_EMAIL = 'e2e-owner@omni.test'
+export const E2E_EMAIL = 'e2e-owner@harbor.test'
 export const E2E_PASSWORD = process.env.E2E_PASSWORD ?? 'e2e-owner-local-only'
 
 const db = getDb()

@@ -1,5 +1,5 @@
-import { runSchedulesHere, stopAi, watchInterruptedJobs } from '@omni/ai'
-import { getDb } from '@omni/db'
+import { runSchedulesHere, stopAi, watchInterruptedJobs } from '@harbor/ai'
+import { getDb } from '@harbor/db'
 import { openJobQueue, startWorker } from './worker.ts'
 
 // This process fires routine schedules (Mastra's scheduler); the server only creates and edits them.

@@ -9,9 +9,9 @@
  * `parcel-right` from what the database holds afterwards. Made-up customers in the dev shop, removed afterwards;
  * nothing is sent (the send queue is a no-op).
  *
- *   pnpm --filter @omni/ai eval parcel-care [case-id…]
+ *   pnpm --filter @harbor/ai eval parcel-care [case-id…]
  */
-import { createScorer } from '@mastra/core/evals'
+
 import {
   and,
   eq,
@@ -25,8 +25,9 @@ import {
   ne,
   routines,
   workspaceSettings,
-} from '@omni/db'
-import { countryPack, type FollowUpStop } from '@omni/shared'
+} from '@harbor/db'
+import { countryPack, type FollowUpStop } from '@harbor/shared'
+import { createScorer } from '@mastra/core/evals'
 import { beginFollowUp, generateReply, getMastra, wakeFollowUp } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { ROUTINE_TEMPLATES } from '../../src/routines/templates.ts'

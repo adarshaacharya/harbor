@@ -1,10 +1,10 @@
 ---
+import Eyebrow from '../components/Eyebrow.astro'
+import Icon from '../components/Icon.astro'
 // Pricing. Facts from the docs (apps/docs/.../start/what-it-costs.md, team/ai-models.md,
 // start/what-it-is.md); the numbers are the docs' own measurements on a low-cost model.
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
-import Eyebrow from '../components/Eyebrow.astro'
-import Icon from '../components/Icon.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
 import '../styles/pages/pricing.css'
@@ -32,8 +32,8 @@ const faq = [
   ['Can someone set it up for me?', 'Yes, for a fee: setup, changes for your shop and support. Write to <a href="mailto:hi@adarsha.dev">hi@adarsha.dev</a>. The software stays free either way.'],
 ]
 ---
-<Base title="Pricing · Moss" description="Moss is free and open source. You pay a small server and your own AI provider directly, and cap what the AI spends.">
-  <PageHero label="Pricing" lead="Moss costs nothing. You pay a small server and your AI provider directly, and set the limit." more={{ label: 'See the two bills', href: '#bills' }}>
+<Base title="Pricing · Harbor" description="Harbor is free and open source. You pay a small server and your own AI provider directly, and cap what the AI spends.">
+  <PageHero label="Pricing" lead="Harbor costs nothing. You pay a small server and your AI provider directly, and set the limit." more={{ label: 'See the two bills', href: '#bills' }}>
     <span slot="title">Free, <em>with every feature</em></span>
 
     <div class="app price-use" data-ui="usage">
@@ -61,14 +61,14 @@ const faq = [
   <section class="price-bills" id="bills" aria-labelledby="bills-h">
     <div class="wrap">
       <div class="head">
-        <Eyebrow n={1} label="What you pay" />
+        <Eyebrow label="What you pay" />
         <h2 id="bills-h">Two small bills, <em>paid directly</em></h2>
         <p class="lead">No licence, subscription or per-seat price. No charge per chat and no commission on sales.</p>
       </div>
       <ul class="price-cards" data-visual>
         <li>
           <span class="tile"><Icon name="code" size={22} /></span>
-          <span class="k">Moss</span>
+          <span class="k">Harbor</span>
           <b class="price-amt">$0</b>
           <p>Every feature, for your whole team.</p>
         </li>
@@ -90,14 +90,14 @@ const faq = [
         <dl>
           <div><dt>Server</dt><dd>about $6</dd></div>
           <div><dt>AI</dt><dd>about $2–8</dd></div>
-          <div><dt>Moss</dt><dd>$0</dd></div>
+          <div><dt>Harbor</dt><dd>$0</dd></div>
           <div class="is-total"><dt>A month</dt><dd>about $8–14</dd></div>
         </dl>
       </div>
     </div>
   </section>
 
-  <Feature id="limits" n={2} label="AI" layout="split" flip tone="sunk"
+  <Feature id="limits" label="AI" layout="split" flip tone="sunk"
     points={[
       { icon: 'gauge', name: 'Cheap or the newest', line: 'One key for everything, or a key per job. Many shops use a cheap model for customers.' },
       { icon: 'coins', name: 'A limit per agent', line: 'And one for the shop. You’re told at 50%, 80% and 100%.' },
@@ -123,7 +123,7 @@ const faq = [
   <section class="price-faq" id="faq" aria-labelledby="faq-h">
     <div class="wrap">
       <div class="head">
-        <Eyebrow n={3} label="Questions" />
+        <Eyebrow label="Questions" />
         <h2 id="faq-h">Questions, <em>answered</em></h2>
       </div>
       <div class="faq">

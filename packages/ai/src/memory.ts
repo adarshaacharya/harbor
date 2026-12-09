@@ -14,8 +14,8 @@ import {
   type QueryVector,
   sql,
   vectorLiteral,
-} from '@omni/db'
-import { formatMoney } from '@omni/shared'
+} from '@harbor/db'
+import { formatMoney } from '@harbor/shared'
 import { HISTORY_LIMIT } from './history.ts'
 
 const day = (date: Date | string | null) =>

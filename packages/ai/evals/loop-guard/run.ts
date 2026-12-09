@@ -4,10 +4,11 @@
  * (`goingInCircles`, an inline task), scored by `loop-guard-right`. The rest of the loop guard (the same lookup over
  * and over, a chat too short to tell) is a plain test: tests/loop-guard.test.ts.
  *
- *   pnpm --filter @omni/ai eval loop-guard [case-id…]
+ *   pnpm --filter @harbor/ai eval loop-guard [case-id…]
  */
+
+import { getDb, inShop, sql } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { getDb, inShop, sql } from '@omni/db'
 import { goingInCircles } from '../../src/guardrails/loop-guard.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 

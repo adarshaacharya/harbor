@@ -13,9 +13,9 @@ import {
   labels,
   messages,
   notifyTeam,
-} from '@omni/db'
-import { log } from '@omni/log'
-import type { BuyingIntent, MessageChecks } from '@omni/shared'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import type { BuyingIntent, MessageChecks } from '@harbor/shared'
 import { chatHistory } from '../history.ts'
 import { recordDirectCall } from '../usage.ts'
 import { decideWithChatModel } from './chat-model.ts'

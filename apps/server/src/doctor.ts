@@ -1,4 +1,4 @@
-import { getDb, schema } from '@omni/db'
+import { getDb, schema } from '@harbor/db'
 import { ownerClaim, setupLink } from './owner-claim.ts'
 import { systemChecks } from './system-checks.ts'
 

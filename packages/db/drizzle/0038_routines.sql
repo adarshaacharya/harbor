@@ -54,6 +54,6 @@ CREATE INDEX "routines_shop_idx" ON "routines" USING btree ("shop_id","created_a
 CREATE INDEX "shop_events_unrouted_idx" ON "shop_events" USING btree ("created_at") WHERE routed_at is null;--> statement-breakpoint
 ALTER TABLE "telegram_bots" DROP COLUMN "digest_time";--> statement-breakpoint
 ALTER TABLE "telegram_bots" DROP COLUMN "last_digest_on";--> statement-breakpoint
-SELECT omni_scope_to_shop('routines');--> statement-breakpoint
-SELECT omni_scope_to_shop('routine_runs');--> statement-breakpoint
-SELECT omni_scope_to_shop('shop_events');
+SELECT harbor_scope_to_shop('routines');--> statement-breakpoint
+SELECT harbor_scope_to_shop('routine_runs');--> statement-breakpoint
+SELECT harbor_scope_to_shop('shop_events');

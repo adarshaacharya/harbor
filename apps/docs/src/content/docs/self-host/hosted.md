@@ -11,7 +11,7 @@ Each platform gives the service an HTTPS address, and the app uses it by itself,
 
 ## Render
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/adarshaacharya/omnichannel)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/adarshaacharya/harbor)
 
 1. Click the button and sign in to Render.
 2. Type your email for `OWNER_EMAIL`. Only that email can create the owner account.
@@ -52,7 +52,7 @@ Keep a copy of `ENCRYPTION_KEY` somewhere safe: without it, saved AI keys and ch
 With the [Fly command line](https://fly.io/docs/flyctl/install/) installed:
 
 ```bash
-fly launch --from https://github.com/adarshaacharya/omnichannel --copy-config --no-deploy
+fly launch --from https://github.com/adarshaacharya/harbor --copy-config --no-deploy
 ```
 
 Pick a name for the app when asked. Then give it a database, the secrets and a first deploy:

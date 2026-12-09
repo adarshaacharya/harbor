@@ -1,11 +1,11 @@
 /**
  * Runs AI evals one after another and shows each one's verdict. The runs are kept by Mastra: compare them in Studio
  * (`pnpm studio`). Full output goes to data/evals/logs/ (and to the screen when only one eval runs). Plain tests of
- * our own code are `pnpm --filter @omni/ai test`.
+ * our own code are `pnpm --filter @harbor/ai test`.
  *
- *   pnpm --filter @omni/ai eval                    the main ones (EVALS below)
- *   pnpm --filter @omni/ai eval quality policies   only these: any folder in evals/ with a run.ts
- *   pnpm --filter @omni/ai eval triage jev         words after an eval's name go to that eval
+ *   pnpm --filter @harbor/ai eval                    the main ones (EVALS below)
+ *   pnpm --filter @harbor/ai eval quality policies   only these: any folder in evals/ with a run.ts
+ *   pnpm --filter @harbor/ai eval triage jev         words after an eval's name go to that eval
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'

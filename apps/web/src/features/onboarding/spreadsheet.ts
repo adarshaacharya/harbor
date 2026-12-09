@@ -1,6 +1,6 @@
-import { MAX_IMPORT_PRODUCTS, readProducts as read } from '@omni/shared'
+import { MAX_IMPORT_PRODUCTS, readProducts as read } from '@harbor/shared'
 
-export type { SheetResult } from '@omni/shared'
+export type { SheetResult } from '@harbor/shared'
 
 /** Reads a products file for setup's "Add products". */
 export const readProducts = (text: string) => read(text, MAX_IMPORT_PRODUCTS)

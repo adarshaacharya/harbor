@@ -1,4 +1,4 @@
-import type { SignIn } from '@omni/shared'
+import type { SignIn } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { LogOut, Monitor, Smartphone } from 'lucide-react'

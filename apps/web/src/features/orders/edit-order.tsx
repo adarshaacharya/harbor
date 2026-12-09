@@ -5,7 +5,7 @@ import {
   type OrderView,
   orderChangeBody,
   type ProductItem,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'

@@ -4,7 +4,7 @@
  * AI asked it for that order, on the payment details and the payment page alike; an order with a payment already is
  * refused; and with no advance set, none is asked. No AI is called. Writes what it saw to advance.report.json.
  *
- *   pnpm --filter @omni/payments check:advance
+ *   pnpm --filter @harbor/payments check:advance
  */
 
 import { writeFileSync } from 'node:fs'
@@ -20,8 +20,8 @@ import {
   orders,
   paymentMethods,
   sql,
-} from '@omni/db'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { log } from '@harbor/log'
 import { amountsDue, paymentDetailsText, paymentOptions } from '../src/service.ts'
 
 const db = getDb()

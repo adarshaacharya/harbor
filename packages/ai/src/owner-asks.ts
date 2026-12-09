@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { and, approvals, eq, getDb, inArray } from '@omni/db'
-import { type ApprovalCard, askExpiresAt } from '@omni/shared'
+import { and, approvals, eq, getDb, inArray } from '@harbor/db'
+import { type ApprovalCard, askExpiresAt } from '@harbor/shared'
 
 /** A run's request context: Mastra's RequestContext, or the plain object `beforeApproval` gets. */
 type Ctx = { get(key: string): unknown } | Record<string, unknown> | undefined

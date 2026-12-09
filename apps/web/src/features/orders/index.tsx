@@ -1,4 +1,4 @@
-import { formatMoney, type OrderStatus, type OrdersSummary, type OrderView } from '@omni/shared'
+import { formatMoney, type OrderStatus, type OrdersSummary, type OrderView } from '@harbor/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'

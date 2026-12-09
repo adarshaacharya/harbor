@@ -4,7 +4,7 @@
  * around the customer's yes. Whether the customer said yes is a model's call (the order-changes eval); here it is
  * stubbed, so only our code runs. Made-up customers and orders in the dev shop, removed after; stock put back.
  */
-import { RequestContext } from '@mastra/core/request-context'
+
 import {
   aiSettings,
   approvals,
@@ -27,7 +27,8 @@ import {
   products,
   productVariants,
   sql,
-} from '@omni/db'
+} from '@harbor/db'
+import { RequestContext } from '@mastra/core/request-context'
 import { afterEach, expect, it, vi } from 'vitest'
 import { judge } from '../src/guardrails/second-opinion.ts'
 import { changeOrderTool } from '../src/order-tools.ts'

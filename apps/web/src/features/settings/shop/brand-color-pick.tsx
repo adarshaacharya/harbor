@@ -1,4 +1,4 @@
-import { BRAND_COLORS, tooRed } from '@omni/shared'
+import { BRAND_COLORS, tooRed } from '@harbor/shared'
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 

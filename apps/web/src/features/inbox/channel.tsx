@@ -1,4 +1,4 @@
-import type { Channel } from '@omni/shared'
+import type { Channel } from '@harbor/shared'
 import { differenceInCalendarDays, format, isToday } from 'date-fns'
 import { Globe, Mail } from 'lucide-react'
 import type { ComponentType, CSSProperties } from 'react'

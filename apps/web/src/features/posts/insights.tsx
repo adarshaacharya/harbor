@@ -1,4 +1,4 @@
-import { formatMoney, type InsightsRange, type PostInsights } from '@omni/shared'
+import { formatMoney, type InsightsRange, type PostInsights } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format, parseISO } from 'date-fns'

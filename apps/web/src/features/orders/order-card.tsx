@@ -1,4 +1,4 @@
-import { formatMoney, type OrderView } from '@omni/shared'
+import { formatMoney, type OrderView } from '@harbor/shared'
 import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { ChevronDown, MessageSquare } from 'lucide-react'

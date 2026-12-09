@@ -18,7 +18,7 @@ import {
   routines,
   shopEvents,
   sql,
-} from '@omni/db'
+} from '@harbor/db'
 import { expect, it } from 'vitest'
 import { startFollowUp } from '../src/routines/follow-up.ts'
 import { ROUTINE_TEMPLATES } from '../src/routines/templates.ts'

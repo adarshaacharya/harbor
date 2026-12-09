@@ -6,13 +6,13 @@
  * up on; the courier repeating it adds nothing; a second attempt after it moved again is recorded again; and the
  * parcel then arriving marks it delivered with its own event. Writes what it saw to tracking.report.json.
  *
- *   pnpm --filter @omni/couriers check:tracking
+ *   pnpm --filter @harbor/couriers check:tracking
  */
 
 import { writeFileSync } from 'node:fs'
-import { contacts, eq, getDb, inArray, inShop, orderEvents, orders, shopEvents, sql } from '@omni/db'
-import { log } from '@omni/log'
-import type { CourierStage } from '@omni/shared'
+import { contacts, eq, getDb, inArray, inShop, orderEvents, orders, shopEvents, sql } from '@harbor/db'
+import { log } from '@harbor/log'
+import type { CourierStage } from '@harbor/shared'
 import { type CourierPlug, ncmStage, pathaoStage, redxStage, shiprocketStage, steadfastStage } from '../src/index.ts'
 import { trackDeliveries } from '../src/service.ts'
 

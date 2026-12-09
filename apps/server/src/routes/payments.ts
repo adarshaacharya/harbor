@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   asc,
   type Db,
@@ -8,12 +7,13 @@ import {
   getWorkspace,
   paymentMethods,
   paymentProviders,
-} from '@omni/db'
-import { log } from '@omni/log'
-import { PAYMENT_PROVIDERS, PROVIDER_COUNTRIES, PROVIDER_REGIONS } from '@omni/payments'
-import { methodItem, publicBase } from '@omni/payments/service'
-import { type PaymentMethodItem, type PaymentSettings, paymentMethodBody, paymentProviderBody } from '@omni/shared'
-import { deleteUpload } from '@omni/storage'
+} from '@harbor/db'
+import { log } from '@harbor/log'
+import { PAYMENT_PROVIDERS, PROVIDER_COUNTRIES, PROVIDER_REGIONS } from '@harbor/payments'
+import { methodItem, publicBase } from '@harbor/payments/service'
+import { type PaymentMethodItem, type PaymentSettings, paymentMethodBody, paymentProviderBody } from '@harbor/shared'
+import { deleteUpload } from '@harbor/storage'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

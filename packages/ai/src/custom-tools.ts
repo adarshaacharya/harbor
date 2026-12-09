@@ -1,5 +1,4 @@
-import { createTool } from '@mastra/core/tools'
-import { assertPublicUrl, UnsafeUrlError } from '@omni/connectors'
+import { assertPublicUrl, UnsafeUrlError } from '@harbor/connectors'
 import {
   aiToolCalls,
   aiTools,
@@ -10,7 +9,7 @@ import {
   getDb,
   getPermissions,
   requestApproval,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   type AiToolAgent,
   type AiToolParam,
@@ -18,7 +17,8 @@ import {
   type ApprovalCard,
   riskOfKind,
   undoOfKind,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
 import { askOwnerFirst, inputRows, settleAfterRun } from './owner-asks.ts'
 
@@ -72,7 +72,7 @@ export async function callTool(
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {
         Accept: 'application/json, text/plain;q=0.9',
-        'User-Agent': 'OmniInbox-AI-Tool/1.0',
+        'User-Agent': 'Harbor-AI-Tool/1.0',
         ...(tool.method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
         ...authHeaders(tool, secret),
       },

@@ -1,4 +1,4 @@
-import { type CustomerFieldBody, type CustomerFieldItem, customerFieldBody } from '@omni/shared'
+import { type CustomerFieldBody, type CustomerFieldItem, customerFieldBody } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Lock, MoreHorizontal, Pencil, Plus, TextCursorInput, Trash2 } from 'lucide-react'
 import { useState } from 'react'

@@ -1,10 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import type { RevisionActor } from '@omni/shared'
+import type { RevisionActor } from '@harbor/shared'
 import type pg from 'pg'
 
 /**
  * Which shop the current request or job works in. Every database connection taken inside `inShop`
- * runs as the omni_tenant role with app.shop_id set, so row-level security only shows that shop's rows
+ * runs as the harbor_tenant role with app.shop_id set, so row-level security only shows that shop's rows
  * and new rows get its shop_id. Outside `inShop` the app runs as the table owner and sees every shop:
  * only cross-shop work (webhook routing, schedulers, public pay and widget lookups) belongs there.
  */
@@ -55,7 +55,7 @@ export function scopePoolToShops(pool: pg.Pool) {
     if (!shopId) return client
     try {
       await client.query(
-        "select set_config('app.shop_id', $1, false), set_config('app.actor', $2, false), set_config('role', 'omni_tenant', false)",
+        "select set_config('app.shop_id', $1, false), set_config('app.actor', $2, false), set_config('role', 'harbor_tenant', false)",
         [shopId, JSON.stringify(actors.getStore() ?? null)],
       )
     } catch (err) {

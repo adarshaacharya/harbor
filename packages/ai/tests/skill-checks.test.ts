@@ -5,8 +5,9 @@
  * call (the skill-checks eval); here it is stubbed, so only our code runs. A throwaway skill and chat in the dev shop,
  * removed after.
  */
+
+import { contacts, conversations, eq, getDb, inboxes, messages, playbooks } from '@harbor/db'
 import { RequestContext } from '@mastra/core/request-context'
-import { contacts, conversations, eq, getDb, inboxes, messages, playbooks } from '@omni/db'
 import { afterEach, expect, it, vi } from 'vitest'
 import { judge } from '../src/guardrails/second-opinion.ts'
 import { beforeSkillAction, type CheckChat } from '../src/skill-checks.ts'

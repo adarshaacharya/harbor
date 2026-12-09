@@ -1,4 +1,4 @@
-import { type AgentSummary, type ConnectorItem, CUSTOMER_TOOL_GROUPS, type CustomerToolGroup } from '@omni/shared'
+import { type AgentSummary, type ConnectorItem, CUSTOMER_TOOL_GROUPS, type CustomerToolGroup } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {

@@ -1,5 +1,5 @@
-import { fileKind, MAX_FILE_BYTES, MAX_UPLOAD_BYTES } from '@omni/shared'
-import { saveUpload, sniffFile, sniffImage } from '@omni/storage'
+import { fileKind, MAX_FILE_BYTES, MAX_UPLOAD_BYTES } from '@harbor/shared'
+import { saveUpload, sniffFile, sniffImage } from '@harbor/storage'
 import type { Context } from 'hono'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'

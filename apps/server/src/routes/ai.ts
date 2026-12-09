@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   AskClosedError,
   addToShopAssistantReply,
@@ -34,7 +33,7 @@ import {
   toAISdkStream,
   transcribeWith,
   withChangeCard,
-} from '@omni/ai'
+} from '@harbor/ai'
 import {
   type AiEachSetup,
   type AiSettingsRow,
@@ -65,8 +64,8 @@ import {
   saveAiLimit,
   savedKeyOf,
   sql,
-} from '@omni/db'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { log } from '@harbor/log'
 import {
   AI_QUICK_SETUPS,
   type AiSettings,
@@ -87,8 +86,9 @@ import {
   updateAiSettingsBody,
   usageQuery,
   type VoiceProviderId,
-} from '@omni/shared'
-import { assistantFileType, MAX_ASSISTANT_FILE, safeFileName, saveUpload } from '@omni/storage'
+} from '@harbor/shared'
+import { assistantFileType, MAX_ASSISTANT_FILE, safeFileName, saveUpload } from '@harbor/storage'
+import { zValidator } from '@hono/zod-validator'
 import { consumeStream, createUIMessageStream, createUIMessageStreamResponse, type UIMessage } from 'ai'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'

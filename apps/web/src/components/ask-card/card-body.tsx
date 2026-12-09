@@ -1,4 +1,4 @@
-import type { ApprovalCard } from '@omni/shared'
+import type { ApprovalCard } from '@harbor/shared'
 
 const SHOWN_ROWS = 30
 const LONG_VALUE = 32

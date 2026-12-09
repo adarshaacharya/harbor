@@ -1,4 +1,4 @@
-import type { AllowChoice } from '@omni/shared'
+import type { AllowChoice } from '@harbor/shared'
 import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { removeAllowRule } from '@/lib/api'

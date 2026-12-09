@@ -1,4 +1,4 @@
-import type { ProductItem } from '@omni/shared'
+import type { ProductItem } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**

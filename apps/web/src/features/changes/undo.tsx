@@ -1,4 +1,4 @@
-import type { ChangeItem } from '@omni/shared'
+import type { ChangeItem } from '@harbor/shared'
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { ChevronRight } from 'lucide-react'

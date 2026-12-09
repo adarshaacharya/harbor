@@ -1,4 +1,4 @@
-import type { FollowUpStop, GoalEventItem, GoalKind, GoalStatus } from '@omni/shared'
+import type { FollowUpStop, GoalEventItem, GoalKind, GoalStatus } from '@harbor/shared'
 import { and, desc, eq } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { goalEvents, goals } from './schema.ts'

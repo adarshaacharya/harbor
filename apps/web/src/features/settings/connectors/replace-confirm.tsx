@@ -1,4 +1,4 @@
-import type { CatalogSourceItem } from '@omni/shared'
+import type { CatalogSourceItem } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import {

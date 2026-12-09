@@ -1,4 +1,4 @@
-import { formatMoney, type PurchaseOrderStatus, type PurchaseOrderView } from '@omni/shared'
+import { formatMoney, type PurchaseOrderStatus, type PurchaseOrderView } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'

@@ -1,4 +1,4 @@
-import type { AgentsKnows } from '@omni/shared'
+import type { AgentsKnows } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'

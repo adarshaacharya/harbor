@@ -1,4 +1,4 @@
-import { ORDER_STATUSES } from '@omni/shared'
+import { ORDER_STATUSES } from '@harbor/shared'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Orders } from '@/features/orders'

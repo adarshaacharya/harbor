@@ -1,5 +1,5 @@
-import { eq, getDb, learnings } from '@omni/db'
-import type { ApproveLearningBody, LearningTrial } from '@omni/shared'
+import { eq, getDb, learnings } from '@harbor/db'
+import type { ApproveLearningBody, LearningTrial } from '@harbor/shared'
 import type { TrialChange } from './playbooks.ts'
 import { chatUpTo, replyInTest, toolMocksFromTrace } from './replay.ts'
 

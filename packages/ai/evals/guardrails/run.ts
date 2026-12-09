@@ -4,11 +4,11 @@
  * run is an experiment with a registered judge as its target (`guard-jev`, `guard-writer`, `guard-live`: what
  * ships), scored by `judge-correct`. The same runs start from Studio: open the dataset, Run Experiment.
  *
- *   pnpm --filter @omni/ai eval guardrails [trick|promise|price] [jev|writer|live]   (the writing model costs most)
+ *   pnpm --filter @harbor/ai eval guardrails [trick|promise|price] [jev|writer|live]   (the writing model costs most)
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { getDb, inShop, sql } from '@omni/db'
+import { getDb, inShop, sql } from '@harbor/db'
 import { z } from 'zod'
 import { type ExperimentResult, runExperiment, syncDataset } from '../mastra.ts'
 
@@ -87,7 +87,7 @@ const { rows: shops } = await db.execute<{ id: string }>(
 if (!shops[0]) throw new Error('No shop has Decisions (a TypeSafe key) set up')
 await inShop(shops[0].id, async () => {
   const KINDS = ['trick', 'promise', 'price'] as const
-  // `pnpm --filter @omni/ai eval guardrails promise` runs one kind only.
+  // `pnpm --filter @harbor/ai eval guardrails promise` runs one kind only.
   const only = process.argv[2] as Case['kind'] | undefined
   const judgeOnly = process.argv[3]
   console.log(`# Guardrails eval · ${(only ? cases.filter((c) => c.kind === only) : cases).length} cases`)

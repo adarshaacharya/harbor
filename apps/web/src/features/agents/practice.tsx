@@ -1,4 +1,4 @@
-import { chatIssueLabel, PRACTICE_PERSONAS, type PracticePersonaId, type PracticeResult } from '@omni/shared'
+import { chatIssueLabel, PRACTICE_PERSONAS, type PracticePersonaId, type PracticeResult } from '@harbor/shared'
 import { useMutation } from '@tanstack/react-query'
 import { ChevronLeft, LoaderCircle, Play, UserRoundCheck } from 'lucide-react'
 import { useState } from 'react'

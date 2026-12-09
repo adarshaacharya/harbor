@@ -1,4 +1,4 @@
-import { GOAL_STATUSES } from '@omni/shared'
+import { GOAL_STATUSES } from '@harbor/shared'
 import { z } from 'zod'
 
 /** Which follow-up a run works on. The run's id is the goal's id; steps re-enter the shop from `shopId`. */

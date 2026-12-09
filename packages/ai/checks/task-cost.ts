@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
+import { aiSettings, aiUsage, clearAiSettingsCache, eq, getDb, inShop, sql } from '@harbor/db'
+import { log } from '@harbor/log'
 import { Agent } from '@mastra/core/agent'
 import { Mastra } from '@mastra/core/mastra'
 import { createTool } from '@mastra/core/tools'
 import { Observability } from '@mastra/observability'
-import { aiSettings, aiUsage, clearAiSettingsCache, eq, getDb, inShop, sql } from '@omni/db'
-import { log } from '@omni/log'
 import { MockLanguageModelV3 } from 'ai/test'
 import { z } from 'zod'
 import { TaskCostCap } from '../src/task-cost.ts'
@@ -16,7 +16,7 @@ import { AiUsageExporter } from '../src/usage.ts'
  * priced by an owner price set for this check, in the dev shop (put back afterwards). No real AI is called.
  * Writes what it saw to task-cost.report.json.
  *
- *   pnpm --filter @omni/ai check:task-cost
+ *   pnpm --filter @harbor/ai check:task-cost
  */
 const PROVIDER = 'check'
 const MODEL = 'looping-model'

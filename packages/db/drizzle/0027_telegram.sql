@@ -40,6 +40,6 @@ CREATE INDEX "assistant_turns_user_idx" ON "assistant_turns" USING btree ("user_
 CREATE UNIQUE INDEX "telegram_links_user_uq" ON "telegram_links" USING btree ("shop_id","user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "telegram_links_chat_uq" ON "telegram_links" USING btree ("shop_id","chat_id") WHERE "telegram_links"."chat_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "telegram_links_code_uq" ON "telegram_links" USING btree ("code") WHERE "telegram_links"."code" is not null;--> statement-breakpoint
-SELECT omni_scope_to_shop('telegram_bots');--> statement-breakpoint
-SELECT omni_scope_to_shop('telegram_links');--> statement-breakpoint
-SELECT omni_scope_to_shop('assistant_turns');
+SELECT harbor_scope_to_shop('telegram_bots');--> statement-breakpoint
+SELECT harbor_scope_to_shop('telegram_links');--> statement-breakpoint
+SELECT harbor_scope_to_shop('assistant_turns');

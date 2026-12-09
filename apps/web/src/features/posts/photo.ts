@@ -1,4 +1,4 @@
-import { INSTAGRAM_RATIO } from '@omni/shared'
+import { INSTAGRAM_RATIO } from '@harbor/shared'
 
 /** Instagram's widest photo width; Facebook takes the same file. */
 const MAX_WIDTH = 1440

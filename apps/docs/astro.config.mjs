@@ -9,12 +9,12 @@ export default defineConfig({
   image: { service: passthroughImageService() },
   integrations: [
     starlight({
-      title: 'Omnichannel',
+      title: 'Harbor',
       description: 'An open-source shop inbox where an AI sells and supports, run on your own server.',
       logo: { src: './src/assets/logo.svg' },
       customCss: ['@fontsource-variable/geist', '@fontsource-variable/geist-mono', './src/styles/theme.css'],
-      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/adarshaacharya/omnichannel' }],
-      editLink: { baseUrl: 'https://github.com/adarshaacharya/omnichannel/edit/main/apps/docs/' },
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/adarshaacharya/harbor' }],
+      editLink: { baseUrl: 'https://github.com/adarshaacharya/harbor/edit/main/apps/docs/' },
       plugins: [
         starlightImageZoom(),
         starlightLinksValidator(),

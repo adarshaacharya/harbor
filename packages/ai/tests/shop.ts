@@ -1,4 +1,4 @@
-import { forgetTemporaryItems, getDb, inShop, sql } from '@omni/db'
+import { forgetTemporaryItems, getDb, inShop, sql } from '@harbor/db'
 
 /** The dev database's shop with an AI model set up, else its first shop. */
 export async function devShopId() {

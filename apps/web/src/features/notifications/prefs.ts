@@ -5,7 +5,7 @@ export type MessageAlerts = 'needs-me' | 'all' | 'none'
 /** `push`: this browser is subscribed to push, which then shows bell items instead of in-page pop-ups. */
 export type NotificationPrefs = { sound: boolean; desktop: boolean; messages: MessageAlerts; push: boolean }
 
-const KEY = 'omni:notifications'
+const KEY = 'harbor:notifications'
 const DEFAULTS: NotificationPrefs = { sound: true, desktop: true, messages: 'needs-me', push: false }
 const listeners = new Set<() => void>()
 let cached: NotificationPrefs | undefined

@@ -1,5 +1,5 @@
 {
-  "name": "@omni/standalone",
+  "name": "@harbor/standalone",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,10 +10,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@omni/ai": "workspace:*",
-    "@omni/db": "workspace:*",
-    "@omni/server": "workspace:*",
-    "@omni/worker": "workspace:*"
+    "@harbor/ai": "workspace:*",
+    "@harbor/db": "workspace:*",
+    "@harbor/server": "workspace:*",
+    "@harbor/worker": "workspace:*"
   },
   "devDependencies": {
     "tsup": "^9.0.0",

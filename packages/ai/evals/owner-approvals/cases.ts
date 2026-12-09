@@ -4,7 +4,7 @@
  * connections, agent-memory, posts).
  */
 
-import { getDb, sql } from '@omni/db'
+import { getDb, sql } from '@harbor/db'
 import { agentNote } from '../../src/index.ts'
 import type { EvalCase } from '../mastra.ts'
 import { type Expect, escapeRe, type Scenario, type Step } from './expect.ts'

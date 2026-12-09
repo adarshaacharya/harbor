@@ -1,6 +1,6 @@
+import { createChatLink, type Db, deleteChatLink, inboxes, linkMessage, listChatLinks } from '@harbor/db'
+import { type ChatLinkItem, chatLinkBody, standardPhone } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
-import { createChatLink, type Db, deleteChatLink, inboxes, linkMessage, listChatLinks } from '@omni/db'
-import { type ChatLinkItem, chatLinkBody, standardPhone } from '@omni/shared'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

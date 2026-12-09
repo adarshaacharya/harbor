@@ -1,0 +1,24 @@
+---
+import Eyebrow from './Eyebrow.astro'
+import Icon from './Icon.astro'
+
+const faq = [
+  ['What does Harbor cost?', 'Harbor is free. Your AI provider bills you for what the AI uses, and you set a monthly limit for each shop.'],
+  ['Will the agents reply without me?', 'Only where you allow. Each channel can be off, write drafts for you, or answer on its own. Money always waits for your OK.'],
+  ['Which AI models can I use?', 'Any. Low-cost open models through OpenRouter or DeepSeek, or the newest ones from Anthropic, Google and OpenAI. You choose the cost and the quality.'],
+  ['Where is my shop’s data?', 'On your server. Nothing is sent to us.'],
+  ['Does Harbor have an MCP server?', 'Yes. Connect Claude, ChatGPT or any MCP app to your shop, then check sales, look up orders or update stock from there. Changes wait for your OK.'],
+  ['Can someone set it up for me?', 'Yes, for a fee: setup, changes for your shop and support. Write to <a href="mailto:hi@adarsha.dev">hi@adarsha.dev</a>. The software stays free either way.'],
+]
+---
+<section class="faq-sec" id="faq" aria-labelledby="faq-h">
+  <div class="wrap">
+    <div class="head">
+      <Eyebrow label="Questions" />
+      <h2 id="faq-h">Questions, <em>answered.</em></h2>
+    </div>
+    <div class="faq">
+      {faq.map(([q, a]) => <details><summary>{q}<Icon name="arrow-right" size={16} /></summary><p set:html={a} /></details>)}
+    </div>
+  </div>
+</section>

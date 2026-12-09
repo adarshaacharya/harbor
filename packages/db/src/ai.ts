@@ -1,4 +1,4 @@
-import { type KnowledgeVersion, ONE_KEY_GATEWAYS } from '@omni/shared'
+import { type KnowledgeVersion, ONE_KEY_GATEWAYS } from '@harbor/shared'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { inForceSql, knowledgeInForce } from './ends.ts'
 import type { Db } from './index.ts'

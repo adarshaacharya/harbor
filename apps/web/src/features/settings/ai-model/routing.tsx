@@ -1,4 +1,4 @@
-import { type AiRouting, type AiSettings, type AiThinking, THINKING_PROVIDERS } from '@omni/shared'
+import { type AiRouting, type AiSettings, type AiThinking, THINKING_PROVIDERS } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'

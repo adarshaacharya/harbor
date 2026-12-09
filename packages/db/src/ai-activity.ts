@@ -1,5 +1,5 @@
-import { log } from '@omni/log'
-import type { AiActivityData, AiActivityKind } from '@omni/shared'
+import { log } from '@harbor/log'
+import type { AiActivityData, AiActivityKind } from '@harbor/shared'
 import type { Db } from './index.ts'
 import { aiActivity } from './schema.ts'
 

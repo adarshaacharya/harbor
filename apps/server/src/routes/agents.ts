@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   addAgentTests,
   addRoutineFromTemplate,
@@ -20,7 +19,7 @@ import {
   readRules,
   SkillFileError,
   testsMeetGoLive,
-} from '@omni/ai'
+} from '@harbor/ai'
 import {
   type AgentRow,
   agentSpend,
@@ -49,8 +48,8 @@ import {
   stopAgentTrial,
   TrialError,
   useAgentTrial,
-} from '@omni/db'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { log } from '@harbor/log'
 import {
   type AgentActivityItem,
   type AgentActivityPage,
@@ -83,7 +82,8 @@ import {
   startTrialBody,
   updateAgentBody,
   updateTrialBody,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { type Context, Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'

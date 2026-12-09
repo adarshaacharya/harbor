@@ -2,11 +2,11 @@
  * Checks reading phone numbers the way customers type them, for shops in different countries: the standard form,
  * which numbers are refused, and matching the same phone written two ways (including numbers saved before).
  *
- *   pnpm --filter @omni/db check:phone
+ *   pnpm --filter @harbor/db check:phone
  */
 
-import { log } from '@omni/log'
-import { phoneProblem, samePhone, standardPhone } from '@omni/shared'
+import { log } from '@harbor/log'
+import { phoneProblem, samePhone, standardPhone } from '@harbor/shared'
 
 let passed = 0
 let total = 0

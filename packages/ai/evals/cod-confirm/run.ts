@@ -7,9 +7,9 @@
  * orders" skill), though the order is under the advance's minimum; one whose parcels arrived is not. Scored by `cod-right` from what the database holds afterwards (the order, the goal, the
  * routine's runs). Made-up customers in the dev shop, removed afterwards; nothing is sent (the send queue is a no-op).
  *
- *   pnpm --filter @omni/ai eval cod-confirm [case-id…]
+ *   pnpm --filter @harbor/ai eval cod-confirm [case-id…]
  */
-import { createScorer } from '@mastra/core/evals'
+
 import {
   and,
   approvals,
@@ -29,8 +29,9 @@ import {
   shopEvents,
   sql,
   workspaceSettings,
-} from '@omni/db'
-import { countryPack } from '@omni/shared'
+} from '@harbor/db'
+import { countryPack } from '@harbor/shared'
+import { createScorer } from '@mastra/core/evals'
 import { beginFollowUp, followUpsOnEvent, generateReply, getMastra, wakeFollowUp } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { ROUTINE_TEMPLATES } from '../../src/routines/templates.ts'

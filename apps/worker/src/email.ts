@@ -1,8 +1,8 @@
-import { type EmailAccount, fetchNewEmails } from '@omni/channels'
-import { and, type Db, decryptSecret, eq, inboxes, webhookEvents } from '@omni/db'
-import { log } from '@omni/log'
-import { type Attachment, type EmailInboxConfig, type InboundWebhookJob, QUEUES } from '@omni/shared'
-import { saveUpload } from '@omni/storage'
+import { type EmailAccount, fetchNewEmails } from '@harbor/channels'
+import { and, type Db, decryptSecret, eq, inboxes, webhookEvents } from '@harbor/db'
+import { log } from '@harbor/log'
+import { type Attachment, type EmailInboxConfig, type InboundWebhookJob, QUEUES } from '@harbor/shared'
+import { saveUpload } from '@harbor/storage'
 import type { PgBoss } from 'pg-boss'
 
 const POLL_MS = 60_000

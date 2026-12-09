@@ -1,4 +1,4 @@
-import type { PriceSuggestion } from '@omni/shared'
+import type { PriceSuggestion } from '@harbor/shared'
 import { and, desc, eq } from 'drizzle-orm'
 import { syncedVariantIds } from './catalog.ts'
 import { makeChanges } from './changes.ts'

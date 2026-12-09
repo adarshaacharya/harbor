@@ -1,4 +1,4 @@
-import { type ChatLinkItem, chatLinkBody, formatMoney } from '@omni/shared'
+import { type ChatLinkItem, chatLinkBody, formatMoney } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Copy, Link2, Plus, QrCode, Trash2 } from 'lucide-react'

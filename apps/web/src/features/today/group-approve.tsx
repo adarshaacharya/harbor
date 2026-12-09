@@ -1,4 +1,4 @@
-import { formatMoney, groupable, type TodayItem, type TodayKind } from '@omni/shared'
+import { formatMoney, groupable, type TodayItem, type TodayKind } from '@harbor/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { Clock } from 'lucide-react'
 import { useState } from 'react'

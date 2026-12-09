@@ -1,4 +1,4 @@
-import { type AgentSummary, describeTrigger, type RoutineItem } from '@omni/shared'
+import { type AgentSummary, describeTrigger, type RoutineItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ChevronDown, Lock, MessageSquareText, Plus, Send } from 'lucide-react'

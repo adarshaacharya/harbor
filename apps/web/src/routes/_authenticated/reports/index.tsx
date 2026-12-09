@@ -1,4 +1,4 @@
-import { REPORT_RANGES } from '@omni/shared'
+import { REPORT_RANGES } from '@harbor/shared'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Reports } from '@/features/reports'

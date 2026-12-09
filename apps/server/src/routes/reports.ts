@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator'
-import { adReport, type Db, linkReport, ratingsLately, sql, workspaceSettings } from '@omni/db'
+import { adReport, type Db, linkReport, ratingsLately, sql, workspaceSettings } from '@harbor/db'
 import {
   type AiResults,
   type Channel,
@@ -8,7 +7,8 @@ import {
   type ReportData,
   type ReportSummary,
   reportQuery,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

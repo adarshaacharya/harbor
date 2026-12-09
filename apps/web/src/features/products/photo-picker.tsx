@@ -1,4 +1,4 @@
-import { MAX_PRODUCT_IMAGES, MAX_UPLOAD_BYTES, UPLOAD_TYPES } from '@omni/shared'
+import { MAX_PRODUCT_IMAGES, MAX_UPLOAD_BYTES, UPLOAD_TYPES } from '@harbor/shared'
 import { ImagePlus, Star, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'

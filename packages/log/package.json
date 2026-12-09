@@ -1,5 +1,5 @@
 {
-  "name": "@omni/log",
+  "name": "@harbor/log",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,6 +11,6 @@
   },
   "dependencies": {
     "@mastra/loggers": "1.3.12",
-    "@omni/env": "workspace:*"
+    "@harbor/env": "workspace:*"
   }
 }

@@ -1,4 +1,4 @@
-import { attachmentLabel, CHANNELS, type ConversationListItem } from '@omni/shared'
+import { attachmentLabel, CHANNELS, type ConversationListItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link, Outlet, useNavigate, useParams } from '@tanstack/react-router'
 import { Bot, Check, Flag, Image, Inbox, ListFilter, MessagesSquare, SearchIcon, UserRound, X } from 'lucide-react'

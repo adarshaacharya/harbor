@@ -1,4 +1,4 @@
-import { type CustomerInsights, DEFAULT_SEGMENT_RULES, type SegmentRules } from '@omni/shared'
+import { type CustomerInsights, DEFAULT_SEGMENT_RULES, type SegmentRules } from '@harbor/shared'
 import { eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { customerInsights, workspaceSettings } from './schema.ts'

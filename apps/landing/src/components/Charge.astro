@@ -1,0 +1,55 @@
+---
+// The owner stays in charge: what waits for them, and the rules the code keeps (docs: team/approvals.md, run/money.md).
+import Eyebrow from './Eyebrow.astro'
+import Icon from './Icon.astro'
+
+const points = [
+  { icon: 'hand', name: 'It asks first', line: 'Choose what waits for you, for each channel and each job.' },
+  { icon: 'banknote', name: 'Money always waits', line: 'Refunds and payouts need your OK, every time.' },
+  { icon: 'pause', name: 'Silence means no', line: 'If you don’t answer, nothing happens.' },
+  { icon: 'coins', name: 'A budget per agent', line: 'It stops at your monthly limit.' },
+  { icon: 'list-checks', name: 'Every step on record', line: 'Read what it did and why it said it.' },
+]
+---
+<section class="charge" id="control" aria-labelledby="charge-h">
+  <div class="wrap">
+    <div class="head">
+      <Eyebrow label="Control" />
+      <h2 id="charge-h">It works on its own. <em>You keep the keys.</em></h2>
+    </div>
+    <div class="charge-grid">
+      <div class="asks" data-visual>
+        <span class="k">Waiting for you</span>
+        <div class="ask">
+          <span class="tag tag--wait">Money</span>
+          <div><b>Refund $48 to Sofia Rossi</b><small>Order #4821 · arrived torn · Returns, step 4</small></div>
+          <div class="acts" data-ask><button type="button" data-say="Approved">Approve</button><button type="button" data-say="Declined">Decline</button></div>
+        </div>
+        <div class="ask">
+          <span class="tag tag--wait">Stock</span>
+          <div><b>Order 24 denim jackets</b><small>Northside Denim · $744</small></div>
+          <div class="acts" data-ask><button type="button" data-say="Approved">Approve</button><button type="button" data-say="Declined">Decline</button></div>
+        </div>
+        <p class="silence">If you don't answer, the answer is no.</p>
+      </div>
+      <ul class="charge-points">
+        {points.map((p) => <li><span class="f-ic"><Icon name={p.icon} size={16} /></span><b>{p.name}</b><p>{p.line}</p></li>)}
+        <li class="charge-more"><a href="/safety">Safety and control<Icon name="arrow-right" size={14} /></a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<script>
+  // The asks answer when clicked, so the owner's side can be tried here.
+  document.querySelectorAll<HTMLElement>('[data-ask]').forEach((acts) => {
+    acts.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-say]')
+      if (!b) return
+      const done = document.createElement('span')
+      done.className = b.dataset.say === 'Approved' ? 'tag tag--ok' : 'tag'
+      done.textContent = b.dataset.say!
+      acts.replaceChildren(done)
+    })
+  })
+</script>

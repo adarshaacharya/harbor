@@ -1,4 +1,4 @@
-import { brandAccent } from '@omni/shared'
+import { brandAccent } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { workspaceQuery } from '@/lib/api'
 

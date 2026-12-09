@@ -1,5 +1,5 @@
+import { getAiSettingsCached, getDb } from '@harbor/db'
 import { RequestContext } from '@mastra/core/request-context'
-import { getAiSettingsCached, getDb } from '@omni/db'
 import { z } from 'zod'
 import { getMastra } from '../index.ts'
 import { THINKING } from '../model.ts'

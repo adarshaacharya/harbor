@@ -1,4 +1,4 @@
-import { formatMoney, type GoalItem } from '@omni/shared'
+import { formatMoney, type GoalItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { toast } from 'sonner'

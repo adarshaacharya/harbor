@@ -1,4 +1,4 @@
-import { customerThemes, type Db, eq, getDb, sql } from '@omni/db'
+import { customerThemes, type Db, eq, getDb, sql } from '@harbor/db'
 import { z } from 'zod'
 import { helper } from './copilot.ts'
 

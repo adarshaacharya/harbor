@@ -1,10 +1,10 @@
 ---
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
 // Open source: the licence, the code, the AI models and how to contribute. Facts from LICENSE, the README
 // and the docs (apps/docs/.../developers/*.md, team/ai-models.md, start/what-it-is.md).
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
-import Brand from '../components/Brand.astro'
-import Icon from '../components/Icon.astro'
 import Base from '../layouts/Base.astro'
 import { site } from '../site'
 import '../styles/product.css'
@@ -44,7 +44,7 @@ const rules = [
   'Plain Node and Postgres',
 ]
 ---
-<Base title="Open source · Moss" description="Moss is free and open source under the AGPL: one edition with every feature. Read the code, run it yourself, change it.">
+<Base title="Open source · Harbor" description="Harbor is free and open source under the AGPL: one edition with every feature. Read the code, run it yourself, change it.">
   <PageHero label="Open source" lead="One edition with every feature, under the AGPL. Read the code, run it on your own server and change it." more={{ label: 'View on GitHub', href: site.github }}>
     <span slot="title">Open source,<br /><em>every line of it</em></span>
 
@@ -66,7 +66,7 @@ const rules = [
     </div>
   </PageHero>
 
-  <Feature id="licence" n={1} label="Licence" layout="split"
+  <Feature id="licence" label="Licence" layout="split"
     points={[
       { icon: 'layout-grid', name: 'One edition', line: 'Every feature is in it. No paid tiers and no enterprise edition.' },
       { icon: 'handshake', name: 'Changes stay open', line: 'A changed version served to others shares its code under the same licence.' },
@@ -90,7 +90,7 @@ const rules = [
     </div>
   </Feature>
 
-  <Feature id="models" n={2} label="AI models"
+  <Feature id="models" label="AI models"
     points={[
       { icon: 'key-round', name: 'One key, or one per job', line: 'A gateway like OpenRouter, or your own OpenAI, Gemini, DeepSeek, Anthropic or Groq keys.' },
       { icon: 'gauge', name: 'A model per agent', line: 'A cheaper one for routines, the best one for customers.' },
@@ -125,7 +125,7 @@ const rules = [
     </div>
   </Feature>
 
-  <Feature id="install" n={3} label="Install" layout="split" flip tone="sunk"
+  <Feature id="install" label="Install" layout="split" flip tone="sunk"
     points={[
       { icon: 'eye', name: 'Read it first', line: 'The script is short and plain. Read it before you run it.' },
       { icon: 'refresh-cw', name: 'Safe to run again', line: 'It keeps your data and settings.' },
@@ -143,14 +143,14 @@ const rules = [
 account with you@example.com.</pre>
         <span class="os-sep">To change the code</span>
         <pre class="os-dev"><span class="os-ps">$</span> git clone {site.github}.git
-<span class="os-ps">$</span> cd omnichannel && pnpm install
+<span class="os-ps">$</span> cd harbor && pnpm install
 <span class="os-ps">$</span> pnpm bootstrap && pnpm dev</pre>
       </div>
       <a class="os-link os-term-foot" href="/self-host">Self-host guide<Icon name="arrow-right" size={14} /></a>
     </div>
   </Feature>
 
-  <Feature id="contribute" n={4} label="Contribute"
+  <Feature id="contribute" label="Contribute"
     points={[
       { icon: 'git-pull-request', name: 'A fix? Open a pull request', line: 'A feature? Open an issue first, so it fits before you build it.' },
       { icon: 'book-open', name: 'Read AGENTS.md', line: 'It’s short, and it’s how the project decides things.' },
@@ -164,8 +164,8 @@ account with you@example.com.</pre>
         <ul class="os-checks">
           <li><Icon name="check" size={14} /><code>pnpm typecheck</code></li>
           <li><Icon name="check" size={14} /><code>pnpm lint</code></li>
-          <li><Icon name="check" size={14} /><code>pnpm --filter @omni/ai test</code></li>
-          <li><Icon name="check" size={14} /><code>pnpm --filter @omni/ai eval product-finder</code></li>
+          <li><Icon name="check" size={14} /><code>pnpm --filter @harbor/ai test</code></li>
+          <li><Icon name="check" size={14} /><code>pnpm --filter @harbor/ai eval product-finder</code></li>
         </ul>
         <div class="os-links">
           <a class="os-link" href={doc('developers/contributing.md')}>Contributing guide<Icon name="arrow-right" size={14} /></a>

@@ -1,5 +1,5 @@
-import { type Db, gt, inShop, insightsComputedAt, orders, organizations, recomputeInsights } from '@omni/db'
-import { log } from '@omni/log'
+import { type Db, gt, inShop, insightsComputedAt, orders, organizations, recomputeInsights } from '@harbor/db'
+import { log } from '@harbor/log'
 
 const CHECK_MS = 5 * 60_000
 /** Insights are redone at least this often, since stages move with time (a customer becomes at risk). */

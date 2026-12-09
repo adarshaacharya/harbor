@@ -1,4 +1,4 @@
-import type { GoalEventItem } from '@omni/shared'
+import type { GoalEventItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'

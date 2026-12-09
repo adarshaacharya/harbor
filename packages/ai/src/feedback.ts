@@ -1,4 +1,4 @@
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 
 /**
  * A teammate's judgement of something the AI did, kept as Mastra feedback on that run's trace, next to its scores:

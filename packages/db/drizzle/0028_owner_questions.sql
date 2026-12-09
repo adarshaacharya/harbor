@@ -15,4 +15,4 @@ ALTER TABLE "owner_questions" ADD CONSTRAINT "owner_questions_shop_id_organizati
 ALTER TABLE "owner_questions" ADD CONSTRAINT "owner_questions_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "public"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "owner_questions" ADD CONSTRAINT "owner_questions_answered_by_user_id_users_id_fk" FOREIGN KEY ("answered_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "owner_questions_conversation_idx" ON "owner_questions" USING btree ("conversation_id","status");--> statement-breakpoint
-SELECT omni_scope_to_shop('owner_questions');
+SELECT harbor_scope_to_shop('owner_questions');

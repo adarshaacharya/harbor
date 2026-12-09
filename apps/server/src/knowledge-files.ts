@@ -1,4 +1,4 @@
-import { type Db, knowledgeSources, rebuildChunks } from '@omni/db'
+import { type Db, knowledgeSources, rebuildChunks } from '@harbor/db'
 import { extractText, getDocumentProxy } from 'unpdf'
 
 export const MAX_CONTENT_CHARS = 200_000

@@ -5,10 +5,11 @@
  * (`wakeFollowUp`), so the gates, the sales AI's turn and the goal's ending all run for real. Scored by `nudge-right`.
  * Made-up customers in the dev shop, removed afterwards; nothing is sent (the send queue is a no-op).
  *
- *   pnpm --filter @omni/ai eval nudges [case-id…]
+ *   pnpm --filter @harbor/ai eval nudges [case-id…]
  */
+
+import { and, eq, goals, gte, inboxes, inShop, messages, workspaceSettings } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { and, eq, goals, gte, inboxes, inShop, messages, workspaceSettings } from '@omni/db'
 import { beginFollowUp, getMastra, wakeFollowUp } from '../../src/index.ts'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'

@@ -1,4 +1,4 @@
-import { MAX_COMPARE_PRODUCTS } from '@omni/shared'
+import { MAX_COMPARE_PRODUCTS } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronDown } from 'lucide-react'
 import { useState } from 'react'

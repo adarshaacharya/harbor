@@ -1,4 +1,4 @@
-import { newAgentForm } from '@omni/shared'
+import { newAgentForm } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'

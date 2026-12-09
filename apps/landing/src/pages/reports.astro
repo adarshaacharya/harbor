@@ -3,9 +3,9 @@
 // on-your-phone.md, connect/claude-and-chatgpt.md); the shop is the same sample shop as the home page
 // (Linden & Thread), so names and numbers agree across the site.
 import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
-import Icon from '../components/Icon.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
 import '../styles/pages/reports.css'
@@ -62,7 +62,7 @@ const people = [
   { name: 'Olivia Brown', ini: 'OB', stage: 'Window shopper', tone: '', spent: '$0', last: '3d' },
 ]
 ---
-<Base title="Reports · Moss" description="One page each morning, honest numbers on what the AI did, targets with a plan, and your shop answering questions in plain words, from the app, Telegram, Claude or ChatGPT.">
+<Base title="Reports · Harbor" description="One page each morning, honest numbers on what the AI did, targets with a plan, and your shop answering questions in plain words, from the app, Telegram, Claude or ChatGPT.">
   <PageHero label="Reports" lead="Open Today each morning: what sold, what waits for you, riskiest first. Ask for any other number in plain words." more={{ label: 'See how it works', href: '#reports' }}>
     <span slot="title">What sold, and<br /><em>what needs you</em></span>
 
@@ -96,7 +96,7 @@ const people = [
     </div>
   </PageHero>
 
-  <Feature id="reports" n={1} label="Reports"
+  <Feature id="reports" label="Reports"
     points={[
       { icon: 'chart-column', name: 'Overview', line: 'Chats, first reply, sales, your team, and the busiest hours to have someone at the desk.' },
       { icon: 'bot', name: 'AI results', line: 'The honest scorecard: solved with no person, orders it took, rated helpful, flagged.' },
@@ -131,7 +131,7 @@ const people = [
     </div>
   </Feature>
 
-  <Feature id="targets" n={2} label="Targets" layout="split"
+  <Feature id="targets" label="Targets" layout="split"
     points={[
       { icon: 'target', name: 'Filled from real orders', line: 'Sales, orders or past buyers back, with a mark for where an even pace puts you today.' },
       { icon: 'lightbulb', name: 'Draft a plan', line: 'It looks at your last 60 days, customers, stock and codes, then proposes steps.' },
@@ -157,7 +157,7 @@ const people = [
     </div>
   </Feature>
 
-  <Feature id="ask" n={3} label="Ask" layout="split" flip
+  <Feature id="ask" label="Ask" layout="split" flip
     points={[
       { icon: 'file-text', name: 'Files on request', line: '“Chart my sales by category.” “Export orders to Excel for my accountant.”' },
       { icon: 'paperclip', name: 'Bring your files', line: 'Attach a supplier’s Excel, a CSV or a PDF. “Compare these prices with mine.”' },
@@ -182,7 +182,7 @@ const people = [
     </div>
   </Feature>
 
-  <Feature id="anywhere" n={4} label="Anywhere" tone="sunk"
+  <Feature id="anywhere" label="Anywhere" tone="sunk"
     points={[
       { icon: 'send', name: 'On Telegram', line: 'Chat with the Operations agent. Cards and plans come with Approve buttons.' },
       { icon: 'plug', name: 'In Claude or ChatGPT', line: 'Connect once through our MCP server, then ask from that app. Gemini works too.' },
@@ -225,7 +225,7 @@ const people = [
     </div>
   </Feature>
 
-  <Feature id="customers" n={5} label="Customers" layout="split"
+  <Feature id="customers" label="Customers" layout="split"
     points={[
       { icon: 'users', name: 'Groups that sort themselves', line: 'VIP, regular, at risk, lapsed and more. The numbers behind them are yours to change.' },
       { icon: 'user-round', name: 'Profiles the AI fills', line: 'Sizes, preferences and notes from the chat, so a regular never says it twice.' },

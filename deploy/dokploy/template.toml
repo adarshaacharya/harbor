@@ -5,7 +5,7 @@ encryption_key = "${base64:32}"
 db_password = "${password:32}"
 
 [[config.domains]]
-serviceName = "omnichannel"
+serviceName = "harbor"
 port = 3000
 host = "${main_domain}"
 

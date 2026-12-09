@@ -1,10 +1,6 @@
 ---
-// A section's small numbered label with a 3x3 pixel mark (Twenty-style); the lit pixels differ by number.
-interface Props { n?: number; label: string }
-const { n, label } = Astro.props
-const lit = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => ((i * 7 + (n ?? 4) * 5) % 9) < 5)
+// A section's small label: a quiet tag above the headline.
+interface Props { label: string }
+const { label } = Astro.props
 ---
-<p class="eyebrow">
-  <span class="px" aria-hidden="true">{lit.map((on) => <i class={on ? 'on' : undefined}></i>)}</span>
-  {n !== undefined && <span class="eyebrow-n">{String(n).padStart(2, '0')}</span>}{label}
-</p>
+<p class="eyebrow">{label}</p>

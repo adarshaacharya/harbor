@@ -1,4 +1,4 @@
-import { type ApprovalCard, type ConnectorItem, declinedBecause, MONEY_ALLOW_ACTIONS } from '@omni/shared'
+import { type ApprovalCard, type ConnectorItem, declinedBecause, MONEY_ALLOW_ACTIONS } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UIMessage } from 'ai'
 import { toast } from 'sonner'

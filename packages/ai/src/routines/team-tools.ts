@@ -1,4 +1,3 @@
-import { createTool } from '@mastra/core/tools'
 import {
   and,
   autoAssign,
@@ -13,8 +12,9 @@ import {
   sql,
   users,
   vectorLiteral,
-} from '@omni/db'
-import type { RoutineRunItem } from '@omni/shared'
+} from '@harbor/db'
+import type { RoutineRunItem } from '@harbor/shared'
+import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
 import { embedQuery } from '../embeddings.ts'
 import { beginFollowUp } from '../follow-ups/run.ts'

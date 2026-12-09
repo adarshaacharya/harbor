@@ -1,16 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { Agent } from '@mastra/core/agent'
-import { createDurableAgent } from '@mastra/core/agent/durable'
-import type { AgentBackgroundConfig } from '@mastra/core/background-tasks'
-import { FileUploadProcessor, TokenLimiterProcessor, ToolSearchProcessor } from '@mastra/core/processors'
-import type { RequestContext } from '@mastra/core/request-context'
-import { TaskSignalProvider } from '@mastra/core/signals'
-import { askUserTool, createCodeMode, createTool, submitPlanTool, type Tool } from '@mastra/core/tools'
-import { QuickJsCodeModeTransport } from '@mastra/quickjs'
-import { activeStore } from '@omni/connectors'
-import { CourierError } from '@omni/couriers'
-import { type CourierRecord, courierRecord, recordFacts, recordLine } from '@omni/couriers/record'
-import { bookDelivery, deliveryFor, enabledCourier, enabledCouriers, quoteDelivery } from '@omni/couriers/service'
+import { activeStore } from '@harbor/connectors'
+import { CourierError } from '@harbor/couriers'
+import { type CourierRecord, courierRecord, recordFacts, recordLine } from '@harbor/couriers/record'
+import { bookDelivery, deliveryFor, enabledCourier, enabledCouriers, quoteDelivery } from '@harbor/couriers/service'
 import {
   type AgentRow,
   aiSettings,
@@ -54,8 +46,8 @@ import {
   sql,
   syncedVariantIds,
   undoChanges,
-} from '@omni/db'
-import { countryPackFor } from '@omni/payments'
+} from '@harbor/db'
+import { countryPackFor } from '@harbor/payments'
 import {
   type ApprovalCard,
   type AskRisk,
@@ -73,9 +65,17 @@ import {
   shopPageLink,
   templatesFor,
   UPLOAD_PATH,
-} from '@omni/shared'
-import { type Action, defineAbilityFor, type Subject } from '@omni/shared/ability'
-import { MAX_ASSISTANT_FILE, saveUpload, sniffImage } from '@omni/storage'
+} from '@harbor/shared'
+import { type Action, defineAbilityFor, type Subject } from '@harbor/shared/ability'
+import { MAX_ASSISTANT_FILE, saveUpload, sniffImage } from '@harbor/storage'
+import { Agent } from '@mastra/core/agent'
+import { createDurableAgent } from '@mastra/core/agent/durable'
+import type { AgentBackgroundConfig } from '@mastra/core/background-tasks'
+import { FileUploadProcessor, TokenLimiterProcessor, ToolSearchProcessor } from '@mastra/core/processors'
+import type { RequestContext } from '@mastra/core/request-context'
+import { TaskSignalProvider } from '@mastra/core/signals'
+import { askUserTool, createCodeMode, createTool, submitPlanTool, type Tool } from '@mastra/core/tools'
+import { QuickJsCodeModeTransport } from '@mastra/quickjs'
 import { z } from 'zod'
 import { AGENT_MEMORY_RULES, assistantMemory } from '../agent-memory.ts'
 import { type ChangeCheck, type ChangeTool, changeTool, isChangeTool } from '../change-tool.ts'

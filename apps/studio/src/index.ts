@@ -13,13 +13,13 @@ import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { getMastra, setJobQueue } from '@harbor/ai'
+import { and, contacts, conversations, eq, getDb, inboxes, inShop, sql } from '@harbor/db'
+import { env } from '@harbor/env'
+import { log } from '@harbor/log'
 import { serve } from '@hono/node-server'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { MastraServer } from '@mastra/hono'
-import { getMastra, setJobQueue } from '@omni/ai'
-import { and, contacts, conversations, eq, getDb, inboxes, inShop, sql } from '@omni/db'
-import { env } from '@omni/env'
-import { log } from '@omni/log'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
@@ -89,7 +89,7 @@ async function presetsFile() {
       : {}),
     ...(chat ? { 'Test customer': { ...chat, channel: 'whatsapp', withMemory: true, test: true } } : {}),
   }
-  const file = join(tmpdir(), 'omni-studio-presets.json')
+  const file = join(tmpdir(), 'harbor-studio-presets.json')
   writeFileSync(file, JSON.stringify(presets, null, 2))
   return file
 }

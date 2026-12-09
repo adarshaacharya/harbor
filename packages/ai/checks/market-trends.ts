@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
-import { eq, getDb, getMarketReport, inShop, marketReports, notifications, sql } from '@omni/db'
-import { log } from '@omni/log'
+import { eq, getDb, getMarketReport, inShop, marketReports, notifications, sql } from '@harbor/db'
+import { log } from '@harbor/log'
 import { MockLanguageModelV3 } from 'ai/test'
 import {
   answerMarketPlan,
@@ -23,7 +23,7 @@ import {
  *   - every step's progress is saved, and the report ends ready.
  * Writes market-trends.report.json. The report and its bell items are removed afterwards.
  *
- *   pnpm --filter @omni/ai check:market-trends
+ *   pnpm --filter @harbor/ai check:market-trends
  */
 
 const PAGES: Record<string, string> = {

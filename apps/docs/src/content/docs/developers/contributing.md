@@ -38,7 +38,7 @@ These hold everywhere. A change that breaks one won't be merged.
 ```bash
 pnpm typecheck
 pnpm lint
-pnpm --filter @omni/ai test
+pnpm --filter @harbor/ai test
 ```
 
 All three must pass. The tests never call an AI: requests to AI providers are blocked.
@@ -48,16 +48,16 @@ All three must pass. The tests never call an AI: requests to AI providers are bl
 A change to a prompt or to AI behaviour comes with an eval case and a run. Evals measure the AI against real cases, call real models and cost money, so run the narrowest one.
 
 ```bash
-pnpm --filter @omni/ai eval sales-replies policies-delivery-inside
+pnpm --filter @harbor/ai eval sales-replies policies-delivery-inside
 ```
 
 Any folder in `packages/ai/evals` is an eval. `pnpm studio` opens Mastra Studio (`http://localhost:4100`) to compare runs, scores and traces.
 
-`pnpm --filter @omni/sandbox test:attacks` checks the sandbox lockdown, for changes near it.
+`pnpm --filter @harbor/sandbox test:attacks` checks the sandbox lockdown, for changes near it.
 
 ## Database changes
 
-Change `packages/db/src/schema.ts`, run `pnpm db:generate`, and read the SQL it wrote. A new shop table ends its migration with `SELECT omni_scope_to_shop('<table>')`. New enum values use `ADD VALUE IF NOT EXISTS`.
+Change `packages/db/src/schema.ts`, run `pnpm db:generate`, and read the SQL it wrote. A new shop table ends its migration with `SELECT harbor_scope_to_shop('<table>')`. New enum values use `ADD VALUE IF NOT EXISTS`.
 
 ## Words on screen
 
@@ -71,7 +71,7 @@ Never commit `.env`, keys or tokens.
 
 ## Docs
 
-This site lives in `apps/docs`. Pages are Markdown in `src/content/docs`. Every page has an **Edit page** link at the bottom. `pnpm --filter @omni/docs build` checks every link.
+This site lives in `apps/docs`. Pages are Markdown in `src/content/docs`. Every page has an **Edit page** link at the bottom. `pnpm --filter @harbor/docs build` checks every link.
 
 ## Licence
 

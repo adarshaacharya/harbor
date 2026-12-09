@@ -1,4 +1,4 @@
-import { getAiSettingsCached, getDb } from '@omni/db'
+import { getAiSettingsCached, getDb } from '@harbor/db'
 import { jevAccessOf, jevClassifier } from './triage/jev.ts'
 import { recordDirectCall } from './usage.ts'
 

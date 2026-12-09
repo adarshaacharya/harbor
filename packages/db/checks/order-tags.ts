@@ -4,11 +4,11 @@
  * order adds to them; the team's tags replace them; tags in use are counted without case; and the Orders table
  * finds orders by a tag, both with the Tags filter and with search. Writes order-tags.report.json.
  *
- *   pnpm --filter @omni/db check:order-tags
+ *   pnpm --filter @harbor/db check:order-tags
  */
 
 import { writeFileSync } from 'node:fs'
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 import {
   contacts,
   conversations,

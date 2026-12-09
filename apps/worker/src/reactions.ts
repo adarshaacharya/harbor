@@ -1,5 +1,5 @@
-import { and, type Db, eq, messages, sql } from '@omni/db'
-import { type Attachment, attachmentLabel } from '@omni/shared'
+import { and, type Db, eq, messages, sql } from '@harbor/db'
+import { type Attachment, attachmentLabel } from '@harbor/shared'
 
 const HEAD = 80
 const TAIL = 120

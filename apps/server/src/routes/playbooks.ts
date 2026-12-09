@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   checkSkillEdit,
   contactFlags,
@@ -12,7 +11,7 @@ import {
   skillDownload,
   suggestSkillChecks,
   testsMeetGoLive,
-} from '@omni/ai'
+} from '@harbor/ai'
 import {
   and,
   approvals,
@@ -34,7 +33,7 @@ import {
   skillVersions,
   sql,
   users,
-} from '@omni/db'
+} from '@harbor/db'
 import {
   type ChangeRequest,
   type CopiedToShop,
@@ -50,7 +49,8 @@ import {
   skillCheckBody,
   skillFile,
   suggestChecksBody,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AuthEnv } from '../auth.ts'

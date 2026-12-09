@@ -2,7 +2,7 @@
  * A retried reply that asks the team the same thing again reuses the request already waiting, so the team is asked
  * (and notified) once; a different request still gets its own.
  */
-import { and, approvals, contacts, conversations, eq, getDb, inboxes, requestApproval } from '@omni/db'
+import { and, approvals, contacts, conversations, eq, getDb, inboxes, requestApproval } from '@harbor/db'
 import { expect, it } from 'vitest'
 import { inDevShop } from './shop.ts'
 

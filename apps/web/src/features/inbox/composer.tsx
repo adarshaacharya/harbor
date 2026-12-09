@@ -6,7 +6,7 @@ import {
   MAX_UPLOAD_BYTES,
   type REWRITE_MODE_IDS,
   UPLOAD_TYPES,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   ArrowUp,

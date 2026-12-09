@@ -4,10 +4,11 @@
  * with what the draft must have as each case's truth; each runs `draftJob` (an inline task), scored by
  * `job-draft-right`. Real model calls; nothing is saved.
  *
- *   pnpm --filter @omni/ai eval job-draft [case-id…]
+ *   pnpm --filter @harbor/ai eval job-draft [case-id…]
  */
+
+import { getDb, getWorkspace, inShop, sql } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { getDb, getWorkspace, inShop, sql } from '@omni/db'
 import { draftJob, type JobDraft } from '../../src/index.ts'
 import { type EvalCase, runExperiment, syncDataset } from '../mastra.ts'
 

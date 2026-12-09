@@ -1,8 +1,8 @@
-import { type Db, eq, inShop, loadNotifications, notifications, schema } from '@omni/db'
-import { emailConfigured, publicUrl } from '@omni/env'
-import { log } from '@omni/log'
-import { sendMail } from '@omni/mail'
-import { describeNotification, type NotificationKind, notificationPath } from '@omni/shared'
+import { type Db, eq, inShop, loadNotifications, notifications, schema } from '@harbor/db'
+import { emailConfigured, publicUrl } from '@harbor/env'
+import { log } from '@harbor/log'
+import { sendMail } from '@harbor/mail'
+import { describeNotification, type NotificationKind, notificationPath } from '@harbor/shared'
 
 /** What's worth an email: work waiting on this person, not every bell item. */
 const EMAILED = new Set<NotificationKind>(['assigned', 'handover', 'approval', 'question'])

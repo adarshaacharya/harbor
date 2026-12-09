@@ -2,9 +2,9 @@
 // Product page: Posts. Facts from the docs (apps/docs/.../grow/*.md); the shop is the same sample
 // shop as the home page (Linden & Thread), so names and numbers agree across the site.
 import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
-import Icon from '../components/Icon.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
 import '../styles/pages/posts.css'
@@ -43,7 +43,7 @@ const links = [
   { name: 'Packaging insert', qr: true, chats: 14, orders: 6, sales: '$468' },
 ]
 ---
-<Base title="Posts · Moss" description="Posts written and scheduled in your shop’s voice, broadcasts you send, market research with sources, a shop page for your bio, and links that show what sold.">
+<Base title="Posts · Harbor" description="Posts written and scheduled in your shop’s voice, broadcasts you send, market research with sources, a shop page for your bio, and links that show what sold.">
   <PageHero label="Posts" lead="Plan the week, let the AI draft in your shop’s voice, and see which posts actually sold. Nothing goes out until you say so." more={{ label: 'See how it works', href: '#write' }}>
     <span slot="title">Posts that sell,<br /><em>in your shop’s voice</em></span>
 
@@ -81,7 +81,7 @@ const links = [
     </div>
   </PageHero>
 
-  <Feature id="write" n={1} label="Write"
+  <Feature id="write" label="Write"
     points={[
       { icon: 'pen-line', name: 'Write with AI', line: 'Three versions to pick from, then shorter, longer, more casual or more formal.' },
       { icon: 'check', name: 'Your OK first', line: 'AI drafts wait as Needs your OK. Nothing is published until you approve it.' },
@@ -134,7 +134,7 @@ const links = [
     </div>
   </Feature>
 
-  <Feature id="broadcasts" n={2} label="Broadcasts" layout="split"
+  <Feature id="broadcasts" label="Broadcasts" layout="split"
     points={[
       { icon: 'users', name: 'You choose who', line: 'All customers, a group like VIP, a label, or conditions you build as a sentence.' },
       { icon: 'shield-check', name: 'Never too often', line: 'At most 3 messages you start a week, and “stop” takes anyone off.' },
@@ -164,7 +164,7 @@ const links = [
     </div>
   </Feature>
 
-  <Feature id="trends" n={3} label="Trends" tone="sunk"
+  <Feature id="trends" label="Trends" tone="sunk"
     points={[
       { icon: 'list-checks', name: 'You approve the plan', line: 'See what it will look into first. If you don’t answer, it never runs.' },
       { icon: 'shield-check', name: 'Quotes checked', line: 'Every quote is checked word for word against its page. Claims it can’t back up are dropped.' },
@@ -208,7 +208,7 @@ const links = [
     </div>
   </Feature>
 
-  <Feature id="shop-page" n={4} label="Shop page" layout="split" flip
+  <Feature id="shop-page" label="Shop page" layout="split" flip
     points={[
       { icon: 'store', name: 'Every button opens a chat', line: 'Photos, prices and stock, with WhatsApp, Messenger or website chat behind each button.' },
       { icon: 'message-circle', name: 'Arrange it by asking', line: '“Put the new arrivals first.” Each change is a card you approve, and undoable for 7 days.' },
@@ -238,7 +238,7 @@ const links = [
     </div>
   </Feature>
 
-  <Feature id="links" n={5} label="Links and codes" layout="split"
+  <Feature id="links" label="Links and codes" layout="split"
     points={[
       { icon: 'qr-code', name: 'Chat links and QR codes', line: 'Each opens WhatsApp with a message ready, and counts its chats, orders and sales.' },
       { icon: 'ticket-percent', name: 'Codes it can’t bend', line: 'The AI checks a code is real and valid. The app works out the amount.' },

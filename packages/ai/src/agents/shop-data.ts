@@ -1,5 +1,5 @@
+import { AnalystQueryError, analystSchema, type Db, getDb, runAnalystQuery } from '@harbor/db'
 import { createTool } from '@mastra/core/tools'
-import { AnalystQueryError, analystSchema, type Db, getDb, runAnalystQuery } from '@omni/db'
 import { z } from 'zod'
 
 /** What the SQL tool can read, from the database's own table and column comments (see migration 0048). */

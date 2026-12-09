@@ -1,6 +1,6 @@
+import { and, type Db, eq, ne, sessions, users } from '@harbor/db'
+import { firstPasswordBody } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
-import { and, type Db, eq, ne, sessions, users } from '@omni/db'
-import { firstPasswordBody } from '@omni/shared'
 import { Hono } from 'hono'
 import { type AuthEnv, auth } from '../auth.ts'
 

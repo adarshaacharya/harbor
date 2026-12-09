@@ -1,7 +1,7 @@
-import { runSchedulesHere, stopAi, watchInterruptedJobs } from '@omni/ai'
-import { getDb, migrateDb } from '@omni/db'
-import { startServer } from '@omni/server/server'
-import { openJobQueue, startWorker } from '@omni/worker/worker'
+import { runSchedulesHere, stopAi, watchInterruptedJobs } from '@harbor/ai'
+import { getDb, migrateDb } from '@harbor/db'
+import { startServer } from '@harbor/server/server'
+import { openJobQueue, startWorker } from '@harbor/worker/worker'
 
 /**
  * The web app and the worker in one process, for hosts that run a single service (one disk for uploaded files,

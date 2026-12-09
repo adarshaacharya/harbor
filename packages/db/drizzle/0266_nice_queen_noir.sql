@@ -12,5 +12,5 @@ CREATE TABLE "meta_apps" (
 ALTER TABLE "meta_apps" ADD CONSTRAINT "meta_apps_shop_id_organizations_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "meta_apps_shop_uq" ON "meta_apps" USING btree ("shop_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "meta_apps_webhook_key_uq" ON "meta_apps" USING btree ("webhook_key");--> statement-breakpoint
-SELECT omni_scope_to_shop('meta_apps');--> statement-breakpoint
+SELECT harbor_scope_to_shop('meta_apps');--> statement-breakpoint
 COMMENT ON TABLE "meta_apps" IS 'Each shop''s Meta app for WhatsApp, Messenger and Instagram: its webhook address key and secret. Not for reports; no analyst access.';

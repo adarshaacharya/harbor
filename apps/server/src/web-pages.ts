@@ -1,4 +1,4 @@
-import { assertPublicUrl, UnsafeUrlError } from '@omni/connectors'
+import { assertPublicUrl, UnsafeUrlError } from '@harbor/connectors'
 import { SourceError } from './knowledge-files.ts'
 
 /**
@@ -49,7 +49,7 @@ export async function fetchHtml(raw: string, accept = 'text/html,text/plain') {
     const res = await fetch(url, {
       redirect: 'manual',
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: { 'User-Agent': 'OmniInbox/1.0 (knowledge import)', Accept: accept },
+      headers: { 'User-Agent': 'Harbor/1.0 (knowledge import)', Accept: accept },
     }).catch(() => {
       throw new SourceError('The website did not respond')
     })

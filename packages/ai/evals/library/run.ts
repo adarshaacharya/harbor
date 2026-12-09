@@ -7,10 +7,11 @@
  * time, so one entry's skill never answers another's test. Scored by `tests-pass` (the share of an entry's tests that
  * passed; a failure is retried and counts only when it fails twice, as in the app).
  *
- *   pnpm --filter @omni/ai eval library [entry-key…]
+ *   pnpm --filter @harbor/ai eval library [entry-key…]
  */
+
+import { and, deleteAgent, eq, getDb, gte, inShop, isNull, playbooks, sql, testChats, users } from '@harbor/db'
 import { createScorer } from '@mastra/core/evals'
-import { and, deleteAgent, eq, getDb, gte, inShop, isNull, playbooks, sql, testChats, users } from '@omni/db'
 import { judge } from '../../src/guardrails/second-opinion.ts'
 import { addFromLibrary, LIBRARY_AGENTS, LIBRARY_SKILLS, listLibrary, PACK_SKILLS } from '../../src/library/index.ts'
 import { replyInTest } from '../../src/replay.ts'

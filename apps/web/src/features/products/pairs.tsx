@@ -1,4 +1,4 @@
-import { MAX_PAIRS, type ProductItem } from '@omni/shared'
+import { MAX_PAIRS, type ProductItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Plus, X } from 'lucide-react'

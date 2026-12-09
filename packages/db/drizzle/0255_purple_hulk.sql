@@ -7,4 +7,4 @@ CREATE TABLE "dismissed_fixes" (
 --> statement-breakpoint
 ALTER TABLE "dismissed_fixes" ADD CONSTRAINT "dismissed_fixes_shop_id_organizations_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "dismissed_fixes_key_uq" ON "dismissed_fixes" USING btree ("shop_id","key");--> statement-breakpoint
-SELECT omni_scope_to_shop('dismissed_fixes');
+SELECT harbor_scope_to_shop('dismissed_fixes');

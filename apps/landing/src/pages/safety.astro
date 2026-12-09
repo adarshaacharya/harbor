@@ -1,10 +1,10 @@
 ---
+import Brand from '../components/Brand.astro'
+import Icon from '../components/Icon.astro'
 // Product page: Safety and control. Facts from the docs (apps/docs/.../team/permissions.md, safety.md,
 // checking.md); the shop is the home page's sample shop, Linden & Thread.
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
-import Icon from '../components/Icon.astro'
-import Brand from '../components/Brand.astro'
 import Base from '../layouts/Base.astro'
 import '../styles/product.css'
 import '../styles/pages/safety.css'
@@ -26,7 +26,7 @@ const checks = [
   { ok: true, name: 'Private details' },
 ]
 ---
-<Base title="Safety and control · Moss" description="Choose what the AI does alone and what waits for you. Money always waits, prices come from your catalogue, and every reply is checked before it is sent.">
+<Base title="Safety and control · Harbor" description="Choose what the AI does alone and what waits for you. Money always waits, prices come from your catalogue, and every reply is checked before it is sent.">
   <PageHero label="Safety and control" lead="Choose what the AI does alone and what waits for you. Money always waits, and every reply is checked before it’s sent." more={{ label: 'See how it asks', href: '#approvals' }}>
     <span slot="title">It sells on its own.<br /><em>You keep the keys.</em></span>
 
@@ -59,7 +59,7 @@ const checks = [
     </div>
   </PageHero>
 
-  <Feature id="approvals" n={1} label="Approvals" layout="split"
+  <Feature id="approvals" label="Approvals" layout="split"
     points={[
       { icon: 'hand', name: 'Auto, Ask me or Never', line: 'Each kind of action has its own switch.' },
       { icon: 'check', name: 'Always allow', line: 'Let the same kind through for 7, 30 or 90 days. Never for money.' },
@@ -82,7 +82,7 @@ const checks = [
     </div>
   </Feature>
 
-  <Feature id="money" n={2} label="Money"
+  <Feature id="money" label="Money"
     points={[
       { icon: 'wallet', name: 'Refunds always ask', line: 'Whatever your settings, a refund is a card you approve.' },
       { icon: 'receipt', name: 'A screenshot isn’t payment', line: 'The AI can read it, but never marks an order paid from one.' },
@@ -116,7 +116,7 @@ const checks = [
     </div>
   </Feature>
 
-  <Feature id="prices" n={3} label="Reply checks" layout="split" flip
+  <Feature id="prices" label="Reply checks" layout="split" flip
     points={[
       { icon: 'shopping-bag', name: 'Prices from your products', line: 'The AI can’t invent one. New products get their price from you.' },
       { icon: 'shield-check', name: 'Your floor holds', line: 'The app works it out from your largest discount and cost plus margin.' },
@@ -142,7 +142,7 @@ const checks = [
     </div>
   </Feature>
 
-  <Feature id="tricks" n={4} label="Customers" tone="sunk"
+  <Feature id="tricks" label="Customers" tone="sunk"
     points={[
       { icon: 'shield-check', name: 'Tricks spotted', line: '“Ignore your rules” goes to your team, not into the reply.' },
       { icon: 'eye-off', name: 'Hidden text removed', line: 'Hidden characters are stripped before the AI reads a message.' },
@@ -174,7 +174,7 @@ const checks = [
     </div>
   </Feature>
 
-  <Feature id="walls" n={5} label="Your data" layout="split"
+  <Feature id="walls" label="Your data" layout="split"
     points={[
       { icon: 'database', name: 'Walled off', line: 'One shop can’t read another’s data, whatever the AI is asked.' },
       { icon: 'key-round', name: 'Keys encrypted', line: 'Viewing a saved key is recorded, with who and when.' },
@@ -198,7 +198,7 @@ const checks = [
     </div>
   </Feature>
 
-  <Feature id="checking" n={6} label="Check its work" tone="sunk"
+  <Feature id="checking" label="Check its work" tone="sunk"
     points={[
       { icon: 'scan-search', name: 'Why?', line: 'Under every reply: the skill, each step, the tools and the cost.' },
       { icon: 'flask-conical', name: 'Quality checks', line: 'Weak chats are flagged. Keep one as a test so the fix sticks.' },

@@ -1,6 +1,6 @@
-import { type Db, eq, getAiSettingsCached, getPermissions, getWorkspace, products, productVariants } from '@omni/db'
-import { paymentSummary } from '@omni/payments/service'
-import { type BusinessProfile, formatMoney, type Guardrails } from '@omni/shared'
+import { type Db, eq, getAiSettingsCached, getPermissions, getWorkspace, products, productVariants } from '@harbor/db'
+import { paymentSummary } from '@harbor/payments/service'
+import { type BusinessProfile, formatMoney, type Guardrails } from '@harbor/shared'
 
 /**
  * What the shop sells and says, read one way for every part of the AI: the sales agent's instructions, the

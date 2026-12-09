@@ -2,10 +2,10 @@
  * Checks which Meta errors mark a whole channel as broken (so Inbox shows a red dot) and which only fail one message:
  * an expired token or a removed permission breaks the account; a bad number or a closed window does not.
  *
- *   pnpm --filter @omni/channels check:errors
+ *   pnpm --filter @harbor/channels check:errors
  */
 
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 import { ChannelError, createMetaMessagingAdapter, createWhatsAppAdapter } from '../src/index.ts'
 
 let reply: { status: number; body: unknown } = { status: 200, body: {} }

@@ -1,4 +1,4 @@
-import type { AgentIcon, CustomerToolGroup, LibraryNeed, LibrarySection } from '@omni/shared'
+import type { AgentIcon, CustomerToolGroup, LibraryNeed, LibrarySection } from '@harbor/shared'
 
 /** A test chat an entry comes with: a customer's message and what a good reply must do (simulated when `persona`). */
 export type LibraryTest = { customer: string; expect: string; persona?: string }
@@ -505,7 +505,7 @@ export const LIBRARY_SKILLS: SkillEntry[] = [
 ]
 
 /**
- * How the country packs' skills (country-packs.ts in @omni/shared) look in the Library, by their name. A shop sees
+ * How the country packs' skills (country-packs.ts in @harbor/shared) look in the Library, by their name. A shop sees
  * the ones usual where it is.
  */
 export const PACK_SKILLS: Record<string, PackSkillShown> = {

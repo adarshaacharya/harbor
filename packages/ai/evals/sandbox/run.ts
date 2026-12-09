@@ -5,13 +5,13 @@
  * and checked against the shop's data. A Mastra experiment with an inline task. Needs the sandbox running (pnpm dev,
  * or SANDBOX_URL pointing at the Docker image for packages like reportlab).
  *
- *   pnpm --filter @omni/ai eval sandbox [case-id…]
+ *   pnpm --filter @harbor/ai eval sandbox [case-id…]
  */
 import { randomUUID } from 'node:crypto'
+import { getDb, inShop, sql } from '@harbor/db'
+import { readUpload } from '@harbor/storage'
 import { createScorer } from '@mastra/core/evals'
 import { RequestContext } from '@mastra/core/request-context'
-import { getDb, inShop, sql } from '@omni/db'
-import { readUpload } from '@omni/storage'
 import { agentNote, getMastra, putInSandbox } from '../../src/index.ts'
 import { ShopSandbox } from '../../src/sandbox.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'

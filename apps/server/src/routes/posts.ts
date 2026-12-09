@@ -1,8 +1,7 @@
-import { zValidator } from '@hono/zod-validator'
-import { type PostFinding, postFindings, rewritePostWords, writePostWords } from '@omni/ai'
-import { currentShopId, type Db, drawGiveaway, GiveawayError, listGiveawayDraws } from '@omni/db'
-import { log } from '@omni/log'
-import { postInsights } from '@omni/posts/insights'
+import { type PostFinding, postFindings, rewritePostWords, writePostWords } from '@harbor/ai'
+import { currentShopId, type Db, drawGiveaway, GiveawayError, listGiveawayDraws } from '@harbor/db'
+import { log } from '@harbor/log'
+import { postInsights } from '@harbor/posts/insights'
 import {
   approvePost,
   checkPostAccount,
@@ -16,7 +15,7 @@ import {
   removePostAccount,
   retryPost,
   savePost,
-} from '@omni/posts/service'
+} from '@harbor/posts/service'
 import {
   INSIGHTS_RANGES,
   POST_CHANNELS,
@@ -25,7 +24,8 @@ import {
   postBody,
   postPhotoNotes,
   UPLOAD_PATH,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

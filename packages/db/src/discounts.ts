@@ -5,7 +5,7 @@ import {
   type PointsCard,
   type ReferralOffer,
   type StampCard,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { requestApproval } from './approvals.ts'
 import type { Db } from './index.ts'

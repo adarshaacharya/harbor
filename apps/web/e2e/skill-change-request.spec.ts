@@ -1,4 +1,4 @@
-import type { Playbook } from '@omni/shared'
+import type { Playbook } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**

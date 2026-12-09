@@ -1,6 +1,6 @@
+import { type AiSettingsRow, aiModelReady, decryptSecret, getAiSettingsCached, getDb } from '@harbor/db'
+import type { AiRouting, AiThinking } from '@harbor/shared'
 import { type MastraModelConfig, ModelRouterLanguageModel } from '@mastra/core/llm'
-import { type AiSettingsRow, aiModelReady, decryptSecret, getAiSettingsCached, getDb } from '@omni/db'
-import type { AiRouting, AiThinking } from '@omni/shared'
 
 /**
  * The chat model saved in Settings → Models, keys & usage, with its key. Keys only ever come from the saved settings: a bare

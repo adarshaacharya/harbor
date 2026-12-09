@@ -1,4 +1,4 @@
-import { INTERRUPTING_ALERTS, type NotificationKind, QUIET_HOURS_ALERTS, quietUntil } from '@omni/shared'
+import { INTERRUPTING_ALERTS, type NotificationKind, QUIET_HOURS_ALERTS, quietUntil } from '@harbor/shared'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { members } from './auth-schema.ts'
 import type { Db } from './index.ts'

@@ -3,7 +3,7 @@
  * (the reply-test agent: nothing is sent), and clean-up afterwards. Each eval's task seeds what its case needs with
  * `seeds()`, talks with `talk()`, then looks up what changed.
  */
-import { RequestContext } from '@mastra/core/request-context'
+
 import {
   contacts,
   conversations,
@@ -20,7 +20,8 @@ import {
   productVariants,
   shopEvents,
   sql,
-} from '@omni/db'
+} from '@harbor/db'
+import { RequestContext } from '@mastra/core/request-context'
 import { getMastra } from '../src/index.ts'
 import type { ReplyCards } from '../src/tools.ts'
 

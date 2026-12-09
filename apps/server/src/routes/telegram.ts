@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { zValidator } from '@hono/zod-validator'
-import { TelegramError, telegram } from '@omni/channels'
+import { TelegramError, telegram } from '@harbor/channels'
 import {
   and,
   type Db,
@@ -12,8 +11,9 @@ import {
   telegramBots,
   telegramLinks,
   users,
-} from '@omni/db'
-import { connectTelegramBody, type TelegramStatus } from '@omni/shared'
+} from '@harbor/db'
+import { connectTelegramBody, type TelegramStatus } from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

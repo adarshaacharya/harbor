@@ -1,4 +1,3 @@
-import { zValidator } from '@hono/zod-validator'
 import {
   aiModelReady,
   aiPhotoReady,
@@ -12,8 +11,9 @@ import {
   products,
   sql,
   workspaceSettings,
-} from '@omni/db'
-import type { OnboardingStatus } from '@omni/shared'
+} from '@harbor/db'
+import type { OnboardingStatus } from '@harbor/shared'
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'

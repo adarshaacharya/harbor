@@ -18,7 +18,7 @@ import {
   members,
   messages,
   users,
-} from '@omni/db'
+} from '@harbor/db'
 import { expect, it } from 'vitest'
 import { ApprovalError, decideApproval } from '../src/index.ts'
 import { inDevShop } from './shop.ts'

@@ -1,4 +1,4 @@
-import { cleanEmoji, type ProductCard, type TemplateComponent } from '@omni/shared'
+import { cleanEmoji, type ProductCard, type TemplateComponent } from '@harbor/shared'
 import { z } from 'zod'
 import {
   type ChannelAdapter,

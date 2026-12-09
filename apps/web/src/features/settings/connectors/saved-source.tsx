@@ -1,4 +1,4 @@
-import type { CatalogSourceItem } from '@omni/shared'
+import type { CatalogSourceItem } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, History, KeyRound, MoreHorizontal, Trash2 } from 'lucide-react'
 import { useState } from 'react'

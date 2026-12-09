@@ -1,4 +1,4 @@
-import type { AiResults } from '@omni/shared'
+import type { AiResults } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 const API = 'http://localhost:3100'
@@ -34,7 +34,7 @@ test('the website chat counts visits, tags a Shopify cart and reports a WooComme
     `<!doctype html><html><body><h1>A shop</h1>${shopify ? '<script>window.Shopify = {}</script>' : ''}<script src="${API}/widget.js" data-key="wk_test"></script></body></html>`
   await page.route(`${API}/e2e-shop`, (route) => route.fulfill({ contentType: 'text/html', body: shopPage(true) }))
   await page.goto(`${API}/e2e-shop`)
-  await expect.poll(() => cartUpdates).toEqual([{ attributes: { _omni_visitor: 'v-1234' } }])
+  await expect.poll(() => cartUpdates).toEqual([{ attributes: { _harbor_visitor: 'v-1234' } }])
   await expect.poll(() => calls.find((c) => c.path === 'visit')?.body).toEqual({ cart: true })
 
   await page.route(`${API}/checkout/order-received/4812/**`, (route) =>

@@ -1,4 +1,4 @@
-import { formatMoney, type ProductItem } from '@omni/shared'
+import { formatMoney, type ProductItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileSpreadsheet, Plus, Upload, X } from 'lucide-react'
 import { useRef, useState } from 'react'

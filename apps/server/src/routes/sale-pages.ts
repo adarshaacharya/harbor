@@ -1,4 +1,4 @@
-import { type Db, deleteSalePage, listSalePages } from '@omni/db'
+import { type Db, deleteSalePage, listSalePages } from '@harbor/db'
 import { Hono } from 'hono'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'

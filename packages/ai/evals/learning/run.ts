@@ -17,7 +17,7 @@
  * One Mastra dataset case (the chats as its input, the checks as its truth); the task sets the shop up, runs the
  * learning routine (`runRoutine`) and cleans up, scored by `learning-checks` (the share of checks passed).
  *
- *   pnpm --filter @omni/ai eval learning
+ *   pnpm --filter @harbor/ai eval learning
  */
 import {
   aiActivity,
@@ -37,7 +37,7 @@ import {
   playbooks,
   routines,
   sql,
-} from '@omni/db'
+} from '@harbor/db'
 import { agentNote } from '../../src/index.ts'
 import { addRoutineFromTemplate, runRoutine } from '../../src/routines/run.ts'
 import { ROUTINE_TEMPLATES } from '../../src/routines/templates.ts'

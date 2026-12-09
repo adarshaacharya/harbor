@@ -1,4 +1,4 @@
-import { type ExpenseItem, expenseBody, type SupplierBill } from '@omni/shared'
+import { type ExpenseItem, expenseBody, type SupplierBill } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { format, formatDistanceToNowStrict } from 'date-fns'
 import { Plus, Trash2 } from 'lucide-react'

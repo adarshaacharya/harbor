@@ -7,7 +7,7 @@ import {
   formatUsd,
   USAGE_RANGES,
   type UsageRange,
-} from '@omni/shared'
+} from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { addMonths, format, parseISO, startOfMonth } from 'date-fns'

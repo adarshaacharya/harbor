@@ -1,4 +1,4 @@
-import { parseCsv } from '@omni/shared'
+import { parseCsv } from '@harbor/shared'
 
 /** A product read from a price list, with its options. */
 export type ListedProduct = {

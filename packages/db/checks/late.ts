@@ -5,11 +5,11 @@
  * ago, and one the courier already couldn't deliver are left alone; checking again adds nothing; and a town with too
  * few deliveries falls back to the shop's usual time. Writes what it saw to late.report.json.
  *
- *   pnpm --filter @omni/db check:late
+ *   pnpm --filter @harbor/db check:late
  */
 
 import { writeFileSync } from 'node:fs'
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 import {
   and,
   contacts,

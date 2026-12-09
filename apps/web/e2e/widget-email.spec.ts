@@ -17,7 +17,7 @@ test('the website chat asks once for an email after the first message', async ({
       saved = (route.request().postDataJSON() as { email: string }).email
       return route.fulfill({ json: { ok: true } })
     }
-    page_ = route.request().headers()['x-omni-page'] ?? ''
+    page_ = route.request().headers()['x-harbor-page'] ?? ''
     return route.fulfill({
       headers: { 'X-Chat-Mode': 'ai', 'Access-Control-Expose-Headers': 'X-Chat-Mode' },
       json: [

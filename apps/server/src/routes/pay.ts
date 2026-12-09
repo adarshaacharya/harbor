@@ -1,6 +1,6 @@
-import { type Db, eq, getWorkspace, inShop, payments } from '@omni/db'
-import { log } from '@omni/log'
-import { PaymentError } from '@omni/payments'
+import { type Db, eq, getWorkspace, inShop, payments } from '@harbor/db'
+import { log } from '@harbor/log'
+import { PaymentError } from '@harbor/payments'
 import {
   amountsDue,
   confirmAttempt,
@@ -9,8 +9,8 @@ import {
   paymentByToken,
   startAttempt,
   supports,
-} from '@omni/payments/service'
-import { formatMoney, type OrderView } from '@omni/shared'
+} from '@harbor/payments/service'
+import { formatMoney, type OrderView } from '@harbor/shared'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { html, raw } from 'hono/html'

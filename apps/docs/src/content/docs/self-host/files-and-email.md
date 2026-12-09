@@ -12,7 +12,7 @@ Product photos, chat attachments, logos and the assistant's files are kept on th
 To move files already on disk into the bucket:
 
 ```bash
-pnpm --filter @omni/storage move-to-bucket
+pnpm --filter @harbor/storage move-to-bucket
 ```
 
 On hosts that wipe the disk on each deploy, use a bucket or attach a volume.

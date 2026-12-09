@@ -1,4 +1,4 @@
-import { log } from '@omni/log'
+import { log } from '@harbor/log'
 
 /**
  * Checks the payment providers' calls against a fake provider, no real Khalti, eSewa or Stripe needed: a check of
@@ -7,7 +7,7 @@ import { log } from '@omni/log'
  * get the amount in their own format and count only a full payment as paid, and PayPal reuses its token and
  * captures an approved payment once; Paystack and Flutterwave need an email, and Xendit a country it serves.
  *
- *   pnpm --filter @omni/payments check:http
+ *   pnpm --filter @harbor/payments check:http
  */
 type Reply = { status?: number; body?: unknown }
 let replies: Reply[] = []

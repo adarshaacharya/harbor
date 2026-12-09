@@ -1,5 +1,5 @@
-import { type Db, getAgentCached } from '@omni/db'
-import type { CustomerToolGroup } from '@omni/shared'
+import { type Db, getAgentCached } from '@harbor/db'
+import type { CustomerToolGroup } from '@harbor/shared'
 import { BOOKING_TOOL_IDS } from '../booking-tools.ts'
 
 /**

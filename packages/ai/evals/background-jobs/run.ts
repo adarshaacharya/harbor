@@ -3,13 +3,13 @@
  * assistant would, in the dev shop. Checks its report's first line, which the job's card and bell item show on their
  * own: a short result with its number, not "Done…". A Mastra experiment with an inline task.
  *
- *   pnpm --filter @omni/ai eval background-jobs [case-id…]
+ *   pnpm --filter @harbor/ai eval background-jobs [case-id…]
  */
 import { randomUUID } from 'node:crypto'
+import { getDb, inShop, sql } from '@harbor/db'
 import type { BackgroundTask } from '@mastra/core/background-tasks'
 import { createScorer } from '@mastra/core/evals'
 import { RequestContext } from '@mastra/core/request-context'
-import { getDb, inShop, sql } from '@omni/db'
 import { JOB_AGENT_KEY, jobReport, jobResult } from '../../src/agents/shop-job.ts'
 import { getMastra } from '../../src/index.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'

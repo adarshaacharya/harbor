@@ -1,4 +1,4 @@
-import { advanceFor, formatMoney, type PaymentSettings } from '@omni/shared'
+import { advanceFor, formatMoney, type PaymentSettings } from '@harbor/shared'
 import { ImageIcon, Link2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { KIND } from './methods'

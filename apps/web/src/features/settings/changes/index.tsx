@@ -1,4 +1,4 @@
-import type { ShopChange } from '@omni/shared'
+import type { ShopChange } from '@harbor/shared'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format, formatDistanceToNowStrict, isToday, isYesterday } from 'date-fns'

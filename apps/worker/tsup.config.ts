@@ -6,7 +6,7 @@ export default defineConfig({
   target: 'node24',
   platform: 'node',
   // Workspace packages ship TypeScript source, so bundle them; every npm package stays external.
-  noExternal: [/^@omni\//],
-  external: [/^(?!@omni\/|\.|\/)/],
+  noExternal: [/^@harbor\//],
+  external: [/^(?!@harbor\/|\.|\/)/],
   clean: true,
 })

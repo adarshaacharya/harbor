@@ -1,3 +1,4 @@
+import { getAiSettingsCached, getDb } from '@harbor/db'
 import { Classifier } from '@mastra/core/classifier'
 import { createClassifierScorer, createScorer } from '@mastra/core/evals'
 import { checks } from '@mastra/evals/checks'
@@ -7,7 +8,6 @@ import {
   getUserMessageFromRunInput,
   mergeToolInvocations,
 } from '@mastra/evals/scorers/utils'
-import { getAiSettingsCached, getDb } from '@omni/db'
 import { GUARD_QUESTIONS } from './guardrails/questions.ts'
 import { checkReply, LEAKS, replyCheckState, toolFacts } from './guardrails/reply-guard.ts'
 import { secondOpinion } from './guardrails/second-opinion.ts'

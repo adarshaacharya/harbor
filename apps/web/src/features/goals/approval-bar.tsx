@@ -1,4 +1,4 @@
-import type { AllowChoice, ApprovalItem } from '@omni/shared'
+import type { AllowChoice, ApprovalItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'

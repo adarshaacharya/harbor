@@ -2,8 +2,8 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
-import { env, publicUrl, storageConfigured } from '@omni/env'
-import type { UPLOAD_TYPES } from '@omni/shared'
+import { env, publicUrl, storageConfigured } from '@harbor/env'
+import type { UPLOAD_TYPES } from '@harbor/shared'
 import { AwsClient } from 'aws4fetch'
 
 /** File types we keep, by extension. Anything else is stored as .bin and served as a download. */

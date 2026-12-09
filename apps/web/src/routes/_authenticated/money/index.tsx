@@ -1,4 +1,4 @@
-import { MONEY_PERIODS } from '@omni/shared'
+import { MONEY_PERIODS } from '@harbor/shared'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Money } from '@/features/money'

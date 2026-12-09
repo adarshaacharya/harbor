@@ -1,4 +1,4 @@
-import type { CommentRule } from '@omni/shared'
+import type { CommentRule } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'

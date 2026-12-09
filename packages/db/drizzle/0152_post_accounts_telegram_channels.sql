@@ -17,4 +17,4 @@ UPDATE "posts" SET "results" = (
   SELECT coalesce(jsonb_agg(CASE WHEN r ? 'inboxId' THEN (r - 'inboxId') || jsonb_build_object('accountId', r->'inboxId') ELSE r END), '[]'::jsonb)
   FROM jsonb_array_elements("results") r
 ) WHERE EXISTS (SELECT 1 FROM jsonb_array_elements("results") r WHERE r ? 'inboxId');--> statement-breakpoint
-SELECT omni_scope_to_shop('telegram_channels');
+SELECT harbor_scope_to_shop('telegram_channels');

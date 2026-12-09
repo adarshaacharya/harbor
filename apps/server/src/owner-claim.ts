@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { env, publicUrl } from '@omni/env'
+import { env, publicUrl } from '@harbor/env'
 
 /**
  * Who may create the owner account on a fresh install, so a stranger who finds the address first can't take it:

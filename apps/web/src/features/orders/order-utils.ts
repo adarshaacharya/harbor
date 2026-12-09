@@ -1,4 +1,4 @@
-import { formatMoney, type OrderLine, type OrderStatus, type OrderView } from '@omni/shared'
+import { formatMoney, type OrderLine, type OrderStatus, type OrderView } from '@harbor/shared'
 import { differenceInCalendarDays, format } from 'date-fns'
 import type { OrderAction } from '@/lib/api'
 

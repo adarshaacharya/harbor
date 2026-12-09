@@ -48,7 +48,7 @@ async function banner() {
   const live = new Set([...running, ...extra].filter((_, i) => up[i]))
   const lines = [
     '',
-    styleText('bold', '  Omnichannel is running'),
+    styleText('bold', '  Harbor is running'),
     '',
     ...running.map((s) => row(s.name, s.url, live.has(s) ? '' : 'not up yet')),
     ...extra.filter((s) => live.has(s)).map((s) => row(s.name, s.url)),

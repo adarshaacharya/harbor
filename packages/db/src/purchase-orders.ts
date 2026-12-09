@@ -1,4 +1,4 @@
-import type { PurchaseOrderView, SupplierBill } from '@omni/shared'
+import type { PurchaseOrderView, SupplierBill } from '@harbor/shared'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { makeChanges } from './changes.ts'
 import type { Db } from './index.ts'

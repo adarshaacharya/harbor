@@ -6,7 +6,7 @@
  * pre-ordered item out of the order drops its deposit; and once something is paid, only what's left is asked.
  * Writes preorder-deposit.report.json.
  *
- *   pnpm --filter @omni/payments check:preorder-deposit
+ *   pnpm --filter @harbor/payments check:preorder-deposit
  */
 
 import { writeFileSync } from 'node:fs'
@@ -24,8 +24,8 @@ import {
   products,
   productVariants,
   sql,
-} from '@omni/db'
-import { log } from '@omni/log'
+} from '@harbor/db'
+import { log } from '@harbor/log'
 import { amountsDue, paymentDetailsText, paymentOptions } from '../src/service.ts'
 
 const db = getDb()

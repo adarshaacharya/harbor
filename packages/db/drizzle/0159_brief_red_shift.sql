@@ -10,4 +10,4 @@ CREATE TABLE "checked_changes" (
 ALTER TABLE "checked_changes" ADD CONSTRAINT "checked_changes_shop_id_organizations_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "checked_changes" ADD CONSTRAINT "checked_changes_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
 --> statement-breakpoint
-SELECT omni_scope_to_shop('checked_changes');
+SELECT harbor_scope_to_shop('checked_changes');

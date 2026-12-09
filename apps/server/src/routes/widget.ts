@@ -1,8 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import { getConnInfo } from '@hono/node-server/conninfo'
-import { zValidator } from '@hono/zod-validator'
-import { ArtifactProblem, answerArtifact, artifactCard } from '@omni/ai'
-import { wooOrderWithKey } from '@omni/connectors'
+import { ArtifactProblem, answerArtifact, artifactCard } from '@harbor/ai'
+import { wooOrderWithKey } from '@harbor/connectors'
 import {
   aiOn,
   and,
@@ -30,8 +28,8 @@ import {
   sql,
   waitingCode,
   webhookEvents,
-} from '@omni/db'
-import { env } from '@omni/env'
+} from '@harbor/db'
+import { env } from '@harbor/env'
 import {
   type CodeSendJob,
   factValues,
@@ -45,7 +43,9 @@ import {
   widgetPurchaseBody,
   widgetVisitBody,
   withFactSources,
-} from '@omni/shared'
+} from '@harbor/shared'
+import { getConnInfo } from '@hono/node-server/conninfo'
+import { zValidator } from '@hono/zod-validator'
 import { type Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { PgBoss } from 'pg-boss'
@@ -68,7 +68,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
     '*',
     cors({
       origin: '*',
-      allowHeaders: ['Content-Type', 'Authorization', 'X-Omni-Page'],
+      allowHeaders: ['Content-Type', 'Authorization', 'X-Harbor-Page'],
       allowMethods: ['GET', 'POST'],
       exposeHeaders: ['X-Chat-Mode', 'X-Code-Sent-To', 'X-Code-Resend-At'],
     }),
@@ -198,7 +198,7 @@ export function widgetRoutes({ db, boss, secret }: Deps) {
     }
     // They're on the page: a reply now reaches them here, not by email. Written at most every 20 seconds.
     if (latest) {
-      const page = c.req.header('x-omni-page')
+      const page = c.req.header('x-harbor-page')
       await db
         .update(conversations)
         .set({

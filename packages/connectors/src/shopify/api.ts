@@ -1,4 +1,4 @@
-import { decodeBody, problem, retryCall, statusProblem } from '@omni/http'
+import { decodeBody, problem, retryCall, statusProblem } from '@harbor/http'
 import { Effect, Schema } from 'effect'
 import { HttpClientRequest } from 'effect/http'
 import { publicUrl, runStore, sendToStore } from '../http.ts'

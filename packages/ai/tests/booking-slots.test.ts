@@ -2,7 +2,7 @@
  * Open times for a service. Ways it could go wrong: slots in UTC instead of the shop's own clock (Kathmandu is
  * UTC+05:45); a slot that runs past closing; one overlapping a booking; a closed day with slots; times already gone.
  */
-import { openSlots, shopTime } from '@omni/shared'
+import { openSlots, shopTime } from '@harbor/shared'
 import { expect, it } from 'vitest'
 
 const TZ = 'Asia/Kathmandu'

@@ -1,5 +1,5 @@
+import { getDb, PriceSuggestionError, suggestPrice } from '@harbor/db'
 import { createTool } from '@mastra/core/tools'
-import { getDb, PriceSuggestionError, suggestPrice } from '@omni/db'
 import { z } from 'zod'
 
 /**

@@ -3,11 +3,12 @@
  * fit) change the words without changing what they say: the same language, no price the words didn't have, within
  * the app's limit, and Shorter or fit really shorter. One cheap model call per case.
  *
- *   pnpm --filter @omni/ai eval post-rewrite [case-id…]
+ *   pnpm --filter @harbor/ai eval post-rewrite [case-id…]
  */
+
+import { getDb, inShop, sql } from '@harbor/db'
+import { captionLimit, captionPrices, type PostChannel, type PostRewriteMode } from '@harbor/shared'
 import { createScorer } from '@mastra/core/evals'
-import { getDb, inShop, sql } from '@omni/db'
-import { captionLimit, captionPrices, type PostChannel, type PostRewriteMode } from '@omni/shared'
 import { rewritePostWords } from '../../src/copilot.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
 

@@ -1,4 +1,3 @@
-import type { ProcessOutputStepArgs, Processor } from '@mastra/core/processors'
 import {
   type Db,
   getAgentCached,
@@ -7,7 +6,8 @@ import {
   getPermissions,
   knowledgeForPrompt,
   logAiActivity,
-} from '@omni/db'
+} from '@harbor/db'
+import type { ProcessOutputStepArgs, Processor } from '@mastra/core/processors'
 import type { TrialChange } from '../playbooks.ts'
 import { detailsByKey, getShopContext, type ShopContext } from '../shop-context.ts'
 import { systemNote } from '../tools.ts'

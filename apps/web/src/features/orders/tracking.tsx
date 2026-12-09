@@ -1,4 +1,4 @@
-import type { OrderView } from '@omni/shared'
+import type { OrderView } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, Printer } from 'lucide-react'
 import { useState } from 'react'
