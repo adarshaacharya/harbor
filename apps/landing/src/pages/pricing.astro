@@ -6,6 +6,7 @@ import Icon from '../components/Icon.astro'
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
+import { site } from '../site'
 import '../styles/product.css'
 
 // A small shop's month on a low-cost model (the usage picture only).
@@ -32,6 +33,14 @@ const jobs = [
   { job: 'Ask your shop', model: 'Claude Opus', tier: 'Frontier', cost: 4 },
 ]
 
+// Done for you: what the team takes on for a fee.
+const help = [
+  ['server', 'Installed and kept running'],
+  ['bot', 'Agents and rules shaped to your shop'],
+  ['plug', 'Your channels and store connected'],
+  ['message-circle', 'Someone to ask when you need it'],
+]
+
 const agents = [
   { name: 'Shop assistant', v: 4.86, cap: 8 },
   { name: 'Operations agent', v: 0.76, cap: 2 },
@@ -51,7 +60,7 @@ const faq = [
   ['Who do I pay?', 'Your server host and your AI provider, directly. Nothing goes through us.'],
   ['Can I use my own AI key?', 'Yes, that’s the only way. Any major provider, or one OpenRouter key for all of them.'],
   ['Can I stop it running up a bill?', 'Yes. Set a monthly limit for the shop and for each agent. One chat can spend at most $1 a day.'],
-  ['Can someone set it up for me?', 'Yes, for a fee: setup, changes for your shop and support. Write to <a href="mailto:hi@adarsha.dev">hi@adarsha.dev</a>. The software stays free either way.'],
+  ['Can someone set it up for me?', `Yes, for a fee. Write to <a href="mailto:${site.contact}">${site.contact}</a>.`],
 ]
 ---
 <Base title="Pricing · Harbor" description="Harbor is free and open source. You pay a small server and your own AI provider directly, and cap what the AI spends.">
@@ -104,7 +113,7 @@ const faq = [
           <span class={tile}><Icon name="bot" size={22} /></span>
           <span class="k">AI</span>
           <b class={amt}>Your key</b>
-          <p class={cardP}>Billed by your provider. As cheap as DeepSeek.</p>
+          <p class={cardP}>From frontier models to ones as cheap as DeepSeek, billed by your provider.</p>
         </li>
       </ul>
     </div>
@@ -179,6 +188,24 @@ const faq = [
       </div>
       <div class="faq mt-0">
         {faq.map(([q, a]) => <details><summary>{q}<Icon name="arrow-right" size={16} /></summary><p set:html={a} /></details>)}
+      </div>
+    </div>
+  </section>
+
+  <section id="setup" aria-labelledby="setup-h">
+    <div class="wrap">
+      <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-14 gap-y-8 rounded-(--r-lg) border border-line bg-surface p-10 shadow-card max-[860px]:grid-cols-[minmax(0,1fr)] max-[560px]:p-6">
+        <div class="grid justify-items-start gap-4">
+          <Eyebrow label="Done for you" />
+          <h2 id="setup-h" class="!max-w-none !text-[clamp(28px,3.2vw,40px)]">Rather not set it up?<br /> <em>We will.</em></h2>
+          <p class="text-[15.5px] text-text">Our team sets Harbor up for your shop, for a fee. The software stays free.</p>
+          <a class="btn btn--primary mt-2" href={`mailto:${site.contact}?subject=Custom%20setup`}><Icon name="mail" size={15} />{site.contact}</a>
+        </div>
+        <ul class="grid gap-2">
+          {help.map(([icon, line]) => (
+            <li class="flex items-center gap-3 rounded-[10px] border border-line bg-bg px-4 py-3 text-[14.5px] text-ink"><span class="text-accent"><Icon name={icon} size={17} /></span>{line}</li>
+          ))}
+        </ul>
       </div>
     </div>
   </section>

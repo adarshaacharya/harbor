@@ -9,6 +9,7 @@ export const site = {
   description:
     'Your shop. On autopilot. AI agents that sell, support customers and run your shop. You set the rules. Harbor handles the work.',
   github: repo,
+  contact: 'contact@getharbor.fyi',
   docs: `${repo}/tree/main/apps/docs`,
   selfHost: `${repo}/blob/main/apps/docs/src/content/docs/self-host/install.md`,
   licence: `${repo}/blob/main/LICENSE`,

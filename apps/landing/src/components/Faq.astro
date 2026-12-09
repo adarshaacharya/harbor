@@ -1,4 +1,5 @@
 ---
+import { site } from '../site'
 import Icon from './Icon.astro'
 
 const faq = [
@@ -8,7 +9,7 @@ const faq = [
   ['Which languages does it speak?', 'Any. It replies in the language your customer writes in.'],
   ['Does it work with my Shopify or WooCommerce store?', 'Yes. Products, stock and orders stay in sync. No website? Harbor gives you a shop page.'],
   ['What does it cost?', 'Harbor is free and open source. Your AI provider bills you for what the AI uses, and you set a monthly limit.'],
-  ['Can someone set it up for me?', 'Yes, for a fee: setup, changes for your shop and support. Write to <a href="mailto:hi@adarsha.dev">hi@adarsha.dev</a>.'],
+  ['Can someone set it up for me?', `Yes, for a fee: setup, changes for your shop and support. Write to <a href="mailto:${site.contact}">${site.contact}</a>.`],
 ]
 ---
 <section class="faq-sec" id="faq" aria-labelledby="faq-h">
