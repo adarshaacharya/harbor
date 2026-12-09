@@ -100,3 +100,5 @@ server {
 
 Without the WebSocket lines the app works, but new messages only appear after a reload.
 
+On Dokploy or Coolify, their own proxy does this: see [Dokploy](/deploy/dokploy/) and [Coolify](/deploy/coolify/).
+

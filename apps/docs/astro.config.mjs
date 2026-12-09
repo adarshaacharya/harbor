@@ -64,7 +64,15 @@ export default defineConfig({
               { label: 'Start here', items: ['deploy', 'deploy/install'] },
               {
                 label: 'Where to run it',
-                items: ['deploy/server', 'deploy/hetzner', 'deploy/digitalocean', 'deploy/aws', 'deploy/hosted'],
+                items: [
+                  'deploy/server',
+                  'deploy/hetzner',
+                  'deploy/digitalocean',
+                  'deploy/aws',
+                  'deploy/hosted',
+                  'deploy/dokploy',
+                  'deploy/coolify',
+                ],
               },
               {
                 label: 'Set it up',

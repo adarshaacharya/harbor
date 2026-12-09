@@ -15,7 +15,7 @@ Harbor is one Docker app with its own database. It runs anywhere Docker does, an
 | **[Hosted platform](/deploy/hosted/)** (Render, Railway, Fly.io) | More than a server | Clicks, no server to look after | Shops that don't want a server. The assistant can't make files there. |
 | **[Your own computer](/deploy/install/#on-your-own-computer)** | Free | One command | Trying it out. Turn the computer off and the shop goes quiet. |
 
-Step-by-step guides for popular servers: **[Hetzner](/deploy/hetzner/)**, **[DigitalOcean](/deploy/digitalocean/)** and **[AWS](/deploy/aws/)**. Any other provider follows [the general guide](/deploy/server/).
+Step-by-step guides for popular servers: **[Hetzner](/deploy/hetzner/)**, **[DigitalOcean](/deploy/digitalocean/)** and **[AWS](/deploy/aws/)**. Any other provider follows [the general guide](/deploy/server/). Already use a server dashboard? See [Dokploy](/deploy/dokploy/) or [Coolify](/deploy/coolify/).
 
 Cloudflare can't run Harbor itself, but it can handle your domain and reach a server at home. See [Domain and HTTPS](/deploy/domain-and-https/).
 
