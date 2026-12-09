@@ -52,7 +52,7 @@ When it finishes, open `https://shop.example.com` and create your account with t
   curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --backup
   ```
 
-- **Restore** a backup with the same command and `--restore`. See [Upgrade and back up](/self-host/upgrade-and-backup/).
+- **Restore** a backup with the same command and `--restore`. See [Upgrade and back up](/deploy/upgrade-and-backup/).
 - **Upgrade** now and then, to get fixes (it backs up first):
 
   ```bash
@@ -92,4 +92,4 @@ Everything it needs comes with it; there is nothing else to sign up for.
 | Sandbox | Where the assistant makes spreadsheets, charts and PDFs. No internet, no keys. |
 | Caddy | HTTPS for your domain. Gets and renews the certificate by itself. |
 
-Optional, when you want them: an S3-compatible bucket for files and any SMTP server for email ([Files and email](/self-host/files-and-email/)).
+Optional, when you want them: [email](/deploy/email/) for invites and password resets, and a [storage bucket](/deploy/storage/) for files.

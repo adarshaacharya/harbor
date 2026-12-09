@@ -9,6 +9,18 @@ import starlightSidebarTopics from 'starlight-sidebar-topics'
 export default defineConfig({
   site: 'https://docs.getharbor.fyi',
   image: { service: passthroughImageService() },
+  // The section was /self-host/ until December 2026; old links keep working.
+  redirects: {
+    '/self-host/install': '/deploy/install/',
+    '/self-host/server': '/deploy/server/',
+    '/self-host/hosted': '/deploy/hosted/',
+    '/self-host/files-and-email': '/deploy/storage/',
+    '/self-host/google': '/deploy/google/',
+    '/self-host/sandbox': '/deploy/sandbox/',
+    '/self-host/settings': '/deploy/settings/',
+    '/self-host/system': '/deploy/system/',
+    '/self-host/upgrade-and-backup': '/deploy/upgrade-and-backup/',
+  },
   integrations: [
     starlight({
       title: 'Harbor',
@@ -16,6 +28,7 @@ export default defineConfig({
       logo: { src: './src/assets/logo.svg' },
       customCss: ['@fontsource-variable/geist', '@fontsource-variable/geist-mono', './src/styles/theme.css'],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/adarshaacharya/harbor' }],
+      components: { SocialIcons: './src/components/SocialIcons.astro' },
       editLink: { baseUrl: 'https://github.com/adarshaacharya/harbor/edit/main/apps/docs/' },
       plugins: [
         starlightImageZoom(),
@@ -44,10 +57,30 @@ export default defineConfig({
             ],
           },
           {
-            label: 'Self-hosting',
-            link: '/self-host/install/',
+            label: 'Deployment',
+            link: '/deploy/',
             icon: 'laptop',
-            items: [{ label: 'Self-hosting', items: [{ autogenerate: { directory: 'self-host' } }] }],
+            items: [
+              { label: 'Start here', items: ['deploy', 'deploy/install'] },
+              {
+                label: 'Where to run it',
+                items: ['deploy/server', 'deploy/hetzner', 'deploy/digitalocean', 'deploy/aws', 'deploy/hosted'],
+              },
+              {
+                label: 'Set it up',
+                items: ['deploy/domain-and-https', 'deploy/email', 'deploy/storage', 'deploy/google', 'deploy/sandbox'],
+              },
+              {
+                label: 'Keep it running',
+                items: [
+                  'deploy/upgrade-and-backup',
+                  'deploy/security',
+                  'deploy/system',
+                  'deploy/troubleshooting',
+                  'deploy/settings',
+                ],
+              },
+            ],
           },
           {
             label: 'Developers',

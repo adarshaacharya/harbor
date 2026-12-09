@@ -46,5 +46,5 @@ for (const s of sections) {
   }
   out.push('')
 }
-writeFileSync(new URL('./src/content/docs/self-host/settings.md', import.meta.url), out.join('\n'))
+writeFileSync(new URL('./src/content/docs/deploy/settings.md', import.meta.url), out.join('\n'))
 console.log(`settings.md: ${sections.reduce((n, s) => n + s.rows.length, 0)} settings in ${sections.length} sections`)

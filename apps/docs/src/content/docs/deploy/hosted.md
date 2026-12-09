@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-On these platforms the web app and the worker run together as one service, with a database and a small disk for uploaded files. The assistant's sandbox (spreadsheets, charts, PDFs) isn't included; everything else works. A [rented server](/self-host/server/) costs less and includes the sandbox.
+On these platforms the web app and the worker run together as one service, with a database and a small disk for uploaded files. The assistant's sandbox (spreadsheets, charts, PDFs) isn't included; everything else works. A [rented server](/deploy/server/) costs less and includes the sandbox.
 
 Each platform gives the service an HTTPS address, and the app uses it by itself, so there is no `PUBLIC_URL` to set unless you add your own domain.
 

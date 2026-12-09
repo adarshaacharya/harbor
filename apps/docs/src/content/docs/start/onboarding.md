@@ -13,7 +13,7 @@ A preview beside each step shows what customers will see. A step counts as done 
 
 ### 1. You
 
-Your name, email, password and photo. You become the owner. On a fresh install only the email given to the installer can do this; see [The first visit](/self-host/install/#the-first-visit).
+Your name, email, password and photo. You become the owner. On a fresh install only the email given to the installer can do this; see [The first visit](/deploy/install/#the-first-visit).
 
 ### 2. Your shop
 

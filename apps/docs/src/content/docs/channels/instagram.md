@@ -9,7 +9,7 @@ Direct messages and comments on your posts, all in the inbox.
 
 ## Before you start
 
-- **A public HTTPS address.** Meta can't reach `localhost` or a plain `http://` address. See [Put it on a server](/self-host/server/), or use a tunnel while testing.
+- **A public HTTPS address.** Meta can't reach `localhost` or a plain `http://` address. See [Put it on a server](/deploy/server/), or use a tunnel while testing.
 - **A Meta developer app.** Create one free at `developers.facebook.com`. Each shop uses its own app.
 - **A professional Instagram account** (business or creator) linked to a Facebook Page.
 

@@ -25,7 +25,7 @@ curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/
 
 Then open the address it prints and create the owner account.
 
-See the [install guide](apps/docs/src/content/docs/self-host/install.md) or [hosted platforms](apps/docs/src/content/docs/self-host/hosted.md).
+See the [install guide](apps/docs/src/content/docs/deploy/install.md) or [hosted platforms](apps/docs/src/content/docs/deploy/hosted.md).
 
 ## Development
 
@@ -54,7 +54,7 @@ TypeScript, React, Hono, PostgreSQL, Drizzle and [Mastra](https://mastra.ai).
 
 - [Quick start](apps/docs/src/content/docs/start/quick-start.md)
 - [Connect your channels](apps/docs/src/content/docs/channels/overview.md)
-- [Self-hosting](apps/docs/src/content/docs/self-host)
+- [Deployment](apps/docs/src/content/docs/deploy)
 
 ## Contributing
 

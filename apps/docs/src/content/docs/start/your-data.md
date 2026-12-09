@@ -21,7 +21,7 @@ Your shop's data lives in your own database, on your own server. Harbor, the pro
 
 Messages, photos and voice notes go only to the AI providers you set up in **Settings → Models, keys & usage**, under your own keys. Nothing is sent to Harbor, and there are no analytics or tracking.
 
-Photos and files stay on your server's disk, or in your own storage bucket. See [Files and email](/self-host/files-and-email/).
+Photos and files stay on your server's disk, or in your own storage bucket. See [File storage](/deploy/storage/).
 
 ## Shops are walled off
 
@@ -42,7 +42,7 @@ Owners and admins can show a saved key after confirming their password. It hides
 | Money | **Money → For your accountant** |
 | Anything else | Ask: "Export orders to Excel for my accountant". See [Ask your shop](/run/ask/). |
 
-For a full copy of everything, including chats, back up the database. See [Upgrade and back up](/self-host/upgrade-and-backup/).
+For a full copy of everything, including chats, back up the database. See [Upgrade and back up](/deploy/upgrade-and-backup/).
 
 ## Deleting a customer
 

@@ -90,7 +90,7 @@ When you confirm a chat order, it's created in the store as **Processing**, so t
 4. Optional: a coupon (**Marketing → Coupons**) and a shipping zone with a flat rate (**WooCommerce → Settings → Shipping**).
 5. Make the keys (steps above) and connect.
 
-To test webhooks on your own computer, the app needs a public address: see [Install](/self-host/install/#reach-it-from-the-internet-while-testing).
+To test webhooks on your own computer, the app needs a public address: see [Install](/deploy/install/#on-your-own-computer).
 
 ## Shopify
 
@@ -205,7 +205,7 @@ In the Dev Dashboard, go to **Stores → Create store**, choose **Dev**, and tic
 
 ## Google Sheets
 
-Paste a link to a sheet anyone with the link can view, or sign in with Google to also write stock and orders back. The page shows the columns it reads. Signing in needs Google set up once by whoever runs this app: see [Connect Google](/self-host/google/).
+Paste a link to a sheet anyone with the link can view, or sign in with Google to also write stock and orders back. The page shows the columns it reads. Signing in needs Google set up once by whoever runs this app: see [Connect Google](/deploy/google/).
 
 ## Switching and disconnecting
 

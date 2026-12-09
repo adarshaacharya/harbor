@@ -66,7 +66,7 @@ The AI leaves a note, like "Order #12 asks for $48, the receipt says $40", or wa
 
 ## Invites and password emails don't arrive
 
-Your server has no email set up. Add teammates with a **Temporary password** instead, or ask whoever runs the server to set up email. See [Files and email](/self-host/files-and-email/).
+Your server has no email set up. Add teammates with a **Temporary password** instead, or ask whoever runs the server to set up email. See [Email](/deploy/email/).
 
 ## Still stuck
 

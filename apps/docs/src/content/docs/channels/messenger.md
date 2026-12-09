@@ -9,7 +9,7 @@ Messages to your Facebook Page and comments on its posts.
 
 ## Before you start
 
-- **A public HTTPS address.** Meta can't reach `localhost` or a plain `http://` address. See [Put it on a server](/self-host/server/), or use a tunnel while testing.
+- **A public HTTPS address.** Meta can't reach `localhost` or a plain `http://` address. See [Put it on a server](/deploy/server/), or use a tunnel while testing.
 - **A Meta developer app.** Create one free at `developers.facebook.com`. Each shop uses its own app.
 - **A Facebook Page** you manage.
 

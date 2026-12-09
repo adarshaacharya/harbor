@@ -1,14 +1,14 @@
 ---
 import Icon from '../components/Icon.astro'
 // Self-host: install, deploy, the server, files and email, upgrade and backup. Facts from the docs
-// (apps/docs/.../self-host/*.md), scripts/install.sh (the terminal lines are its own) and the deploy files.
+// (apps/docs/.../deploy/*.md), scripts/install.sh (the terminal lines are its own) and the deploy files.
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
 import { site } from '../site'
 import '../styles/product.css'
 
-const doc = (path: string) => `${site.docs}/self-host/${path.replace(/\.md$/, '')}/`
+const doc = (path: string) => `${site.docs}/deploy/${path.replace(/\.md$/, '')}/`
 const short = (flag: string) => `curl -fsSL …/install.sh | sh -s -- ${flag}`
 
 const platforms = [
@@ -143,7 +143,7 @@ const code = 'rounded-[5px] bg-sunk px-1.5 py-px font-mono text-[12.5px] leading
       </ul>
       <p class="text-[13.5px] text-muted">To send email, add <code class={code}>SMTP_URL</code> and <code class={code}>EMAIL_FROM</code>.</p>
       <div class="flex flex-wrap gap-x-5 gap-y-2">
-        <a class={link} href={doc('files-and-email.md')}>Files and email<Icon name="arrow-right" size={14} /></a>
+        <a class={link} href={doc('email.md')}>Email<Icon name="arrow-right" size={14} /></a>
         <a class={link} href={doc('settings.md')}>Every setting<Icon name="arrow-right" size={14} /></a>
       </div>
     </div>

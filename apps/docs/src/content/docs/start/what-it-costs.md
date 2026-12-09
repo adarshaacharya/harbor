@@ -65,4 +65,4 @@ That is the price of the whole team: the one answering customers, the one doing 
 
 ## Free ways to try it
 
-Run it on your own computer with Docker and pay only for the AI you use while testing. See [Install](/self-host/install/).
+Run it on your own computer with Docker and pay only for the AI you use while testing. See [Install](/deploy/install/).

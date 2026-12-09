@@ -1,56 +1,124 @@
 ---
 title: Install
-description: Run it with Docker on your own server.
-sidebar:
-  order: 1
+description: The one-command install, every option it takes, installing from the code, and running it on your own computer.
 ---
 
-You need a server with Docker (2 GB of memory is enough to start) and, for WhatsApp and the other channels, a public HTTPS address.
+You need Docker with Compose. On a fresh Ubuntu server, Docker's own script installs both:
+
+```bash
+curl -fsSL https://get.docker.com | sh
+```
 
 ## One command
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --url shop.example.com --email you@example.com
 ```
 
-It downloads the newest version into `~/harbor`, makes `.env` with its secrets, asks for your address and your email, starts everything and prints the address to open. Give it a domain that points to the server (`--url shop.example.com`) and HTTPS is set up by itself. It is safe to run again, and you can read the script before running it. [Put it on a server](/self-host/server/) walks through renting a server and pointing a domain at it, and [Hosted platforms](/self-host/hosted/) covers Render, Railway and Fly.io.
+Use your own domain and email. Point the domain at the server first ([how](/deploy/domain-and-https/)). In a couple of minutes it:
 
-## From the code
+1. Downloads the newest version into `~/harbor`.
+2. Makes `~/harbor/.env` with fresh secrets, readable only by you.
+3. Turns on HTTPS for your domain, with a certificate that renews itself.
+4. Pulls the images and starts everything.
+5. Prints the address to open.
 
-```bash
-git clone <this repository> harbor && cd harbor
-sh scripts/setup.sh    # makes .env with its secrets
-docker compose up -d --build
-```
+Leave out `--url` or `--email` and it asks. It's safe to run again: your settings and secrets are kept.
 
-Then set `PUBLIC_URL` in `.env` to the address people will open, and keep a copy of `.env` somewhere safe: without its `ENCRYPTION_KEY`, saved keys and tokens can't be read.
+Read the script first if you like: it's [scripts/install.sh](https://github.com/adarshaacharya/harbor/blob/main/scripts/install.sh) in the repository.
 
-Compose starts five services: `db` (Postgres with pgvector), `app` (the web app and API on port 3000), `worker` (messages, AI replies, routines), and `sandbox` (the assistant's file jobs, on a private network). Database migrations run when the app starts.
+### Options
+
+Add them after `sh -s --`.
+
+| Option | Does |
+| --- | --- |
+| `--url shop.example.com` | Your address. A domain turns on HTTPS. An `http://` address skips it, for trying things out. |
+| `--email you@example.com` | Only this email can create the owner account |
+| `--dir /path` | Install somewhere other than `~/harbor` |
+| `--version 2c143bb` | Install a particular version (a commit id) instead of the newest |
+| `--no-start` | Prepare everything but don't start it |
+| `--upgrade` | Back up, then move to the newest version. See [Upgrade and back up](/deploy/upgrade-and-backup/). |
+| `--backup` | Save the database, files and `.env` to `~/harbor/backups` |
+| `--restore` | Put the newest backup back. `--from <date>` for an older one, `--yes` to skip the question. |
+| `--doctor` | Check each part and say what's wrong |
 
 ## The first visit
 
-Open `PUBLIC_URL`. A fresh install starts setup, and the first account becomes the owner. So a stranger can't take it first:
+Open your address. A fresh install starts setup, and the first account becomes the owner.
 
-- With `OWNER_EMAIL` set (the installer asks for it), only that email can create the owner account.
-- Without it, you need the setup link. The server prints it when it starts: `docker compose logs app`.
+So a stranger can't take it first, only the email given with `--email` can create that account. Without one, you need the setup link the installer prints. Lost it? It's in the logs:
+
+```bash
+cd ~/harbor && docker compose logs app | grep setup
+```
+
+Then paste an AI key in **Connect your AI**, and follow [Quick start](/start/quick-start/).
+
+## What's in ~/harbor
+
+| Path | What |
+| --- | --- |
+| `.env` | Your settings and secrets. **Copy it somewhere safe**: without its `ENCRYPTION_KEY`, saved AI keys and channel tokens can't be read. |
+| `docker-compose.yml` | The services. Don't edit it; upgrades replace it. |
+| `data/postgres` | The database |
+| `data/uploads` | Photos and files, unless you [use a bucket](/deploy/storage/) |
+| `data/caddy` | The HTTPS certificate |
+| `backups` | What `--backup` saves |
+
+| Service | Does |
+| --- | --- |
+| `app` | The web app and API, on port 3000 |
+| `worker` | Receives and sends messages, runs the AI and routines |
+| `db` | Postgres 17 with pgvector. Only the server itself can reach it. |
+| `sandbox` | The assistant's spreadsheets, charts and PDFs. No internet, no keys. |
+| `caddy` | HTTPS for your domain |
+
+## Change a setting
+
+Edit `~/harbor/.env`, then apply it:
+
+```bash
+cd ~/harbor && docker compose up -d
+```
+
+`docker compose restart` doesn't read `.env` again; `up -d` does. Every setting is in the [settings reference](/deploy/settings/). The app checks them when it starts and names anything missing.
+
+## From the code
+
+For changing Harbor, or building the images yourself:
+
+```bash
+git clone https://github.com/adarshaacharya/harbor.git && cd harbor
+sh scripts/setup.sh           # makes .env with its secrets
+docker compose up -d --build
+```
+
+Then set `PUBLIC_URL` in `.env` to the address people will open. For HTTPS, also set `DOMAIN`, `COMPOSE_PROFILES=https`, `APP_BIND=127.0.0.1` and `TRUST_PROXY=true`, as the installer does.
+
+## On your own computer
+
+The same one command works on a Mac, Windows (with WSL) or Linux computer with [Docker Desktop](https://docs.docker.com/desktop/). Use a local address:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --url http://localhost:3000
+```
+
+The inbox, website chat and email work. WhatsApp, Instagram, Messenger and store webhooks need a public HTTPS address. A free Cloudflare quick tunnel gives your computer one for testing:
+
+```bash
+cloudflared tunnel --url http://localhost:3000
+```
+
+It prints an address like `https://random-words.trycloudflare.com`. Set `PUBLIC_URL` to it and `TRUST_PROXY=true` in `.env`, and apply. The address changes every time the tunnel starts; for a lasting one, see [Cloudflare Tunnel](/deploy/domain-and-https/#cloudflare-tunnel).
 
 ## Check it
 
-**Settings → System** shows whether the database, worker, sandbox, file storage, email and your address are working, and what to do when one isn't. When the app itself won't open, the same list from the command line:
+**Settings → System** shows whether each part works and what to do when one doesn't. If the app won't open at all:
 
 ```bash
-docker compose exec app node apps/server/dist/doctor.js
+cd ~/harbor && docker compose ps                 # is everything running?
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --doctor
 ```
 
-Hosts can watch `/ready`, which answers once the database is reachable.
-
-## Reach it from the internet while testing
-
-Stores (WooCommerce webhooks) and channels (WhatsApp, Instagram, Messenger) call this app, so it needs a public address. To try that from your own computer without a server, use a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/):
-
-```sh
-brew install cloudflared            # or see Cloudflare's downloads page
-cloudflared tunnel --url http://localhost:3000   # the server, where stores and channels call in
-```
-
-It prints an address like `https://random-words.trycloudflare.com`. In `.env`, set `PUBLIC_URL` to it and `TRUST_PROXY=true`, then restart. The address changes every time the tunnel starts, so reconnect your store afterwards to point its webhooks at the new one. For a lasting address, use a named Cloudflare Tunnel or a real server.
+More in [Troubleshooting](/deploy/troubleshooting/).
