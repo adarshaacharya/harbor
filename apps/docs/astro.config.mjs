@@ -6,6 +6,7 @@ import starlightSidebarTopics from 'starlight-sidebar-topics'
 
 // The docs site: plain files, deployable anywhere (Cloudflare Pages, GitHub Pages). No native image add-on.
 export default defineConfig({
+  site: 'https://docs.getharbor.fyi',
   image: { service: passthroughImageService() },
   integrations: [
     starlight({

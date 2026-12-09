@@ -8,7 +8,7 @@ import Base from '../layouts/Base.astro'
 import { site } from '../site'
 import '../styles/product.css'
 
-const doc = (path: string) => `${site.docs}/src/content/docs/self-host/${path}`
+const doc = (path: string) => `${site.docs}/self-host/${path.replace(/\.md$/, '')}/`
 const short = (flag: string) => `curl -fsSL …/install.sh | sh -s -- ${flag}`
 
 const platforms = [

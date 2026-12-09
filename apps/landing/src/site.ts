@@ -10,8 +10,10 @@ export const site = {
     'Your shop. On autopilot. AI agents that sell, support customers and run your shop. You set the rules. Harbor handles the work.',
   github: repo,
   contact: 'contact@getharbor.fyi',
-  docs: `${repo}/tree/main/apps/docs`,
-  selfHost: `${repo}/blob/main/apps/docs/src/content/docs/self-host/install.md`,
+  // The maker. A link left empty is not shown.
+  author: { name: 'Adarsha', site: 'https://adarsha.dev', youtube: 'https://www.youtube.com/@ad4rsha' },
+  docs: 'https://docs.getharbor.fyi',
+  selfHost: 'https://docs.getharbor.fyi/self-host/install/',
   licence: `${repo}/blob/main/LICENSE`,
   app: import.meta.env.PUBLIC_APP_URL || '/self-host',
   install: 'curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh',

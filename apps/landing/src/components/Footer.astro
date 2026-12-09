@@ -48,6 +48,11 @@ const columns = [
       <div>
         <a class="logo" href="/" aria-label="Harbor home"><Logo /><span class="wordmark">harbor</span></a>
         <p>{site.tagline}</p>
+        <ul class="socials">
+          <li><a href={site.github} aria-label="Harbor on GitHub"><img src="/icons/brand-github.svg" alt="" width="16" height="16" /></a></li>
+          {site.author.youtube && <li><a href={site.author.youtube} aria-label="YouTube"><img src="/icons/brand-youtube.svg" alt="" width="16" height="16" /></a></li>}
+          <li><a href={site.author.site} aria-label={`${site.author.name}'s site`}><Icon name="globe" size={16} /></a></li>
+        </ul>
       </div>
       {columns.map((c) => (
         <div>
@@ -58,6 +63,7 @@ const columns = [
     </div>
     <div class="foot-bottom">
       <span>© 2026 Harbor</span>
+      <a class="built" href={site.author.site}>Built by <b>{site.author.name}</b></a>
     </div>
   </div>
 </footer>

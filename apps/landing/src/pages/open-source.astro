@@ -11,7 +11,7 @@ import '../styles/product.css'
 import '../styles/pages/open-source.css'
 
 const repoName = site.github.replace('https://github.com/', '')
-const doc = (path: string) => `${site.docs}/src/content/docs/${path}`
+const doc = (path: string) => `${site.docs}/${path.replace(/\.md$/, '')}/`
 
 // The repository's top level, each with a recent commit message from it.
 const tree = [

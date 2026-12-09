@@ -487,6 +487,14 @@ a.os-cell:hover { border-color: var(--line-strong); }
 .foot a { color: var(--text); }
 .foot a:hover { color: var(--ink); }
 .foot .logo { color: var(--ink); }
+.foot .socials { display: flex; gap: 8px; margin-top: 18px; }
+.socials a { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); transition: border-color .15s, color .15s; }
+.socials a:hover { border-color: var(--line-strong); color: var(--ink); }
+.socials img { opacity: .7; transition: opacity .15s; }
+.socials a:hover img { opacity: 1; }
+.foot-bottom .built { margin-left: auto; color: var(--faint); }
+.foot-bottom .built b { font-weight: 500; color: var(--muted); }
+.foot-bottom .built:hover b { color: var(--ink); }
 .foot-bottom { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 40px; padding: 20px 0 28px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px; }
 
 /* smaller screens */
