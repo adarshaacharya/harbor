@@ -26,7 +26,7 @@ pnpm dev
 | Command | What it does |
 | --- | --- |
 | `pnpm bootstrap` | Makes `.env` with fresh secrets and starts Postgres in Docker. Safe to run again. |
-| `pnpm dev` | Runs the API on `:3000`, the worker, the web app on `:5173` and the sandbox, all reloading on save. |
+| `pnpm dev` | Runs the web app, API, worker, sandbox and website, all reloading on save. |
 
 Open `http://localhost:5173`. Setup starts, and the first account you make is the owner.
 
@@ -67,6 +67,20 @@ Website chat works straight away. WhatsApp, Instagram, Messenger and store webho
 | `packages/channels` | WhatsApp, Instagram, Messenger, email, Telegram |
 | `packages/env` | Install settings, checked at startup |
 
+## What runs where
+
+| App | Address | Command |
+| --- | --- | --- |
+| Web app | `http://localhost:5173` | `pnpm dev` |
+| API | `http://localhost:3000` | `pnpm dev` |
+| Worker | (no page) | `pnpm dev` |
+| Sandbox | `http://127.0.0.1:8790` | `pnpm dev` |
+| Website | `http://localhost:4322` | `pnpm dev`, or alone: `pnpm landing` |
+| Docs | `http://localhost:4321` | `pnpm docs` |
+| Mastra Studio | `http://localhost:4100` | `pnpm studio` |
+
+`pnpm dev` starts the first five and prints their addresses once they're up. To run only some, pass turbo filters: `pnpm dev --filter @harbor/server --filter @harbor/web`.
+
 ## Useful commands
 
 | Command | What it does |
@@ -76,8 +90,7 @@ Website chat works straight away. WhatsApp, Instagram, Messenger and store webho
 | `pnpm format` | Fixes formatting |
 | `pnpm db:generate` | Makes a migration after you change `packages/db/src/schema.ts` |
 | `pnpm --filter @harbor/ai test` | Runs the tests. They never call an AI. |
-| `pnpm --filter @harbor/docs docs:dev` | Runs this site on `:4321` |
-| `pnpm studio` | Opens Mastra Studio on `:4100` to look at AI runs and evals |
+| `pnpm studio` | Opens Mastra Studio to look at AI runs and evals |
 
 ## When it doesn't start
 

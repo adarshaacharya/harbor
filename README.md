@@ -34,8 +34,20 @@ Requires Node 24, pnpm 10 and Docker.
 ```bash
 pnpm install
 pnpm bootstrap   # creates .env and starts the database
-pnpm dev         # server, worker and web on http://localhost:5173
+pnpm dev         # everything below except docs and Studio
 ```
+
+| App | Address | Command |
+| --- | --- | --- |
+| Web app | `http://localhost:5173` | `pnpm dev` |
+| API | `http://localhost:3000` | `pnpm dev` |
+| Worker | (no page) | `pnpm dev` |
+| Sandbox | `http://127.0.0.1:8790` | `pnpm dev` |
+| Website | `http://localhost:4322` | `pnpm dev`, or alone: `pnpm landing` |
+| Docs | `http://localhost:4321` | `pnpm docs` |
+| Mastra Studio | `http://localhost:4100` | `pnpm studio` |
+
+`pnpm dev` starts the first five and prints their addresses once they're up. To run only some, pass turbo filters: `pnpm dev --filter @harbor/server --filter @harbor/web`.
 
 | Command | What it does |
 | --- | --- |
