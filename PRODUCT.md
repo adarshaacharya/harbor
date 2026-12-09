@@ -18,7 +18,7 @@ One inbox for every customer chat, with an AI agent that actually sells: it answ
 
 ## Positioning
 
-100% free and open source, self-hosted. No paid tiers or SaaS. Each business brings its own AI key (DeepSeek by default, very cheap). The AI is agentic but accountable: it places orders as pending, a person approves them, and every AI action stays visible to staff.
+100% free and open source, self-hosted. Each business brings its own AI key (DeepSeek by default, very cheap). The AI is agentic but accountable: it places orders as pending, a person approves them, and every AI action stays visible to staff.
 
 ## Operating Context
 
@@ -53,4 +53,4 @@ One inbox for every customer chat, with an AI agent that actually sells: it answ
 2. AI visible and accountable: staff can always see what the AI did and override it.
 3. Standard over novel: match the patterns people know from established inboxes, executed better.
 4. Phone and desktop are equals.
-5. Free forever: no feature gated, no paid dependency.
+5. Open source: no paid dependency needed to run it.
