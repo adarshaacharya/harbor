@@ -51,7 +51,7 @@ function expose(tool: AnyTool, write: boolean) {
       if (write && current.scope !== 'write') {
         return {
           ok: false,
-          error: 'This token can only look things up. Make a token with changes allowed in Settings → AI agents.',
+          error: 'This token can only look things up. Make a token with changes allowed in Settings → Claude & ChatGPT.',
         }
       }
       const { confirmed, ...input } = raw as { confirmed?: boolean }

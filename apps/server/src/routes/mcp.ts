@@ -143,7 +143,7 @@ export function mcpEndpoint({ db }: { db: Db }) {
   return app
 }
 
-/** Tokens for outside agents, made in Settings → AI agents. Each acts as the teammate who made it. */
+/** Tokens for outside agents, made in Settings → Claude & ChatGPT. Each acts as the teammate who made it. */
 export function apiTokenRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
