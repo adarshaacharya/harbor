@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Check, LogOut, Monitor, Moon, Settings, Sun } from 'lucide-react'
+import { BookOpen, Check, LogOut, Monitor, Moon, Settings, Sun } from 'lucide-react'
 import { SignOutDialog } from '@/components/sign-out-dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
@@ -18,6 +18,7 @@ import { useTheme } from '@/context/theme-provider'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import useDialogState from '@/hooks/use-dialog-state'
 import { setMyStatus, usersQuery } from '@/lib/api'
+import { DOCS_URL } from '@/lib/links'
 import { cn } from '@/lib/utils'
 
 const themes = [
@@ -111,6 +112,12 @@ export function UserMenu({ side = 'right' }: { side?: 'right' | 'bottom' }) {
               <Settings />
               Settings
             </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <a href={DOCS_URL} target="_blank" rel="noreferrer">
+              <BookOpen />
+              Help & docs
+            </a>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setOpen(true)}>

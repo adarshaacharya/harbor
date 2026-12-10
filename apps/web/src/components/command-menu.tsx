@@ -1,7 +1,7 @@
 import { formatMoney } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { ArrowRight, Package, ShoppingBag, User } from 'lucide-react'
+import { ArrowRight, BookOpen, Package, ShoppingBag, User } from 'lucide-react'
 import React from 'react'
 import {
   CommandDialog,
@@ -15,6 +15,7 @@ import {
 import { useSearch } from '@/context/search-provider'
 import { useAbility } from '@/hooks/use-ability'
 import { contactsQuery, ordersTableQuery, productsTableQuery } from '@/lib/api'
+import { DOCS_URL } from '@/lib/links'
 import { sidebarData } from './layout/data/sidebar-data'
 import { ScrollArea } from './ui/scroll-area'
 
@@ -119,6 +120,15 @@ export function CommandMenu() {
               })}
             </CommandGroup>
           ))}
+          <CommandGroup heading="Help">
+            <CommandItem
+              value="Help docs guide how to"
+              onSelect={() => go(() => window.open(DOCS_URL, '_blank', 'noreferrer'))}
+            >
+              <BookOpen className="text-muted-foreground" />
+              Help & docs
+            </CommandItem>
+          </CommandGroup>
         </ScrollArea>
       </CommandList>
     </CommandDialog>
