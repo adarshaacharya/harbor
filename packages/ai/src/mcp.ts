@@ -46,12 +46,15 @@ function expose(tool: AnyTool, write: boolean) {
     inputSchema: write
       ? schema.extend({ confirmed: z.boolean().describe('false first, to preview; true only after your user agreed') })
       : schema,
+    // Mastra's read/change tag: clients may run a look-up without asking, and ask before a change.
+    mcp: { annotations: { readOnlyHint: !write } },
     execute: async (raw: unknown) => {
       const current = who()
       if (write && current.scope !== 'write') {
         return {
           ok: false,
-          error: 'This token can only look things up. Make a token with changes allowed in Settings → Claude & ChatGPT.',
+          error:
+            'This token can only look things up. Make a token with changes allowed in Settings → Claude & ChatGPT.',
         }
       }
       const { confirmed, ...input } = raw as { confirmed?: boolean }

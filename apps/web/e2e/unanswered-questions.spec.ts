@@ -10,7 +10,7 @@ const script = (...args: string[]) =>
 
 /**
  * Questions the AI couldn't answer (Rep AI's "Missing information"): two customers asked the same thing in other
- * words and the AI couldn't answer, so it shows once in Review's suggested fixes, asked twice. The owner types the
+ * words and the AI couldn't answer, so it shows once in Review › To fix, asked twice. The owner types the
  * answer once; it is saved to the AI's knowledge under the question and the question leaves the list. The chats,
  * question and knowledge are removed afterwards.
  */
@@ -23,12 +23,13 @@ test('the owner answers a question the AI couldn’t, once', async ({ page }) =>
     await page.goto('/review')
     const item = page.getByRole('listitem').filter({ hasText: question })
     await expect(item).toHaveCount(1)
-    await expect(item.getByText('asked 2×')).toBeVisible()
     await item.getByRole('button', { name: 'Answer', exact: true }).click()
-    await item.getByRole('textbox').fill(answer)
+    const detail = page.getByRole('region', { name: question })
+    await expect(detail.getByText('Asked 2×')).toBeVisible()
+    await detail.getByRole('textbox').fill(answer)
     await page.screenshot({ path: test.info().outputPath('unanswered-question.png') })
     const saving = page.waitForResponse((r) => r.request().method() === 'POST' && /\/approve$/.test(r.url()))
-    await item.getByRole('button', { name: 'Save answer' }).click()
+    await detail.getByRole('button', { name: 'Save answer' }).click()
     expect((await saving).ok()).toBe(true)
     await expect(page.getByText('Added to the AI’s knowledge')).toBeVisible()
     await expect(

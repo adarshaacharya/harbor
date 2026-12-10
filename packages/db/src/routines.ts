@@ -321,8 +321,8 @@ export async function routineHealth(
 }
 
 /**
- * Routine runs for the Tasks page: everything still running or waiting on an owner who hasn't looked yet, plus what ended in the last
- * `days`, newest first. Skipped runs (nothing to do before the AI started) are left out.
+ * Routine runs for the teammate's work list (the nav's live dot): everything still running or waiting on an owner
+ * who hasn't looked yet, plus what ended in the last `days`, newest first. Skipped runs (nothing to do before the AI started) are left out.
  */
 export async function routineRunsForTasks(db: Db, days = 7, limit = 100) {
   const since = new Date(Date.now() - days * 86_400_000)

@@ -1,61 +1,61 @@
-import { type AiResults, formatMoney } from '@harbor/shared'
+import { type AiResults, formatMoney, type InspectorReport } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Panel } from '@/features/reports'
 import { BarChart, type BarRow, Legend, type Series } from '@/features/reports/charts'
-import { aiResultsQuery } from '@/lib/api'
+import { aiResultsQuery, inspectorQuery } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { ProductSearch } from './search'
 
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : null)
 const show = (n: number | null) => (n === null ? '–' : `${n}%`)
 
 /**
- * What the AI did on its own (Manifest's case-study numbers, from the shop's own data): solved with no person by
- * month, the orders it took, product chats that ended in an order, how its chats were checked, and, once there are
- * some, ratings and the website's chatted-vs-didn't numbers. What customers ask about is on the Chats tab.
+ * How the AI is doing, from the shop's own data (Manifest's case-study numbers): solved alone and the orders it took
+ * this month, how many checked chats were right, then by month, product search, and by agent, skill and topic.
  */
-export function ResultsTab() {
+export function ResultsTab({ days }: { days: 7 | 30 }) {
   const { data } = useQuery(aiResultsQuery)
-  if (!data) return <Skeleton className="mx-4 h-80 rounded-[10px] md:mx-6" />
+  const { data: report } = useQuery(inspectorQuery(days))
+  if (!data) return <Skeleton className="mx-4 mt-4 h-80 rounded-[10px] md:mx-6" />
   const now = data.months.at(-1)
   const before = data.months.at(-2)
   const solved = now ? pct(now.chats - now.handed, now.chats) : null
   const solvedBefore = before ? pct(before.chats - before.handed, before.chats) : null
-  const money = (n: number) => formatMoney(n, data.currency)
+  const right = report ? pct(report.right, report.checked) : null
   const stats: Stat[] = [
     {
-      label: 'Solved with no person',
+      label: 'Solved alone',
       value: show(solved),
       hint: solvedBefore !== null ? `${solvedBefore}% last month` : 'This month',
     },
-    { label: 'Orders the AI took', value: (now?.orders ?? 0).toLocaleString('en'), hint: money(now?.sales ?? 0) },
-    ...(data.rated
-      ? [
-          {
-            label: 'Rated helpful',
-            value: show(pct(data.rated.helpful, data.rated.total)),
-            hint: `of ${data.rated.total} ratings`,
-          } satisfies Stat,
-        ]
-      : []),
     {
-      label: 'Flagged',
-      value: show(now ? pct(now.flagged, now.checked) : null),
-      hint: now?.checked ? `of ${now.checked} chats checked` : 'none checked yet',
+      label: 'Orders from the AI',
+      value: (now?.orders ?? 0).toLocaleString('en'),
+      hint: formatMoney(now?.sales ?? 0, data.currency),
+    },
+    {
+      label: 'Right answers',
+      value: show(right),
+      aside: report?.checked ? `${report.right} of ${report.checked}` : undefined,
+      hint: `Last ${days} days`,
+      tone: right !== null && right < 90 ? 'danger' : undefined,
     },
   ]
   const month = (m: AiResults['months'][number]) => format(parseISO(m.month), 'MMM')
   const solvedSeries: Series[] = [
-    { key: 'alone', label: 'No person', className: 'bg-ai' },
+    { key: 'alone', label: 'Alone', className: 'bg-ai' },
     { key: 'handed', label: 'Handed over', className: 'bg-muted-foreground/30' },
   ]
   const solvedRows: BarRow[] = data.months.map((m) => ({
     key: m.month,
     label: month(m),
-    title: `${format(parseISO(m.month), 'MMMM')} · ${show(pct(m.chats - m.handed, m.chats))} with no person`,
+    title: `${format(parseISO(m.month), 'MMMM')} · ${show(pct(m.chats - m.handed, m.chats))} alone`,
     values: { alone: m.chats - m.handed, handed: m.handed },
   }))
+  const productChats = data.months.some((m) => m.productChats > 0)
   const productRows: BarRow[] = data.months.map((m) => ({
     key: m.month,
     label: month(m),
@@ -63,28 +63,94 @@ export function ResultsTab() {
     values: { ordered: pct(m.productChatsOrdered, m.productChats) ?? 0 },
   }))
   return (
-    <div className="flex flex-col gap-4">
-      <StatStrip stats={stats} />
-      <div className="grid gap-4 px-4 md:px-6 @5xl/reports:grid-cols-2">
-        <Panel
-          title="Solved with no person, by month"
-          description="Customer chats the AI answered"
-          action={<Legend series={solvedSeries} />}
-        >
-          <BarChart rows={solvedRows} series={solvedSeries} empty="No chats yet" label="Solved with no person" />
-        </Panel>
-        <Panel title="Product chats that ended in an order" description="An order within a week, by month">
-          <BarChart
-            rows={productRows}
-            series={[{ key: 'ordered', label: 'Ended in an order', className: 'bg-ai' }]}
-            format={(n) => `${n}%`}
-            empty="No product chats yet"
-            label="Product chats that ended in an order"
-          />
-        </Panel>
+    <div className="flex flex-col gap-6 pb-12">
+      <div className="flex flex-col gap-4">
+        <StatStrip stats={stats} />
+        <div className={cn('grid gap-4 px-4 md:px-6', productChats && '@5xl/reports:grid-cols-2')}>
+          <Panel title="Solved alone, by month" action={<Legend series={solvedSeries} />}>
+            <BarChart rows={solvedRows} series={solvedSeries} empty="No chats yet" label="Solved alone" />
+          </Panel>
+          {productChats && (
+            <Panel title="Product chats that ended in an order">
+              <BarChart
+                rows={productRows}
+                series={[{ key: 'ordered', label: 'Ended in an order', className: 'bg-ai' }]}
+                format={(n) => `${n}%`}
+                empty="No product chats yet"
+                label="Product chats that ended in an order"
+              />
+            </Panel>
+          )}
+        </div>
+        {data.website && <Website website={data.website} />}
       </div>
-      {data.website && <Website website={data.website} />}
+      <ProductSearch />
+      {report && <Breakdowns report={report} />}
     </div>
+  )
+}
+
+/** Right answers by agent and by skill, and what customers asked about; each only when it has something. */
+function Breakdowns({ report: r }: { report: InspectorReport }) {
+  if (!r.byAgent.length && !r.bySkill.length && !r.themes.length) return null
+  return (
+    <div className="grid gap-8 px-4 md:px-6 lg:grid-cols-3">
+      {r.byAgent.length > 0 && (
+        <Bars
+          title="By agent"
+          rows={r.byAgent.map((a) => ({ id: a.key, label: a.name, right: a.right, all: a.checked }))}
+        />
+      )}
+      {r.bySkill.length > 0 && (
+        <Bars
+          title="By skill"
+          rows={r.bySkill.map((k) => ({ id: k.id, label: k.name, right: k.right, all: k.chats }))}
+        />
+      )}
+      {r.themes.length > 0 && (
+        <section className="flex flex-col gap-2.5">
+          <h2 className="font-semibold text-foreground">What customers asked about</h2>
+          <ul className="flex flex-col gap-1.5">
+            {r.themes.map((t) => (
+              <li key={t.title} className="flex items-center justify-between gap-3">
+                <span className="truncate text-foreground">{t.title}</span>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{t.chats} chats</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+/** Right answers out of the chats checked, as bars: one per agent or skill. */
+function Bars({ title, rows }: { title: string; rows: { id: string; label: string; right: number; all: number }[] }) {
+  return (
+    <section className="flex flex-col gap-2.5">
+      <h2 className="font-semibold text-foreground">{title}</h2>
+      <ul className="flex flex-col gap-2.5">
+        {rows.map((row) => {
+          const p = pct(row.right, row.all) ?? 0
+          return (
+            <li key={row.id} className="flex flex-col gap-1">
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="truncate text-foreground">{row.label}</span>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {p}% · {row.all} chats
+                </span>
+              </span>
+              <span className="h-1.5 overflow-hidden rounded-full bg-muted">
+                <span
+                  className={cn('block h-full rounded-full', p < 90 ? 'bg-destructive/70' : 'bg-success')}
+                  style={{ width: `${p}%` }}
+                />
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

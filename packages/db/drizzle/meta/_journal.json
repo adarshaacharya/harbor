@@ -1905,6 +1905,13 @@
       "when": 1796904461262,
       "tag": "0271_bring_back_comment_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1796912620702,
+      "tag": "0272_narrow_jimmy_woo",
+      "breakpoints": true
     }
   ]
 }

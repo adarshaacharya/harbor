@@ -7,8 +7,10 @@ import {
   getWorkspace,
   knowledgeHistory,
   knowledgeSources,
+  MAX_KNOWLEDGE_CHARS,
   rebuildChunks,
   restoreKnowledgeVersion,
+  saveKnowledge,
 } from '@harbor/db'
 import {
   endsOnField,
@@ -25,7 +27,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
-import { fileText, MAX_CONTENT_CHARS, SourceError, saveKnowledge } from '../knowledge-files.ts'
+import { fileText, SourceError } from '../knowledge-files.ts'
 import { fetchPage } from '../web-pages.ts'
 
 type Row = typeof knowledgeSources.$inferSelect
@@ -169,7 +171,7 @@ export function knowledgeRoutes({ db }: { db: Db }) {
       const page = await fetchPage(row.url)
       const [updated] = await db
         .update(knowledgeSources)
-        .set({ content: page.text.slice(0, MAX_CONTENT_CHARS), error: null })
+        .set({ content: page.text.slice(0, MAX_KNOWLEDGE_CHARS), error: null })
         .where(eq(knowledgeSources.id, row.id))
         .returning()
       if (!updated) return c.json({ error: 'Not found' }, 404)

@@ -15,7 +15,6 @@ import {
   conversations,
   createProduct,
   type Db,
-  endsAtFor,
   eq,
   fulfillOrder,
   getAgentCached,
@@ -54,11 +53,10 @@ import {
   type AskRisk,
   COURIER_INFO,
   COURIERS,
-  endsOnField,
   formatMoney,
   higherRisk,
+  type MadeItem,
   parseCsv,
-  playbookBody,
   priceRisk,
   QUEUES,
   SALES_PACE_DAYS,
@@ -78,6 +76,7 @@ import { TaskSignalProvider } from '@mastra/core/signals'
 import { askUserTool, createCodeMode, createTool, submitPlanTool, type Tool } from '@mastra/core/tools'
 import { QuickJsCodeModeTransport } from '@mastra/quickjs'
 import { z } from 'zod'
+import { orderActions } from '../actions/orders.ts'
 import { AGENT_MEMORY_RULES, assistantMemory } from '../agent-memory.ts'
 import { type ChangeCheck, type ChangeTool, changeTool, isChangeTool } from '../change-tool.ts'
 import { competitorTools } from '../competitor-tools.ts'
@@ -112,7 +111,9 @@ import {
 } from '../sandbox.ts'
 import { TaskCostCap } from '../task-cost.ts'
 import { trendsTools } from '../trends/tools.ts'
+import { describeAbilities } from './abilities.ts'
 import { ASSISTANT_SKILLS } from './assistant-skills.ts'
+import { buildChangeTools, buildReadTools } from './build-tools.ts'
 import { agentOf, ownerWords, whoYouAre } from './owner-words.ts'
 import { queryShopData, shopDataGuide } from './shop-data.ts'
 import { JOB_AGENT_KEY, JOB_TIMEOUT_MS, jobAgent, startJob } from './shop-job.ts'
@@ -560,6 +561,9 @@ async function variantToChange(variantId: string): Promise<{ error: string } | {
 
 const updateStock = changeTool({
   id: 'update-stock',
+  page: '/products',
+  permission: ['update', 'Product'],
+  refused: 'You do not have permission to change stock',
   description: 'Set a variant’s stock count (variantId from stock-levels).',
   inputSchema: z.object({ variantId: z.uuid(), stock: z.number().int().min(0).max(100_000) }),
   check: async ({ variantId, stock }) => {
@@ -574,8 +578,6 @@ const updateStock = changeTool({
     }
   },
   execute: async ({ variantId, stock }, context) => {
-    if (!allowed(context, 'update', 'Product'))
-      return { ok: false, error: 'You do not have permission to change stock' }
     const found = await variantToChange(variantId)
     if (!('variant' in found)) return { ok: false, error: found.error }
     const made = await makeChanges(db(), [{ kind: 'variant', id: variantId, set: { stock } }], changedBy(context))
@@ -585,6 +587,9 @@ const updateStock = changeTool({
 
 const updatePrice = changeTool({
   id: 'update-price',
+  page: '/products',
+  permission: ['update', 'Product'],
+  refused: 'You do not have permission to change prices',
   description: 'Set a variant’s price (variantId from stock-levels).',
   inputSchema: z.object({ variantId: z.uuid(), price: z.number().min(0).max(10_000_000) }),
   check: async ({ variantId, price }) => {
@@ -612,8 +617,6 @@ const updatePrice = changeTool({
     }
   },
   execute: async ({ variantId, price }, context) => {
-    if (!allowed(context, 'update', 'Product'))
-      return { ok: false, error: 'You do not have permission to change prices' }
     const found = await variantToChange(variantId)
     if (!('variant' in found)) return { ok: false, error: found.error }
     const made = await makeChanges(db(), [{ kind: 'variant', id: variantId, set: { price } }], changedBy(context))
@@ -790,12 +793,13 @@ const checkChanges = createTool({
 
 const applyChanges = changeTool({
   id: 'apply-changes',
+  page: '/products',
+  permission: ['update', 'Product'],
+  refused: 'You do not have permission to change products',
   description: 'Apply the changes check-changes checked, by its checkId.',
   inputSchema: z.object({ checkId: z.uuid() }),
   check: async ({ checkId }) => checkedCard(checkId),
   execute: async ({ checkId }, context) => {
-    if (!allowed(context, 'update', 'Product'))
-      return { ok: false, error: 'You do not have permission to change products' }
     const held = await takeChecked<{ kind: 'price' | 'stock'; changes: BulkChange[] }>(checkId, who(context).id)
     if (!held) return { ok: false, error: 'That check expired. Check the changes again.' }
     const made = await makeChanges(
@@ -818,6 +822,9 @@ const applyChanges = changeTool({
 
 const orderAction = changeTool({
   id: 'update-order',
+  page: '/orders',
+  permission: ['update', 'Order'],
+  refused: 'You do not have permission to change orders',
   description:
     'Confirm a pending order (takes stock off), mark it sent (ship), cancel it (stock goes back), or mark it paid.',
   inputSchema: z.object({
@@ -848,7 +855,6 @@ const orderAction = changeTool({
     return { card: { ...card, link: `/orders?order=${orderNumber}`, risk, undo: 'no' as const } }
   },
   execute: async ({ orderNumber, action, deliveryFee, reason }, context) => {
-    if (!allowed(context, 'update', 'Order')) return { ok: false, error: 'You do not have permission to change orders' }
     const [order] = await db().select().from(orders).where(eq(orders.number, orderNumber))
     if (!order) return { ok: false, error: `No order #${orderNumber}` }
     const fee = deliveryFee ?? (await getWorkspace(db())).deliveryFee
@@ -1069,13 +1075,15 @@ async function checkBooking(input: z.infer<typeof bookDeliveryInput>): Promise<C
 
 const bookDeliveryTool = changeTool({
   id: 'book-delivery',
+  page: '/orders',
+  permission: ['update', 'Order'],
+  refused: 'You do not have permission to change orders',
   description:
     'Book a courier to deliver a confirmed order (find-delivery-area first when the courier needs an area). The ' +
     'address, phone and cash to collect come from the order. The order is marked sent with the tracking number.',
   inputSchema: bookDeliveryInput,
   check: checkBooking,
   execute: async (input, context) => {
-    if (!allowed(context, 'update', 'Order')) return { ok: false, error: 'You do not have permission to change orders' }
     const checked = await checkBooking(input)
     if ('error' in checked) return { ok: false, error: checked.error }
     const [order] = await db().select({ id: orders.id }).from(orders).where(eq(orders.number, input.orderNumber))
@@ -1257,11 +1265,13 @@ const checkPayout = createTool({
 
 const applyPayout = changeTool({
   id: 'apply-payout',
+  page: '/money',
+  permission: ['update', 'Order'],
+  refused: 'You do not have permission to change orders',
   description: 'Apply the payout check-payout checked, by its checkId.',
   inputSchema: z.object({ checkId: z.uuid() }),
   check: async ({ checkId }) => checkedCard(checkId),
   execute: async ({ checkId }, context) => {
-    if (!allowed(context, 'update', 'Order')) return { ok: false, error: 'You do not have permission to change orders' }
     const user = who(context)
     const shown = await takeChecked<HeldPayout>(checkId, user.id)
     if (!shown) return { ok: false, error: 'That check expired. Check the payout again.' }
@@ -1358,6 +1368,9 @@ const draftProduct = createTool({
 
 const createProductTool = changeTool({
   id: 'create-product',
+  page: '/products',
+  permission: ['create', 'Product'],
+  refused: 'You do not have permission to add products',
   description:
     'Add a product to the catalogue, after draft-product and with the price and stock the owner gave (fix what a ' +
     'decline says and call again).',
@@ -1391,9 +1404,7 @@ const createProductTool = changeTool({
       },
     }
   },
-  execute: async (input, context) => {
-    if (!allowed(context, 'create', 'Product'))
-      return { ok: false, error: 'You do not have permission to add products' }
+  execute: async (input) => {
     const db = getDb()
     const { currency } = await getWorkspace(db)
     const product = await createProduct(db, { ...input, currency, active: true })
@@ -1477,12 +1488,13 @@ const checkProductsFile = createTool({
 
 const addProducts = changeTool({
   id: 'add-products',
+  page: '/products',
+  permission: ['create', 'Product'],
+  refused: 'You do not have permission to add products',
   description: 'Add the products check-products-file checked, by its checkId.',
   inputSchema: z.object({ checkId: z.uuid() }),
   check: async ({ checkId }) => checkedCard(checkId),
   execute: async ({ checkId }, context) => {
-    if (!allowed(context, 'create', 'Product'))
-      return { ok: false, error: 'You do not have permission to add products' }
     const held = await takeChecked<HeldProducts>(checkId, who(context).id)
     if (!held) return { ok: false, error: 'That check expired. Check the file again.' }
     for (const p of held.products)
@@ -1517,6 +1529,9 @@ async function returnToReceive(orderNumber: number): Promise<{ error: string } |
 
 const returnReceived = changeTool({
   id: 'return-received',
+  page: '/orders',
+  permission: ['update', 'Conversation'],
+  refused: 'You do not have permission to do this',
   description:
     'A returned item came back to the shop ("got #1024 back"). Stock goes back up, and the Sales agent settles it ' +
     'with the customer: a refund then waits for the owner’s approval, an exchange gets its new order. To list ' +
@@ -1534,8 +1549,6 @@ const returnReceived = changeTool({
     }
   },
   execute: async ({ orderNumber }, context) => {
-    if (!allowed(context, 'update', 'Conversation'))
-      return { ok: false, error: 'You do not have permission to do this' }
     const found = await returnToReceive(orderNumber)
     if (!('ret' in found)) return { ok: false, error: found.error }
     const ret = found.ret
@@ -1640,14 +1653,15 @@ async function checkProductDetails(input: z.infer<typeof productDetailsInput>): 
 
 const updateProductDetails = changeTool({
   id: 'update-product-details',
+  page: '/products',
+  permission: ['update', 'Product'],
+  refused: 'You do not have permission to change products',
   description:
     'Change a product’s name, description or category (not price or stock), e.g. to make it clearer for customers ' +
     'and search. Products from a store or sheet are changed there instead.',
   inputSchema: productDetailsInput,
   check: checkProductDetails,
   execute: async (input, context) => {
-    if (!allowed(context, 'update', 'Product'))
-      return { ok: false, error: 'You do not have permission to change products' }
     const checked = await checkProductDetails(input)
     if ('error' in checked) return { ok: false, error: checked.error }
     const [match] = await searchProducts(db(), input.product, 1)
@@ -1771,6 +1785,9 @@ async function checkShopPage(input: z.infer<typeof shopPageInput>): Promise<Chan
 
 const updateShopPage = changeTool({
   id: 'update-shop-page',
+  page: '/settings/shop',
+  permission: ['update', 'Workspace'],
+  refused: 'Only admins can change the shop page',
   description:
     'Arrange the shop’s public page (/s/<shop>): turn it on or off, write its intro, choose which products show ' +
     'first, hide or show products, and set its links (link-in-bio: TikTok, size guide, anything). Prices, photos ' +
@@ -1778,7 +1795,6 @@ const updateShopPage = changeTool({
   inputSchema: shopPageInput,
   check: checkShopPage,
   execute: async (input, context) => {
-    if (!allowed(context, 'update', 'Workspace')) return { ok: false, error: 'Only admins can change the shop page' }
     const checked = await checkShopPage(input)
     if ('error' in checked) return { ok: false, error: checked.error }
     const { next, slug } = await plannedShopPage(input)
@@ -1869,6 +1885,9 @@ async function checkUndo({ ids }: { ids: string[] }): Promise<ChangeCheck> {
 
 const undoChangesTool = changeTool({
   id: 'undo-changes',
+  // Anyone who may change products; a settings change also needs settings rights (checked per change below).
+  permission: ['update', 'Product'],
+  refused: 'You do not have permission to change products',
   description:
     'Undo changes from recent-changes by their ids, only ones with canUndo ("undo the tone change you made", "put ' +
     'back this morning\'s prices"). Each goes back to how it was before that change, and nothing else moves. Sent ' +
@@ -1905,90 +1924,15 @@ const undoChangesTool = changeTool({
   },
 })
 
-const skillInput = z.object({
-  name: z.string().describe('2–4 words, like "UPI payments"'),
-  trigger: z.string().describe('When it applies, one line'),
-  instructions: z.string().describe('3–6 numbered steps'),
-  agents: z
-    .array(z.enum(['sales', 'assistant']))
-    .default(['sales'])
-    .describe('sales = customer chats (usual); assistant = you, the Operations agent'),
-  until: endsOnField
-    .optional()
-    .describe(
-      'Only when the owner says it ends ("until 5 Dec", "this week only"): its last day, YYYY-MM-DD in the shop’s ' +
-        'timezone. After it no agent uses the skill. Leave out otherwise.',
-    ),
-})
-
-/** "2026-12-05" → "5 Dec 2026", the day as the owner reads it. */
-const dayText = (day: string) =>
-  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(`${day}T00:00:00Z`),
-  )
-
-async function checkSkill(input: z.infer<typeof skillInput>): Promise<ChangeCheck> {
-  const parsed = playbookBody.pick({ name: true, trigger: true, instructions: true }).safeParse(input)
-  if (!parsed.success) return { error: `Not a valid skill: ${parsed.error.issues[0]?.message}` }
-  const [taken] = await db()
-    .select({ id: playbooks.id })
-    .from(playbooks)
-    .where(sql`lower(${playbooks.name}) = ${input.name.trim().toLowerCase()}`)
-  if (taken) return { error: `There is already a skill called “${input.name}”` }
-  if (input.until && ((await endsAtFor(db(), input.until))?.getTime() ?? 0) <= Date.now())
-    return { error: `${dayText(input.until)} has passed; ask the owner for a later day` }
-  // The card can be built from the raw call, before the schema fills in the default.
-  const who = (input.agents ?? ['sales']).map((a) => (a === 'sales' ? 'customer chats' : 'you in Ask')).join(' and ')
-  return {
-    card: {
-      title: `Add the skill “${input.name.trim()}”?`,
-      link: '/agents?tab=skills',
-      rows: [
-        { name: 'When', to: input.trigger.trim() },
-        { name: 'Used in', to: who },
-        ...(input.until ? [{ name: 'Until', to: dayText(input.until) }] : []),
-      ],
-      notes: input.instructions.trim().split('\n').filter(Boolean),
-    },
-  }
-}
-
-const addSkill = changeTool({
-  id: 'add-skill',
-  description:
-    'Add a skill: steps an agent follows in a situation (from setup-for-country, or one the owner describes). Never ' +
-    'write prices, discounts or promises of money back into it.',
-  inputSchema: skillInput,
-  check: checkSkill,
-  execute: async (input, context) => {
-    if (!allowed(context, 'update', 'Workspace')) return { ok: false, error: 'Only admins can add skills' }
-    const checked = await checkSkill(input)
-    if ('error' in checked) return { ok: false, error: checked.error }
-    await db()
-      .insert(playbooks)
-      .values({
-        name: input.name.trim(),
-        trigger: input.trigger.trim(),
-        instructions: input.instructions.trim(),
-        agents: input.agents ?? ['sales'],
-        enabled: true,
-        endsAt: await endsAtFor(db(), input.until ?? null),
-      })
-    return {
-      ok: true,
-      done: `Added the skill “${input.name.trim()}”. It applies from the next chat${input.until ? ` until ${dayText(input.until)}` : ''}.`,
-      link: '/agents?tab=skills',
-    }
-  },
-})
-
 const setAi = changeTool({
   id: 'set-ai-replies',
+  page: '/settings/ai',
+  permission: ['update', 'Workspace'],
+  refused: 'Only admins can switch the AI on or off',
   description: 'Turn AI replies on or off for every channel (the master switch).',
   inputSchema: z.object({ enabled: z.boolean() }),
   check: async ({ enabled }) => ({ card: { title: `Turn AI replies ${enabled ? 'on' : 'off'} on every channel?` } }),
-  execute: async ({ enabled }, context) => {
-    if (!allowed(context, 'update', 'Workspace')) return { ok: false, error: 'Only admins can switch the AI on or off' }
+  execute: async ({ enabled }) => {
     await db().update(aiSettings).set({ enabled })
     clearAiSettingsCache()
     return { ok: true, done: `AI replies are ${enabled ? 'on' : 'off'}.` }
@@ -2009,6 +1953,9 @@ async function chatToMessage(chatLink: string): Promise<{ error: string } | { cu
 
 const messageCustomer = changeTool({
   id: 'message-customer',
+  page: '/inbox',
+  permission: ['create', 'Message'],
+  refused: 'You do not have permission to message customers',
   description: 'Send a message to a customer in their chat, as the user (chat link from find-chats or find-customers).',
   inputSchema: z.object({
     chatLink: z
@@ -2023,8 +1970,6 @@ const messageCustomer = changeTool({
     return { card: { title: `Send to ${found.customer}?`, link: chatLink, notes: [text] } }
   },
   execute: async ({ chatLink, text }, context) => {
-    if (!allowed(context, 'create', 'Message'))
-      return { ok: false, error: 'You do not have permission to message customers' }
     const found = await chatToMessage(chatLink)
     if (!('customer' in found)) return { ok: false, error: found.error }
     const conversationId = chatLink.slice('/inbox/'.length)
@@ -2168,6 +2113,8 @@ const readTools = {
   checkPayout,
   checkProductsFile,
   draftProduct,
+  ...buildReadTools,
+  describeAbilities,
 }
 
 /**
@@ -2185,13 +2132,15 @@ const PLAN_TOOLS: Record<string, ChangeTool> = {
   changeRoutine: changeRoutineTool,
   returnReceived,
   createProduct: createProductTool,
-  addSkill,
+  // Everything on the Agents page but removing a skill, which gets its own card.
+  ...(({ removeSkill: _, ...rest }) => rest)(buildChangeTools),
   bookDelivery: bookDeliveryTool,
   updateShopPage,
   saveSalePage: salePageTools.saveSalePage,
   updateProductDetails,
   schedulePost: postTools.schedulePost,
   recordExpense: expenseTools.recordExpense,
+  setTracking: orderActions.setTracking,
 }
 const MAX_PLAN_STEPS = 25
 
@@ -2221,7 +2170,8 @@ async function checkStep(step: PlanStep, i: number): Promise<{ error: string } |
   return { input: parsed.data as never, card: checked.card }
 }
 
-type StepResult = { label: string; status: 'done' | 'failed' | 'skipped'; note?: string }
+/** One step's outcome; `made` is what it made (a new agent, skill…), which the chat shows with Open. */
+type StepResult = { label: string; status: 'done' | 'failed' | 'skipped'; note?: string; made?: MadeItem }
 
 /**
  * Several different changes on one card ("confirm 1042 and 1043, mark 1040 sent"). Each step is checked by its own
@@ -2230,6 +2180,8 @@ type StepResult = { label: string; status: 'done' | 'failed' | 'skipped'; note?:
  */
 const planChanges = changeTool({
   id: 'plan-changes',
+  // Each step checks its own permission when it runs.
+  permission: ['read', 'Workspace'],
   description:
     `Several different changes at once (2 to ${MAX_PLAN_STEPS}), each a change tool with its input, in the order to ` +
     'run them. The owner approves them all on one card; they then run in order and the first that fails stops the ' +
@@ -2276,12 +2228,13 @@ async function runPlan(steps: PlanStep[], context: Parameters<ChangeTool['run']>
       done?: string
       error?: string
       undo?: string
+      made?: MadeItem
     }
     undo ??= out.undo
     results.push(
       out.ok === false
         ? { label, status: 'failed', note: out.error ?? 'It didn’t work' }
-        : { label, status: 'done', note: out.done },
+        : { label, status: 'done', note: out.done, ...(out.made ? { made: out.made } : {}) },
     )
     await show(i, results[i] as StepResult)
   }
@@ -2440,8 +2393,9 @@ const changeTools = {
   applyPayout,
   createProduct: createProductTool,
   addProducts,
-  addSkill,
+  ...buildChangeTools,
   bookDelivery: bookDeliveryTool,
+  setTracking: orderActions.setTracking,
   updateShopPage,
   updateProductDetails,
   schedulePost: postTools.schedulePost,
@@ -2464,8 +2418,10 @@ const ON_DEMAND = new Set<string>([
   'findDeliveryArea',
   'compareCouriers',
   'bookDelivery',
+  'setTracking',
   'setupForCountry',
-  'addSkill',
+  ...Object.keys(buildChangeTools),
+  'skillVersions',
   'listRoutines',
   'createRoutine',
   'changeRoutine',
@@ -2480,6 +2436,14 @@ const ON_DEMAND = new Set<string>([
   'returnReceived',
 ])
 const allTools = { ...readTools, ...changeTools } as Record<string, Tool<unknown, unknown>>
+/** The Assistant's tools by name, and the change tools among them (plan-only steps too): what ABILITIES may name. */
+export const assistantToolNames = {
+  all: [...new Set([...Object.keys(allTools), ...Object.keys(PLAN_TOOLS)])],
+  changes: Object.keys(changeTools),
+  plan: Object.keys(PLAN_TOOLS),
+  /** The change tools' ids, which a button's route is tagged with (actionRoute in the server). */
+  changeIds: Object.values(changeTools).map((tool) => tool.id),
+}
 const pick = (onDemand: boolean) =>
   Object.fromEntries(Object.entries(allTools).filter(([name]) => ON_DEMAND.has(name) === onDemand))
 /** The tools every chat gets: looking things up, the everyday changes, plans and the sandbox. */
@@ -2577,6 +2541,8 @@ async function ownerInstructions(database: Db, requestContext: RequestContext, l
     'For "who should I message", "who are my best customers" or "who is slipping away", use who-to-message, find-customers with a group, or customer-insights, and give each customer\'s reason. Offer to message them (message-customer, with a preview first).',
     'Link to what you mention with markdown links using the app paths tools return, e.g. [Order #1004](/orders?order=1004) or [Sita’s chat](/inbox/…).',
     'When the user wants something done regularly or whenever something happens ("every Friday tell me what sold slowly", "tell me when an order is cancelled", "remind people who do not pay"), that is a routine: check list-routines first (a template may fit, or one may exist to change), then create-routine or change-routine. Customer routines message the customer an event is about; report routines tell the owner.',
+    'You can make and change the shop’s agents, skills, artifacts, knowledge and routines. Facts the AI should know go in knowledge; steps to follow in a situation in a skill; a whole kind of customer message (or a specialist for the team) in an agent; something done on a schedule or after an event in a routine; a job customers finish by tapping in an artifact. Before making a new one, call find-similar with the owner’s words: if one of theirs is close, ask whether to change it instead ("You already have Returns helper. Change it instead?"), and offer a close Prebuilt one before writing your own. Make a new one only when nothing fits or the owner says so. Their tools are off until found: search_tools with a word like "agent", "skill", "knowledge", "artifact" or "prebuilt".',
+    'When asked what you can do, or before saying you can’t do something, use describe-abilities and answer from it in a few lines.',
     'Changes (stock, price, orders, returns, AI switch, messaging a customer, jobs, products): just call the tool. The owner sees what it will do on a card and approves or declines it there, so don’t ask "Shall I go ahead?" first. A decline says what to change: change it and call again.',
     'When one message asks for two or more changes ("set the stock to 5 and the price to 900", "confirm 1042 and 1043 and mark 1040 sent", "add these two skills and turn the AI on"), make one plan-changes call holding them all, in the order to run them, never separate change tool calls: the owner approves them on one card. Many price or stock changes from a sheet go through check-changes instead, and payments always get their own card.',
     'Less common jobs have their own skill (social posts, couriers, payouts, the shop page, listings, connecting services, country setup, new products from photos): load it with the skill tool when one fits. Their tools, and those for routines and receiving returns, are off until you find them: call search_tools with a few words (e.g. "routine", "book delivery") and they turn on.',

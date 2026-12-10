@@ -259,7 +259,7 @@ const REFUSED = '[Delegation Rejected]'
 export const jobRefused = (task: BackgroundTask) => jobText(task).startsWith(REFUSED)
 export const refusalReason = (task: BackgroundTask) => jobText(task).slice(REFUSED.length).trim()
 
-/** Background work the owner sees on Tasks: a job, or a task handed to a specialist (`agent-team_<key>`). */
+/** Background work the owner sees in their chat: a job, or a task handed to a specialist (`agent-team_<key>`). */
 export const isOwnerTask = (task: Pick<BackgroundTask, 'toolName'>) =>
   task.toolName.includes(JOB_AGENT_KEY) || task.toolName.startsWith('agent-team_')
 
@@ -275,7 +275,7 @@ export async function taskOwner(task: Pick<BackgroundTask, 'threadId'>) {
 
 /**
  * Tells the owner background work ended: a bell item (which, like every bell item, reaches their phone, Telegram
- * and email). A job's opens the chat it ran from; a specialist's opens it on Tasks. The chat itself gets the
+ * and email), opening the chat it ran from. The chat itself gets the
  * operations agent's summary from Mastra.
  */
 export async function jobEnded(task: BackgroundTask) {

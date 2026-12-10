@@ -1,6 +1,6 @@
 import { describeTrigger, ROUTINE_MODES, ROUTINE_TOOLSETS, type RoutineTemplate, routineMode } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Download, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import {
@@ -26,6 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useAbility } from '@/hooks/use-ability'
 import { createRoutine, deleteRoutine, routinesQuery, routineTemplatesQuery } from '@/lib/api'
+import { CARD_GRID, Dot, isTimed, RoutineCard } from './card'
 import { describeFollowUp } from './describe'
 import { TriggerIcon } from './trigger-icon'
 
@@ -39,8 +40,8 @@ const NOTIFY = {
 const CHANNEL = { inbox: 'Notifications', telegram: 'Telegram', email: 'Email' } as const
 
 /**
- * Ready-made routines: install one as it is, or adjust it first. Installed ones become ordinary routines the owner can
- * change, switch off or delete.
+ * Prebuilt routines as cards, the same shape as the shop's own: add one as it is, or adjust it first. Added ones
+ * become ordinary routines the owner can change, switch off or remove.
  */
 export function TemplateGallery({
   onCustomize,
@@ -66,7 +67,7 @@ export function TemplateGallery({
       if (routine) await deleteRoutine(routine.id)
     },
     onSuccess: (_, template) => {
-      toast.success(`“${template.name}” uninstalled`)
+      toast.success(`Removed ${template.name}`)
       void queryClient.invalidateQueries({ queryKey: ['routines'] })
       setUninstalling(null)
     },
@@ -76,96 +77,70 @@ export function TemplateGallery({
   const add = useMutation({
     mutationFn: (template: Template) => createRoutine({ templateKey: template.key }),
     onSuccess: (saved) => {
-      toast.success(`“${saved.name}” installed`)
+      toast.success(`${saved.name} added to your routines`)
       void queryClient.invalidateQueries({ queryKey: ['routines'] })
       setPreview(null)
     },
     onError: (err) => toast.error(err.message),
   })
 
-  const isEvent = (t: Template) => Boolean(t.followUp) || t.trigger.type === 'event'
-  const groups =
-    mode === 'timed'
-      ? [
-          {
-            title: 'Reports for you',
-            hint: 'An agent checks on the shop and tells you what it found.',
-            items: templates?.filter((t) => !isEvent(t)),
-          },
-        ]
-      : agent === 'sales'
-        ? [
-            {
-              title: 'Messages to customers',
-              hint: 'When something happens with a customer, it messages them in their chat until it is settled.',
-              items: templates?.filter((t) => t.followUp),
-            },
-          ]
-        : [
-            {
-              title: 'Alerts for you',
-              hint: 'When something happens, it looks into it and tells you.',
-              items: templates?.filter((t) => !t.followUp && t.trigger.type === 'event'),
-            },
-          ]
-  const renderCard = (t: Template) => (
-    <article
-      key={t.key}
-      className="relative flex flex-col gap-3 rounded-[12px] border p-4 transition-colors hover:bg-accent/40"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <TriggerIcon trigger={t.trigger} />
-        {canEdit && (
-          <InstallButton
-            name={t.name}
-            installed={Boolean(installed(t))}
-            busy={
-              (add.isPending && add.variables?.key === t.key) || (remove.isPending && remove.variables?.key === t.key)
-            }
-            onInstall={() => setPreview(t)}
-            onUninstall={() => setUninstalling(t)}
-          />
-        )}
-      </div>
-      <div className="flex flex-col gap-1">
-        <button
-          type="button"
-          onClick={() => setPreview(t)}
-          className="text-start font-medium text-foreground after:absolute after:inset-0 after:rounded-[12px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-        >
-          {t.name}
-        </button>
-        <p className="line-clamp-2 text-pretty text-muted-foreground">{t.description}</p>
-      </div>
-      <p className="mt-auto text-xs text-faint-foreground">
-        {describeTrigger(t.trigger)} · {ROUTINE_MODES[routineMode(t)]}
-      </p>
-    </article>
+  const shown = (templates ?? []).filter((t) =>
+    mode === 'timed' ? isTimed(t) : agent === 'sales' ? Boolean(t.followUp) : !t.followUp && t.trigger.type === 'event',
   )
+  const busy = (t: Template) =>
+    (add.isPending && add.variables?.key === t.key) || (remove.isPending && remove.variables?.key === t.key)
 
   return (
     <>
-      {isPending && (
-        <div className="grid gap-3 @min-[640px]/routines:grid-cols-2 @min-[1040px]/routines:grid-cols-3">
-          {['a', 'b', 'c', 'd', 'e', 'f'].map((k) => (
-            <Skeleton key={k} className="h-36 rounded-[12px]" />
+      {isPending ? (
+        <Skeleton className="h-40 rounded-[10px]" />
+      ) : (
+        <ul aria-label="Prebuilt routines" className={CARD_GRID}>
+          {shown.map((t) => (
+            <RoutineCard
+              key={t.key}
+              icon={<TriggerIcon trigger={t.trigger} size="lg" />}
+              name={t.name}
+              does={t.description}
+              when={describeTrigger(t.trigger)}
+              onOpen={() => setPreview(t)}
+              status={
+                installed(t) ? (
+                  <Dot tone="on">{`Added · ${ROUTINE_MODES[routineMode(t)]}`}</Dot>
+                ) : (
+                  <span className="truncate">{ROUTINE_MODES[routineMode(t)]}</span>
+                )
+              }
+              action={
+                canEdit &&
+                (installed(t) ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-muted-foreground"
+                    disabled={busy(t)}
+                    onClick={() => setUninstalling(t)}
+                    aria-label={`Remove ${t.name}`}
+                  >
+                    {busy(t) && <Spinner data-icon="inline-start" />}
+                    Remove
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy(t)}
+                    onClick={() => setPreview(t)}
+                    aria-label={`Add ${t.name}`}
+                  >
+                    {busy(t) ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+                    Add
+                  </Button>
+                ))
+              }
+            />
           ))}
-        </div>
-      )}
-      {groups.map(
-        (g) =>
-          g.items &&
-          g.items.length > 0 && (
-            <section key={g.title} className="flex flex-col gap-3">
-              <div className="flex flex-col gap-0.5">
-                <h2 className="text-sm font-semibold text-foreground">{g.title}</h2>
-                <p className="text-muted-foreground">{g.hint}</p>
-              </div>
-              <div className="grid gap-3 @min-[640px]/routines:grid-cols-2 @min-[1040px]/routines:grid-cols-3">
-                {g.items.map(renderCard)}
-              </div>
-            </section>
-          ),
+        </ul>
       )}
       <Dialog open={preview !== null} onOpenChange={(open) => !open && setPreview(null)}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto text-[13px] sm:max-w-lg">
@@ -240,8 +215,8 @@ export function TemplateGallery({
                         Adjust first
                       </Button>
                       <Button disabled={add.isPending} onClick={() => add.mutate(preview)}>
-                        {add.isPending ? <Spinner data-icon="inline-start" /> : <Download data-icon="inline-start" />}
-                        Install
+                        {add.isPending ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+                        Add
                       </Button>
                     </>
                   )
@@ -254,10 +229,10 @@ export function TemplateGallery({
       <AlertDialog open={uninstalling !== null} onOpenChange={(open) => !open && setUninstalling(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Uninstall “{uninstalling?.name}”?</AlertDialogTitle>
+            <AlertDialogTitle>Remove {uninstalling?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              It stops running and its history and any changes you made to it are removed. You can install it again any
-              time. To stop it for a while instead, switch it off on the Automations tab.
+              It stops running, and its runs and your changes to it go too. You can add it again any time. To pause it
+              instead, switch it off on its card.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -266,64 +241,11 @@ export function TemplateGallery({
               className={buttonVariants({ variant: 'destructive' })}
               onClick={() => uninstalling && remove.mutate(uninstalling)}
             >
-              Uninstall
+              Remove
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>
-  )
-}
-
-/** Install a template as an automation, or uninstall it again. Pausing lives on the Automations tab. */
-function InstallButton({
-  name,
-  installed,
-  busy,
-  onInstall,
-  onUninstall,
-}: {
-  name: string
-  installed: boolean
-  busy: boolean
-  onInstall: () => void
-  onUninstall: () => void
-}) {
-  if (!installed) {
-    return (
-      <Button
-        size="sm"
-        variant="outline"
-        className="relative z-10 h-7"
-        disabled={busy}
-        onClick={onInstall}
-        aria-label={`Install ${name}`}
-      >
-        {busy ? <Spinner data-icon="inline-start" /> : <Download data-icon="inline-start" />}
-        Install
-      </Button>
-    )
-  }
-  // Installed reads "✓ Installed"; on hover (or focus) the same button offers Uninstall.
-  return (
-    <Button
-      size="sm"
-      variant="outline"
-      className="group/install relative z-10 h-7 border-success/40 text-success-foreground hover:border-destructive/40 hover:bg-destructive/8 hover:text-destructive focus-visible:border-destructive/40 focus-visible:text-destructive"
-      disabled={busy}
-      onClick={onUninstall}
-      aria-label={`Uninstall ${name}`}
-    >
-      {busy ? (
-        <Spinner data-icon="inline-start" />
-      ) : (
-        <>
-          <Check data-icon="inline-start" className="group-hover/install:hidden group-focus-visible/install:hidden" />
-          <X data-icon="inline-start" className="hidden group-hover/install:block group-focus-visible/install:block" />
-        </>
-      )}
-      <span className="group-hover/install:hidden group-focus-visible/install:hidden">Installed</span>
-      <span className="hidden group-hover/install:inline group-focus-visible/install:inline">Uninstall</span>
-    </Button>
   )
 }

@@ -21,9 +21,11 @@ import {
   addRunbookNote,
   explainRoutineRunQuery,
   markRoutineRunSeen,
+  needsQuery,
   routineRunQuery,
   routinesQuery,
   stopRoutineRun,
+  tasksQuery,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { OUTCOME } from './outcome'
@@ -57,11 +59,15 @@ export function RunPage({ runId }: { runId: string }) {
   const [steps, setSteps] = useState(false)
   const [note, setNote] = useState('')
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['routines'] })
-  // Opened: it no longer counts as unread in Updates.
+  // Opened: it no longer waits on Home or says "Needs you" in the routine's runs.
   const unseen = run && !run.seen && run.outcome !== null
   useEffect(() => {
     if (!unseen) return
-    void markRoutineRunSeen(runId).then(() => queryClient.invalidateQueries({ queryKey: ['routines', 'updates'] }))
+    void markRoutineRunSeen(runId).then(() => {
+      void queryClient.invalidateQueries({ queryKey: ['routines'] })
+      void queryClient.invalidateQueries({ queryKey: needsQuery.queryKey })
+      void queryClient.invalidateQueries({ queryKey: tasksQuery.queryKey })
+    })
   }, [unseen, runId, queryClient])
   const stop = useMutation({
     mutationFn: () => stopRoutineRun(runId),

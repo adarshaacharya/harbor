@@ -72,11 +72,11 @@ test('abilities switch on and off, an agent stays off when its tests fail, and o
     await expect(returns).toContainText('Only 1 of 3 tests pass. Open it to fix them.')
     await page.screenshot({ path: test.info().outputPath('ready-agents.png') })
 
-    // Product finder links to its searches (the Discovery tab).
+    // Product finder links to its searches (Review › Results).
     await agents.getByRole('button', { name: 'Product finder', exact: true }).click()
     await page.getByRole('dialog', { name: 'Product finder' }).getByRole('link', { name: 'See its searches' }).click()
-    await expect(page).toHaveURL(/review\?tab=search/)
-    await expect(page.getByRole('navigation', { name: 'Discovery' })).toBeVisible()
+    await expect(page).toHaveURL(/review\?tab=results/)
+    await expect(page.getByRole('link', { name: 'Results' })).toHaveAttribute('aria-current', 'page')
     await page.goto('/agents?view=browse')
 
     // Opening one: its example chat with what it did, and what it uses.

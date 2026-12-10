@@ -1,16 +1,14 @@
 import { useChat } from '@ai-sdk/react'
 import type { AgentSummary } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import type { UIMessage } from 'ai'
 import { ArrowUp, LoaderCircle, Square } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 import { toast } from 'sonner'
-import { ViewTabs } from '@/components/data/view-tabs'
 import { PageHeader } from '@/components/layout/page-header'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '@/components/ui/input-group'
 import { Message, MessageContent } from '@/components/ui/message'
 import {
@@ -22,165 +20,14 @@ import {
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Textarea } from '@/components/ui/textarea'
 import { agentTransport, isToolPart, messageText } from '@/features/assistant/chat-parts'
 import { SettingsPlaybooks } from '@/features/settings/playbooks'
 import { useMountEffect } from '@/hooks/use-mount-effect'
-import {
-  agentsQuery,
-  agentTestsQuery,
-  builderChatQuery,
-  playbooksQuery,
-  runAgentTests,
-  savePlaybook,
-  startAgentBuild,
-} from '@/lib/api'
+import { agentsQuery, agentTestsQuery, builderChatQuery, playbooksQuery, runAgentTests, savePlaybook } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { NewAgentForm } from './new-agent'
 import { Playground } from './playground'
 import { AgentInstructions, GoLiveButton, IdentityEditor, NeverRules } from './settings'
 import { CustomerTools, TeamTools } from './tools'
-
-type Kind = 'customer' | 'owner'
-
-/** Ideas to start from: each fills the box, nothing is sent until the owner does. */
-const STARTERS: Record<Kind, { title: string; text: string }[]> = {
-  customer: [
-    {
-      title: 'Returns',
-      text: 'Handle returns and exchanges. Ask for a photo when something arrived damaged. Offer another size first. Never promise when a refund lands.',
-    },
-    {
-      title: 'Size help',
-      text: 'Help customers pick the right size from our size chart. Ask their usual size or height first, and say which size runs bigger.',
-    },
-    {
-      title: 'Order tracking',
-      text: 'Tell customers where their order is and when it arrives, with the tracking link. Say sorry once if it is late, and hand very late ones to me.',
-    },
-    {
-      title: 'Wholesale',
-      text: 'Answer shops that want to buy in bulk. Ask how many pieces and which products, then hand them to me with a summary. Never quote a bulk price yourself.',
-    },
-  ],
-  owner: [
-    {
-      title: 'Stock checker',
-      text: 'Each Monday, find sizes running low and draft orders to the suppliers for me to approve.',
-    },
-    {
-      title: 'Daily numbers',
-      text: 'Every morning, tell me yesterday’s sales, orders waiting and anything unusual, in five lines.',
-    },
-    {
-      title: 'Post writer',
-      text: 'Write posts for our Facebook and Instagram from new arrivals, in our voice, for me to approve.',
-    },
-    {
-      title: 'Reviews',
-      text: 'Read new reviews, thank happy customers and tell me about unhappy ones with what to do.',
-    },
-  ],
-}
-
-/**
- * New agent, Agent Architect style (Mastra's Agent Builder, Copilot Studio): the owner describes it in their own
- * words; sending starts a draft and opens the builder with their words as the first message.
- */
-export function AgentBuilderStart() {
-  const navigate = useNavigate()
-  const [kind, setKind] = useState<Kind>('customer')
-  const [text, setText] = useState('')
-  const [form, setForm] = useState(false)
-  const start = useMutation({
-    mutationFn: () => startAgentBuild(kind),
-    onSuccess: ({ id }) =>
-      navigate({ to: '/agents/$agentId/build', params: { agentId: id }, search: { prompt: text.trim() } }),
-    onError: (err) => toast.error(err.message),
-  })
-  const send = () => {
-    if (text.trim().length >= 10 && !start.isPending) start.mutate()
-  }
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
-      <PageHeader title="New agent" back={{ to: '/agents', label: 'Agents' }} />
-      <div className="m-auto flex w-full max-w-2xl flex-col items-center gap-6 px-4 py-12">
-        <div className="flex flex-col items-center gap-1.5 text-center">
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground">What should this agent do?</h1>
-          <p className="text-muted-foreground">
-            Describe it in your own words. The AI builds it; you check it before it does anything.
-          </p>
-        </div>
-        <div className="flex w-full flex-col gap-2 rounded-2xl border bg-background p-3 shadow-xs">
-          <Textarea
-            aria-label="Describe the agent"
-            value={text}
-            onChange={(e) => setText(e.target.value.slice(0, 2000))}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                send()
-              }
-            }}
-            rows={4}
-            placeholder={STARTERS[kind][0]?.text}
-            className="resize-none border-0 p-1 text-[15px] shadow-none focus-visible:ring-0"
-          />
-          <div className="flex items-center gap-2">
-            <ViewTabs
-              label="Kind of agent"
-              value={kind}
-              onChange={setKind}
-              tabs={[
-                { value: 'customer', label: 'Talks to customers' },
-                { value: 'owner', label: 'Works for you' },
-              ]}
-            />
-            <span className="flex-1" />
-            <Button
-              size="icon-sm"
-              className="rounded-full"
-              aria-label="Start building"
-              disabled={text.trim().length < 10 || start.isPending}
-              onClick={send}
-            >
-              {start.isPending ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
-            </Button>
-          </div>
-        </div>
-        <div className="grid w-full grid-cols-2 gap-2 md:grid-cols-4">
-          {STARTERS[kind].map((s) => (
-            <button
-              key={s.title}
-              type="button"
-              onClick={() => setText(s.text)}
-              className="flex flex-col gap-1 rounded-xl border p-3 text-start transition-colors hover:bg-accent/60"
-            >
-              <span className="font-medium text-foreground">{s.title}</span>
-              <span className="line-clamp-2 text-xs text-muted-foreground">{s.text}</span>
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-4">
-          <Link to="/agents/new/rules" className="font-medium text-foreground hover:underline">
-            Bring your rules
-          </Link>
-          <span aria-hidden className="text-faint-foreground">
-            ·
-          </span>
-          <button type="button" onClick={() => setForm(true)} className="text-muted-foreground hover:text-foreground">
-            Fill in a form instead
-          </button>
-        </div>
-      </div>
-      <Dialog open={form} onOpenChange={setForm}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-          {form && <NewAgentForm onDone={() => setForm(false)} />}
-        </DialogContent>
-      </Dialog>
-    </div>
-  )
-}
 
 /** The builder: chat with the Architect on the left, the agent taking shape on the right. */
 export function AgentBuilderPage({ agentKey, prompt }: { agentKey: string; prompt?: string }) {

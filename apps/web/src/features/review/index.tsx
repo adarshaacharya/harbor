@@ -1,39 +1,36 @@
-import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { PageHeader } from '@/components/layout/page-header'
-import { qualitySummaryQuery, testChatsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { ChatsTab } from './chats'
-import type { ReviewTab } from './meta'
+import { ToFixTab, useToFix } from './fixes'
+import { OLD_REVIEW_TABS, type ReviewTab } from './meta'
 import { ResultsTab } from './results'
-import { SearchTab } from './search'
 import { TestsTab } from './tests'
 
 const route = getRouteApi('/_authenticated/review/')
 
 /**
- * Review: how the AI is doing and what to fix, in one place (Intercom's Train → Test → Analyze). Chats checked and
- * flagged, the tests it must pass, how it finds products, and what it did on its own.
+ * Review: is the AI doing well, and what to fix (Intercom's Train → Test → Analyze). To fix is one list of what waits
+ * on the owner; Tests are what the AI must pass; Results are the numbers.
  */
 export function ReviewPage() {
-  const { tab = 'chats', days = 7 } = route.useSearch()
+  const search = route.useSearch()
+  // Old tabs are redirected by the route; this only narrows the type.
+  const tab: ReviewTab =
+    search.tab === 'chats' || search.tab === 'search' ? OLD_REVIEW_TABS[search.tab] : (search.tab ?? 'fix')
+  const days = search.days ?? 7
   const navigate = useNavigate()
-  const { data: quality } = useQuery(qualitySummaryQuery)
-  const { data: tests = [] } = useQuery(testChatsQuery)
-  const failing = tests.filter((t) => t.last && !t.last.passed).length
+  const { items } = useToFix()
   const tabs: { id: ReviewTab; label: string; count?: number }[] = [
-    { id: 'chats', label: 'Chats', count: quality?.open },
-    { id: 'tests', label: 'Tests', count: failing },
-    { id: 'search', label: 'Product search' },
+    { id: 'fix', label: 'To fix', count: items.length },
+    { id: 'tests', label: 'Tests' },
     { id: 'results', label: 'Results' },
   ]
   return (
     <div className="@container/reports flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader
         title="Review"
-        description="How the AI is doing, and what to fix."
         actions={
-          tab === 'chats' && (
+          tab === 'results' && (
             <fieldset className="flex rounded-md border-0 bg-muted p-0.5" aria-label="Period">
               {([7, 30] as const).map((d) => (
                 <button
@@ -60,7 +57,7 @@ export function ReviewPage() {
           <Link
             key={t.id}
             to="/review"
-            search={t.id === 'chats' ? {} : { tab: t.id }}
+            search={t.id === 'fix' ? {} : t.id === 'results' ? { tab: t.id, days: search.days } : { tab: t.id }}
             aria-current={tab === t.id ? 'page' : undefined}
             className={cn(
               '-mb-px flex items-center gap-1.5 border-b-2 py-2.5 font-medium transition-colors',
@@ -74,14 +71,9 @@ export function ReviewPage() {
           </Link>
         ))}
       </nav>
-      {tab === 'chats' && <ChatsTab days={days} />}
+      {tab === 'fix' && <ToFixTab />}
       {tab === 'tests' && <TestsTab />}
-      {tab === 'search' && <SearchTab />}
-      {tab === 'results' && (
-        <div className="pt-4 pb-8">
-          <ResultsTab />
-        </div>
-      )}
+      {tab === 'results' && <ResultsTab days={days} />}
     </div>
   )
 }

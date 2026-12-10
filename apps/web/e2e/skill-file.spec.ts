@@ -41,26 +41,35 @@ metadata:
   let id: string | undefined
   try {
     await page.goto('/agents?tab=skills')
+    // Skill from a file opens a dialog to drop or choose it; nothing is added on pick.
+    await page.getByRole('button', { name: 'New' }).click()
+    await page.getByRole('menuitem', { name: 'Skill from a file' }).click()
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByRole('heading', { name: 'Skill from a file' })).toBeVisible()
     // A file that isn't a skill says what to do.
-    await page
+    await sheet
       .getByLabel('Skill file')
       .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
+    await expect(sheet.getByRole('alert')).toContainText('That’s not a .zip file')
+    await sheet
+      .getByLabel('Skill file')
+      .setInputFiles({ name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from('hello') })
     await expect(page.getByText(/no name and description at the top/)).toBeVisible()
 
-    await page.getByLabel('Skill file').setInputFiles({
+    await sheet.getByLabel('Skill file').setInputFiles({
       name: 'size-exchange.md',
       mimeType: 'text/markdown',
       buffer: Buffer.from(md),
     })
-    const sheet = page.getByRole('dialog', { name: `Add “${title}”?` })
-    await expect(sheet).toBeVisible()
-    await expect(sheet.getByText('Ask the order number and the size they want.', { exact: false })).toBeVisible()
+    await expect(sheet.getByRole('heading', { name: `Add “${title}”?` })).toBeVisible()
+    const doBox = sheet.locator('[id="skills[0].instructions"]')
+    await expect(doBox).toContainText('Ask the order number and the size they want.')
     // The title heading only repeated the name, so it's not a step.
-    await expect(sheet.getByText('# Size exchange')).toHaveCount(0)
+    await expect(doBox).not.toContainText('Size exchange')
     const check = sheet.getByRole('region', { name: 'Check before adding' })
     await expect(check).toContainText('Promises a discount your settings may not allow.')
     await expect(check).toContainText('A link from someone else.')
-    await expect(sheet.locator('mark', { hasText: 'Give 50% off the next order' })).toBeVisible()
+    await expect(check).toContainText('Give 50% off the next order')
     await expect(sheet.getByText('They want their money back')).toBeVisible()
     await page.waitForTimeout(300)
     await page.screenshot({ path: test.info().outputPath('check-before-adding.png') })
@@ -98,13 +107,15 @@ metadata:
       },
     })
     expect(back.ok()).toBe(true)
-    const read = (await back.json()) as SkillFileRead
-    expect(read.skill.name).toBe(title)
-    expect(read.name).toBe(`${title} 2`)
-    expect(read.skill.trigger).toBe('A customer says the size is wrong and wants another')
-    expect(read.skill.instructions).toContain('2. Check the new size is in stock with search-products.')
-    expect(read.skill.handOver).toEqual(['They want their money back'])
-    expect(read.flags.map((f) => f.quote)).toContain('https://bit.ly/size-help')
+    const { skills } = (await back.json()) as SkillFileRead
+    expect(skills).toHaveLength(1)
+    const [read] = skills
+    expect(read?.skill.name).toBe(title)
+    expect(read?.name).toBe(`${title} 2`)
+    expect(read?.skill.trigger).toBe('A customer says the size is wrong and wants another')
+    expect(read?.skill.instructions).toContain('2. Check the new size is in stock with search-products.')
+    expect(read?.skill.handOver).toEqual(['They want their money back'])
+    expect(read?.flags.map((f) => f.quote)).toContain('https://bit.ly/size-help')
   } finally {
     if (id) await page.request.delete(`/api/playbooks/${id}`)
   }

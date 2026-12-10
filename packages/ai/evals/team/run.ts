@@ -15,7 +15,7 @@ import { runExperiment, syncDataset } from '../mastra.ts'
 
 /**
  * Which specialist should get it (its agent key), or none when the lead should do it itself; and, when it matters,
- * whether the hand-off should go to the background (long work, a card on Tasks) or answer inline (a quick ask).
+ * whether the hand-off should go to the background (long work, a card in the chat) or answer inline (a quick ask).
  */
 type Truth = { to: string | null; background?: boolean; answers?: boolean }
 type Output = { handedTo: string[]; backgrounded: string[]; tools: string[]; answer?: string }

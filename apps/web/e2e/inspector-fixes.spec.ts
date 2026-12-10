@@ -2,9 +2,9 @@ import type { InspectorFixes, Learning, Playbook } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**
- * Suggested fixes in Review (Manifest's suggested improvements): the weekly suggestions, hand-overs grouped by
- * the AI's reason and skills with flagged chats, ranked by how many chats each touched, each saying where it came
- * from. The list is mocked (the sample data may have none); "Teach the AI" really adds a skill, removed after.
+ * Suggested fixes in Review › To fix (Manifest's suggested improvements): the weekly suggestions, hand-overs grouped by
+ * the AI's reason and skills with flagged chats, ranked by how many chats each touched; where each came from is in its
+ * detail. The list is mocked (the sample data may have none); "Teach" really adds a skill, removed after.
  */
 test('Review ranks suggested fixes with their source, and a hand-over can be taught as a skill', async ({ page }) => {
   // The real endpoint answers (the page's calls below are mocked).
@@ -54,23 +54,29 @@ test('Review ranks suggested fixes with their source, and a hand-over can be tau
     return route.fulfill({ json: { ok: true } })
   })
   await page.goto('/review')
-  const list = page.getByRole('list', { name: 'Suggested fixes' })
+  const list = page.getByRole('list', { name: 'To fix' })
   const rows = list.getByRole('listitem')
   // Ranked by chats: 12 hand-overs, then 5 questions, then 2 flagged chats.
-  await expect(rows.nth(0)).toContainText('From 12 hand-overs')
-  await expect(rows.nth(0)).toContainText('About 12 fewer hand-overs a week')
-  await expect(rows.nth(1)).toContainText('From 5 questions')
-  await expect(rows.nth(2)).toContainText('From 2 flagged chats')
+  await expect(rows.nth(0)).toContainText('Delivery charge outside the valley')
+  await expect(rows.nth(1)).toContainText('Is the silk washable?')
+  await expect(rows.nth(1).getByText('Question', { exact: true })).toBeVisible()
+  await expect(rows.nth(2)).toContainText('Check “Returns”')
   await expect(rows.nth(2).getByRole('link', { name: 'Open skill' })).toBeVisible()
+  // Where each came from is in its detail.
+  await expect(page.getByRole('region', { name: 'Delivery charge outside the valley' })).toContainText(
+    'From 12 hand-overs',
+  )
   await page.screenshot({ path: test.info().outputPath('suggested-fixes.png') })
 
   await rows.nth(2).getByRole('button', { name: 'Dismiss' }).click()
   await expect.poll(() => dismissed).toEqual(['wrong:x'])
 
-  // Teach the AI: what to do in these chats becomes a skill, and the card goes.
-  await rows.nth(0).getByRole('button', { name: 'Teach the AI' }).click()
-  await rows.nth(0).getByLabel('What should the AI do?').fill('Outside the valley delivery is NPR 150, 3 to 5 days.')
-  await rows.nth(0).getByRole('button', { name: 'Save as a skill' }).click()
+  // Teach: what to do in these chats becomes a skill, and the line goes.
+  await rows.nth(0).getByRole('button', { name: 'Teach' }).click()
+  const detail = page.getByRole('region', { name: 'Delivery charge outside the valley' })
+  await expect(detail.getByLabel('What should the AI do?')).toBeFocused()
+  await detail.getByLabel('What should the AI do?').fill('Outside the valley delivery is NPR 150, 3 to 5 days.')
+  await detail.getByRole('button', { name: 'Save as a skill' }).click()
   await expect(page.getByText('Skill added')).toBeVisible()
   await expect.poll(() => dismissed).toContain('handover:delivery charge outside the valley')
   const skills = (await page.request.get('/api/playbooks').then((r) => r.json())) as Playbook[]

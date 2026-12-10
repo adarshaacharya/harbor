@@ -63,6 +63,7 @@ describe('untrusted-input lock', () => {
       id: 'update-price',
       description: 'Change a price.',
       inputSchema: z.object({ price: z.number() }),
+      permission: ['update', 'Product'],
       check: async () => ({ card: { title: 'Price', risk: 'low' } }),
       execute: async () => ({ ok: true }),
     })

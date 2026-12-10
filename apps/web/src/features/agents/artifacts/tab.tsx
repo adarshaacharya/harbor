@@ -1,14 +1,21 @@
 import type { ArtifactItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ClipboardList, Plus } from 'lucide-react'
+import { ClipboardList, Plus, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { MarkdownEditor } from '@/components/markdown-editor'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Dialog } from '@/components/ui/dialog'
+import {
+  FormDialogBody,
+  FormDialogContent,
+  FormDialogFooter,
+  FormDialogHeader,
+  FormDialogSection,
+} from '@/components/ui/form-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { Textarea } from '@/components/ui/textarea'
 import { useAbility } from '@/hooks/use-ability'
 import { artifactsQuery, createArtifact, playbooksQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -16,17 +23,9 @@ import { cn } from '@/lib/utils'
 /**
  * Artifacts on the Agents page: forms customers tap through in the chat. Yours as cards, each with
  * the skill it's made from, whether it's on and how it's doing; or, with `library`, the prebuilt ones to add. New ones
- * start from the page's New menu (`making`).
+ * start from the page's New menu ({@link NewArtifactDialog}).
  */
-export function ArtifactsTab({
-  library,
-  making,
-  onMaking,
-}: {
-  library: boolean
-  making: boolean
-  onMaking: (open: boolean) => void
-}) {
+export function ArtifactsTab({ library }: { library: boolean }) {
   const canEdit = useAbility().can('update', 'Workspace')
   const { data } = useQuery(artifactsQuery)
   const add = useNew()
@@ -79,7 +78,6 @@ export function ArtifactsTab({
           None yet. Add a prebuilt one, or make your own with New.
         </p>
       )}
-      <NewArtifact open={making} onOpenChange={onMaking} />
     </>
   )
 }
@@ -146,78 +144,87 @@ function useNew() {
   })
 }
 
-/** New artifact: from one of the shop's skills (its words become the steps), or a line saying what it should do. */
-function NewArtifact({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+/**
+ * New artifact, in the same dialog as a new skill or agent: from one of the shop's skills (its words become the steps),
+ * or described in the owner's words. The AI drafts it and its page opens for the owner to check.
+ */
+export function NewArtifactDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { data: skills = [] } = useQuery(playbooksQuery)
   const [skill, setSkill] = useState<string | null>(null)
   const [words, setWords] = useState('')
   const add = useNew()
   const ready = skill !== null || words.trim().length >= 10
+  const draft = () => {
+    if (ready && !add.isPending) add.mutate(skill ? { playbookId: skill } : { words: words.trim().slice(0, 1000) })
+  }
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 text-[13px] sm:max-w-md">
-        <SheetHeader className="border-b px-5 py-3.5">
-          <SheetTitle className="pe-8 text-[15px]">New artifact</SheetTitle>
-          <SheetDescription className="sr-only">Make it from a skill, or say what it should do</SheetDescription>
-        </SheetHeader>
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 font-medium text-foreground">Make it from a skill</legend>
-            <div className="flex max-h-64 flex-col overflow-y-auto rounded-[10px] border">
-              {skills.map((p) => (
-                <label
-                  key={p.id}
-                  className={cn(
-                    'flex cursor-pointer items-center gap-2.5 border-t px-3 py-2 first:border-t-0',
-                    skill === p.id ? 'bg-accent' : 'hover:bg-accent/50',
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="artifact-skill"
-                    checked={skill === p.id}
-                    onChange={() => {
-                      setSkill(p.id)
-                      setWords('')
-                    }}
-                  />
-                  <span className="text-foreground">{p.name}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <div className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
-            or
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="artifact-words" className="font-medium text-foreground">
-              Say what it should do
-            </label>
-            <Textarea
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <FormDialogContent>
+        <FormDialogHeader
+          title="New artifact"
+          description="Steps a customer taps through in a chat, like a return form or a booking."
+        />
+        <FormDialogBody>
+          <FormDialogSection title="Describe it" hint="What it asks the customer, and what happens at the end.">
+            <MarkdownEditor
               id="artifact-words"
               value={words}
-              onChange={(e) => {
-                setWords(e.target.value.slice(0, 1000))
-                setSkill(null)
+              onChange={(v) => {
+                setWords(v)
+                if (v.trim()) setSkill(null)
               }}
-              rows={4}
-              placeholder="Let customers book a tailoring appointment: the service, their measurements and a day."
+              minRows={8}
+              placeholder="Let customers book a tailoring appointment: the service, their measurements and a day. Tell them we confirm within the hour."
             />
-          </div>
-        </div>
-        <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3">
+          </FormDialogSection>
+          {skills.length > 0 && (
+            <FormDialogSection title="Or make it from a skill" hint="Its steps become the form’s steps.">
+              <div role="radiogroup" aria-label="Skill" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {skills.map((p) => {
+                  const on = skill === p.id
+                  return (
+                    // biome-ignore lint/a11y/useSemanticElements: a card that reads as one choice; a native radio can't hold its layout
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => {
+                        setSkill(on ? null : p.id)
+                        if (!on) setWords('')
+                      }}
+                      className={cn(
+                        'flex items-start gap-3 rounded-[10px] border p-3 text-start transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                        on
+                          ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                          : 'hover:border-foreground/25 hover:bg-accent/40',
+                      )}
+                    >
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-background text-foreground">
+                        <Workflow className="size-4" />
+                      </span>
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className="truncate font-medium text-foreground">{p.name}</span>
+                        <span className="line-clamp-2 text-xs text-muted-foreground">{p.trigger}</span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </FormDialogSection>
+          )}
+        </FormDialogBody>
+        <FormDialogFooter>
+          <p className="me-auto text-[13px] text-muted-foreground">The AI drafts it. You check it before it’s on.</p>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button
-            disabled={!ready || add.isPending}
-            onClick={() => add.mutate(skill ? { playbookId: skill } : { words: words.trim() })}
-          >
+          <Button disabled={!ready || add.isPending} onClick={draft}>
             {add.isPending && <Spinner data-icon="inline-start" />}
-            {add.isPending ? 'Drafting' : 'Draft it'}
+            {add.isPending ? 'Drafting…' : 'Draft artifact'}
           </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </FormDialogFooter>
+      </FormDialogContent>
+    </Dialog>
   )
 }

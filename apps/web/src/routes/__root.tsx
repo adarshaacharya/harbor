@@ -5,7 +5,7 @@ import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 import { NuqsAdapter } from 'nuqs/adapters/tanstack-router'
 import { NavigationProgress } from '@/components/navigation-progress'
 import { Toaster } from '@/components/ui/sonner'
-import { GeneralError } from '@/features/errors/general-error'
+import { RootError } from '@/features/errors/general-error'
 import { NotFoundError } from '@/features/errors/not-found-error'
 
 export const Route = createRootRouteWithContext<{
@@ -31,5 +31,5 @@ export const Route = createRootRouteWithContext<{
     )
   },
   notFoundComponent: NotFoundError,
-  errorComponent: GeneralError,
+  errorComponent: RootError,
 })

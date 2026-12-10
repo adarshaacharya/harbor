@@ -58,7 +58,7 @@ test('a routine reads in plain words, with failed and stuck runs standing out', 
   // The list: the failed last run is red, not one more grey line.
   await page.goto('/routines')
   const row = page.getByRole('listitem').filter({ hasText: 'Words check' })
-  await expect(row.getByText(/failed .* ago/)).toHaveClass(/text-destructive/)
+  await expect(row.getByText(/Failed .* ago/)).toHaveClass(/text-destructive/)
   await page.screenshot({ path: test.info().outputPath('list.png') })
 
   // Its page: tools by name, a file name left alone, the stuck run, and Delete routine.

@@ -31,21 +31,52 @@ const paths: { id: Path; name: string; hint: string; lines: string[]; link: [str
 ]
 
 // [brand or icon, label, angle in degrees, the tabs that light it]
-type Node = { brand?: string; icon?: string; label: string; a: number; on: Path[] }
+type Node = { brand?: string; icon?: string; label: string; what: string; href: string; a: number; on: Path[] }
 const inner: Node[] = [
-  { brand: 'whatsapp', label: 'WhatsApp', a: -90, on: ['social', 'store', 'sheet'] },
-  { brand: 'instagram', label: 'Instagram', a: -18, on: ['social', 'sheet'] },
-  { brand: 'messenger', label: 'Messenger', a: 54, on: ['social'] },
-  { brand: 'gmail', label: 'Email', a: 126, on: ['store'] },
-  { icon: 'globe', label: 'Website chat', a: 198, on: ['store'] },
+  { brand: 'whatsapp', label: 'WhatsApp', what: 'Chats, orders and voice notes', href: '/channels/whatsapp', a: -90, on: ['social', 'store', 'sheet'] },
+  { brand: 'instagram', label: 'Instagram', what: 'DMs and comments', href: '/channels/instagram', a: -18, on: ['social', 'sheet'] },
+  { brand: 'messenger', label: 'Messenger', what: 'Your Facebook page’s chats', href: '/channels/messenger', a: 54, on: ['social'] },
+  { brand: 'gmail', label: 'Email', what: 'Gmail, Zoho or your own domain', href: '/channels/email', a: 126, on: ['store'] },
+  { icon: 'globe', label: 'Website chat', what: 'A chat box on your site', href: '/channels/website-chat', a: 198, on: ['store'] },
 ]
 const outer: Node[] = [
-  { brand: 'shopify', label: 'Shopify', a: -54, on: ['store'] },
-  { brand: 'woo', label: 'WooCommerce', a: 18, on: ['store'] },
-  { brand: 'googlesheets', label: 'Google Sheets', a: 90, on: ['sheet'] },
-  { icon: 'store', label: 'Shop page', a: 162, on: ['social'] },
-  { brand: 'stripe', label: 'Stripe', a: 234, on: ['social', 'sheet'] },
+  { brand: 'shopify', label: 'Shopify', what: 'Your store stays the master copy', href: '/catalogue', a: -54, on: ['store'] },
+  { brand: 'woo', label: 'WooCommerce', what: 'Products and orders in sync', href: '/catalogue', a: 18, on: ['store'] },
+  { brand: 'googlesheets', label: 'Google Sheets', what: 'Sell what’s in your sheet', href: '/catalogue', a: 90, on: ['sheet'] },
+  { icon: 'store', label: 'Shop page', what: 'A shop for your bio link', href: '/shop-page', a: 162, on: ['social'] },
+  { brand: 'stripe', label: 'Stripe', what: 'Card payments, worldwide', href: 'https://docs.getharbor.fyi/sell/payments/', a: 234, on: ['social', 'sheet'] },
 ]
+// The far ring: every other ready-made connection (payments, couriers, apps), quiet and always on.
+// Logos: Simple Icons (CC0) SVGs, or each brand's own site icon as PNG.
+// Facts: docs sell/payments.md, sell/delivery.md, connect/connectors.md, connect/claude-and-chatgpt.md.
+type Far = { label: string; brand: string; what: string; href: string }
+const far: Far[] = [
+  { label: 'PayPal', brand: 'paypal', what: 'Payments in 25 currencies', href: 'https://docs.getharbor.fyi/sell/payments/' },
+  { label: 'Pathao', brand: 'pathao.png', what: 'Delivery in Nepal and Bangladesh', href: 'https://docs.getharbor.fyi/sell/delivery/' },
+  { label: 'Telegram', brand: 'telegram', what: 'Alerts, and ask your shop', href: '/ask' },
+  { label: 'Razorpay', brand: 'razorpay', what: 'Payments in India', href: 'https://docs.getharbor.fyi/sell/payments/' },
+  { label: 'Nepal Can Move', brand: 'nepalcanmove.png', what: 'Delivery in Nepal', href: 'https://docs.getharbor.fyi/sell/delivery/' },
+  { label: 'Claude', brand: 'claude', what: 'Run your shop from Claude', href: '/claude-and-chatgpt' },
+  { label: 'Khalti', brand: 'khalti.png', what: 'Payments in Nepal', href: 'https://docs.getharbor.fyi/sell/payments/' },
+  { label: 'Steadfast', brand: 'steadfast.png', what: 'Delivery in Bangladesh', href: 'https://docs.getharbor.fyi/sell/delivery/' },
+  { label: 'Loop Returns', brand: 'loopreturns.png', what: 'Returns and exchanges', href: 'https://docs.getharbor.fyi/connect/connectors/' },
+  { label: 'eSewa', brand: 'esewa.png', what: 'Payments in Nepal', href: 'https://docs.getharbor.fyi/sell/payments/' },
+  { label: 'RedX', brand: 'redx.png', what: 'Delivery in Bangladesh', href: 'https://docs.getharbor.fyi/sell/delivery/' },
+  { label: 'ChatGPT', brand: 'openai', what: 'Run your shop from ChatGPT', href: '/claude-and-chatgpt' },
+  { label: 'Mollie', brand: 'mollie.png', what: 'Payments in Europe', href: 'https://docs.getharbor.fyi/sell/payments/' },
+  { label: 'Shiprocket', brand: 'shiprocket.png', what: 'Delivery in India', href: 'https://docs.getharbor.fyi/sell/delivery/' },
+  { label: 'Smile.io', brand: 'smile.png', what: 'Points and rewards', href: 'https://docs.getharbor.fyi/connect/connectors/' },
+  { label: 'Paystack', brand: 'paystack.png', what: 'Payments in Africa', href: 'https://docs.getharbor.fyi/sell/payments/' },
+  { label: 'AfterShip', brand: 'aftership', what: 'Parcel tracking', href: 'https://docs.getharbor.fyi/connect/connectors/' },
+  { label: 'LoyaltyLion', brand: 'loyaltylion.png', what: 'Loyalty programs', href: 'https://docs.getharbor.fyi/connect/connectors/' },
+  { label: 'Flutterwave', brand: 'flutterwave.png', what: 'Payments in 11 African countries', href: 'https://docs.getharbor.fyi/sell/payments/' },
+  { label: 'Shippo', brand: 'shippo.png', what: 'Shipping labels', href: 'https://docs.getharbor.fyi/connect/connectors/' },
+  { label: 'Xendit', brand: 'xendit', what: 'Payments in Southeast Asia', href: 'https://docs.getharbor.fyi/sell/payments/' },
+  { label: 'EasyPost', brand: 'easypost.png', what: 'Shipping labels and tracking', href: 'https://docs.getharbor.fyi/connect/connectors/' },
+  { label: 'ShipStation', brand: 'shipstation.png', what: 'Shipping for many stores', href: 'https://docs.getharbor.fyi/connect/connectors/' },
+]
+// Every connection on the page, the Shop page aside (it's Harbor's own).
+const connections = inner.length + outer.filter((n) => n.label !== 'Shop page').length + far.length
 const rings = [
   { nodes: inner, r: '--r1', spin: 'animate-orbit [animation-duration:80s]', back: 'animate-orbit [animation-duration:80s] [animation-direction:reverse]', inward: true },
   { nodes: outer, r: '--r2', spin: 'animate-orbit [animation-duration:120s] [animation-direction:reverse]', back: 'animate-orbit [animation-duration:120s]', inward: false },
@@ -57,7 +88,7 @@ const lit = (n: Node) => n.on.join(' ')
     <div class="grid gap-9">
       <div class="head !mb-0">
         <h2 id="where-h" class="!max-w-[13ch]">Start from where <em>you already sell.</em></h2>
-        <p class="lead">Only on social, with a store, or from a spreadsheet. Harbor fits in around it.</p>
+        <p class="lead">Only on social, with a store, or from a spreadsheet. Harbor fits in around it, with {Math.floor(connections / 5) * 5}+ connections ready to go.</p>
       </div>
       <div class="grid" role="tablist" aria-label="How you sell">
         {paths.map((p, i) => (
@@ -79,8 +110,8 @@ const lit = (n: Node) => n.on.join(' ')
     </div>
 
     <!-- the orbit -->
-    <div class="relative mx-auto grid size-[560px] place-items-center [--hub:60px] [--node:56px] [--r1:150px] [--r2:244px] max-[560px]:size-[336px] max-[560px]:[--hub:38px] max-[560px]:[--node:40px] max-[560px]:[--r1:88px] max-[560px]:[--r2:146px]" aria-hidden="true" data-rise>
-      <div class="absolute inset-[8%] rounded-full bg-[radial-gradient(closest-side,rgb(47_91_211/.12),transparent)]"></div>
+    <div class="relative mx-auto grid size-[640px] place-items-center [--hub:60px] [--node:56px] [--far:30px] [--r1:150px] [--r2:236px] [--r3:304px] max-[1180px]:size-[560px] max-[1180px]:[--r2:220px] max-[1180px]:[--r3:264px] max-[1180px]:[--far:26px] max-[560px]:size-[336px] max-[560px]:[--hub:38px] max-[560px]:[--node:40px] max-[560px]:[--r1:88px] max-[560px]:[--r2:146px] [&:has(a:hover)_.animate-orbit]:[animation-play-state:paused] [&:has(a:focus-visible)_.animate-orbit]:[animation-play-state:paused]" data-rise>
+      <div aria-hidden="true" class="absolute inset-[8%] rounded-full bg-[radial-gradient(closest-side,rgb(47_91_211/.12),transparent)]"></div>
       <span class="absolute size-[calc(var(--r1)*2)] rounded-full border border-line-2"></span>
       <span class="absolute size-[calc(var(--r2)*2)] rounded-full border border-dashed border-line-2"></span>
 
@@ -95,14 +126,35 @@ const lit = (n: Node) => n.on.join(' ')
             </span>
           ))}
           {g.nodes.map((n) => (
-            <span class="group/n absolute top-1/2 left-1/2" style={`translate:-50% -50%;transform:rotate(${n.a}deg) translateX(var(${g.r})) rotate(${-n.a}deg)`} data-on={lit(n)}>
-              <span class:list={['grid size-(--node) place-items-center rounded-2xl border border-line bg-surface text-ink shadow-card transition duration-500 motion-reduce:animate-none not-group-[.is-on]/n:scale-90 not-group-[.is-on]/n:opacity-40 not-group-[.is-on]/n:grayscale group-[.is-on]/n:border-accent-line group-[.is-on]/n:shadow-[0_0_0_5px_rgb(47_91_211/.08),var(--shadow)] max-[560px]:rounded-xl [&_img]:size-[45%] [&_svg]:size-[45%]', g.back]} title={n.label}>
-                {n.brand ? <Brand name={n.brand} label="" size={24} /> : <Icon name={n.icon!} size={22} />}
+            <span class="group/n absolute top-1/2 left-1/2 hover:z-20 focus-within:z-20" style={`translate:-50% -50%;transform:rotate(${n.a}deg) translateX(var(${g.r})) rotate(${-n.a}deg)`} data-on={lit(n)}>
+              <span class:list={['group/h relative block motion-reduce:animate-none', g.back]}>
+                <a href={n.href} aria-label={`${n.label}: ${n.what}`} class="grid size-(--node) place-items-center rounded-2xl border border-line bg-surface text-ink shadow-card transition duration-500 outline-none not-group-[.is-on]/n:scale-90 not-group-[.is-on]/n:opacity-40 not-group-[.is-on]/n:grayscale hover:scale-100! hover:opacity-100! hover:grayscale-0! focus-visible:ring-2 focus-visible:ring-accent group-[.is-on]/n:border-accent-line group-[.is-on]/n:shadow-[0_0_0_5px_rgb(47_91_211/.08),var(--shadow)] max-[560px]:rounded-xl [&_img]:size-[45%] [&_svg]:size-[45%]">
+                  {n.brand ? <Brand name={n.brand} label="" size={24} /> : <Icon name={n.icon!} size={22} />}
+                </a>
+                <span class="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-30 flex w-max max-w-56 -translate-x-1/2 translate-y-1 flex-col rounded-xl border border-line bg-surface px-3 py-2 text-left opacity-0 shadow-float transition duration-200 group-hover/h:translate-y-0 group-hover/h:opacity-100 group-focus-within/h:translate-y-0 group-focus-within/h:opacity-100"><b class="text-[13.5px] font-medium text-ink">{n.label}</b><small class="text-xs text-muted">{n.what}</small></span>
               </span>
             </span>
           ))}
         </div>
       ))}
+
+      <!-- every other connection, on a slow outer ring (hidden on phones, where it would crowd) -->
+      <span class="absolute size-[calc(var(--r3)*2)] rounded-full border border-dashed border-line max-[560px]:hidden"></span>
+      <div class="absolute inset-0 animate-orbit [animation-duration:200s] motion-reduce:animate-none max-[560px]:hidden">
+        {far.map((n, i) => {
+          const a = (360 / far.length) * i - 90
+          return (
+            <span class="absolute top-1/2 left-1/2 hover:z-20 focus-within:z-20" style={`translate:-50% -50%;transform:rotate(${a}deg) translateX(var(--r3)) rotate(${-a}deg)`}>
+              <span class="group/h relative block animate-orbit [animation-direction:reverse] [animation-duration:200s] motion-reduce:animate-none">
+                <a href={n.href} aria-label={`${n.label}: ${n.what}`} class="grid size-(--far) place-items-center overflow-hidden rounded-[9px] border border-line bg-surface opacity-80 shadow-card transition duration-200 outline-none hover:scale-115 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent [&_img]:size-[60%]">
+                  <Brand name={n.brand} label="" size={18} />
+                </a>
+                <span class="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-30 flex w-max max-w-56 -translate-x-1/2 translate-y-1 flex-col rounded-xl border border-line bg-surface px-3 py-2 text-left opacity-0 shadow-float transition duration-200 group-hover/h:translate-y-0 group-hover/h:opacity-100 group-focus-within/h:translate-y-0 group-focus-within/h:opacity-100"><b class="text-[13.5px] font-medium text-ink">{n.label}</b><small class="text-xs text-muted">{n.what}</small></span>
+              </span>
+            </span>
+          )
+        })}
+      </div>
 
       <!-- Harbor, the eclipse -->
       <span class="relative grid size-24 place-items-center rounded-full bg-ink text-white shadow-[0_0_0_1px_rgb(255_255_255/.06),0_0_40px_6px_rgb(47_91_211/.35),0_0_110px_28px_rgb(47_91_211/.16)] animate-corona motion-reduce:animate-none max-[560px]:size-16 [&>svg]:size-10 max-[560px]:[&>svg]:size-7"><Logo /></span>

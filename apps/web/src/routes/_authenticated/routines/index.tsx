@@ -4,7 +4,7 @@ import { RoutinesPage } from '@/features/routines/routines-page'
 
 export const Route = createFileRoute('/_authenticated/routines/')({
   validateSearch: z.object({
-    /** `updates` is from before routine runs moved to Tasks. */
+    /** `updates` is from an older list of every routine's runs; each routine's page has its own runs now. */
     tab: z.enum(['updates', 'routines', 'templates']).optional(),
     /** Older links opened an automation in a side panel; it has its own page now. */
     routine: z.string().optional(),
@@ -12,7 +12,7 @@ export const Route = createFileRoute('/_authenticated/routines/')({
   }),
   beforeLoad: ({ search }) => {
     if (search.routine) throw redirect({ to: '/routines/$routineId', params: { routineId: search.routine } })
-    if (search.tab === 'updates') throw redirect({ to: '/tasks' })
+    if (search.tab === 'updates') throw redirect({ to: '/routines', search: {}, replace: true })
   },
   component: RoutinesPage,
 })

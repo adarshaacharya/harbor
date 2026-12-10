@@ -158,6 +158,10 @@ export function AppRail() {
   const groups = sidebarData.navGroups
     .map((g) => ({ title: g.title, items: (g.items as NavLink[]).filter(shown) }))
     .filter((g) => g.items.length)
+  const footer = sidebarData.footerItems as NavLink[]
+  // Settings isn't lit on a settings page that has its own link here (Channels).
+  const footerActive = (item: NavLink) =>
+    current(item) && !footer.some((o) => o !== item && String(o.url).startsWith(`${item.url}/`) && current(o))
 
   return (
     <nav
@@ -196,11 +200,17 @@ export function AppRail() {
           </Fragment>
         ))}
       </div>
-      <div className="flex shrink-0 flex-col items-center gap-2.5 pt-2 short:gap-1 xl:flex-row xl:gap-1">
-        {sidebarData.footerItems.map((item) => (
-          <RailItem key={item.title} item={item} active={current(item)} />
+      {/* Channels and Settings stay put; the avatar sits beside the last one. */}
+      <div className="flex shrink-0 flex-col items-center gap-1 pt-2 xl:items-stretch xl:gap-px">
+        {footer.slice(0, -1).map((item) => (
+          <RailItem key={item.title} item={item} active={footerActive(item)} />
         ))}
-        <UserMenu />
+        <div className="flex flex-col items-center gap-2.5 short:gap-1 xl:flex-row xl:gap-2 xl:pe-1 xl:[&>a]:w-auto xl:[&>a]:min-w-0 xl:[&>a]:flex-1 [&>button]:shrink-0">
+          {footer.slice(-1).map((item) => (
+            <RailItem key={item.title} item={item} active={footerActive(item)} />
+          ))}
+          <UserMenu />
+        </div>
       </div>
     </nav>
   )

@@ -31,6 +31,7 @@ const CHIP: Record<TodayKind, { label: string; className: string }> = {
   stopped: { label: 'Stopped', className: 'bg-destructive/8 text-destructive' },
   flagged: { label: 'Check', className: 'bg-warning/15 text-warning-foreground' },
   gap: { label: 'Didn’t know', className: 'bg-blue-500/10 text-blue-700 dark:text-blue-300' },
+  routine: { label: 'Routine', className: 'bg-muted text-muted-foreground' },
 }
 
 /** When it closes, in a few words: "Expires in 5 h", a post's time ("6 PM today"), or how long a chat has waited. */

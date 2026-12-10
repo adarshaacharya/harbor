@@ -11,14 +11,13 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { diffWordsWithSpace } from 'diff'
 import { BookOpen, ChevronDown, CircleHelp, PowerOff, Workflow } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { ViewTabs } from '@/components/data/view-tabs'
 import { submitWith, useAppForm } from '@/components/form'
 import { Rich } from '@/components/rich-text'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -238,24 +237,16 @@ function NightlyRun() {
 const suggestionForm = approveLearningBody.extend({ trigger: z.string() })
 
 /**
- * One suggestion, shown as it would be used. Approve as is, or edit first. An unanswered question always shows
- * its answer box, since answering is the point.
+ * One suggestion's state: its form (the words to approve), and approving, dismissing, trying and testing it. An
+ * unanswered question is approved with the team's answer; the question becomes the title.
  */
-export function Suggestion({ item, chip }: { item: Learning; chip?: ReactNode }) {
+export function useSuggestion(item: Learning) {
   const queryClient = useQueryClient()
-  const router = useRouter()
-  const canDecide = useAbility().can('update', 'Workspace')
-  const [editing, setEditing] = useState(item.kind === 'gap')
-  const [open, setOpen] = useState(false)
   // A question about the customer's own order ("my order", "my parcel") usually needs steps, not one fixed answer.
   const [answerAs, setAnswerAs] = useState<'knowledge' | 'skill'>(
     item.kind === 'gap' && /\bmy\b/i.test(item.content) ? 'skill' : 'knowledge',
   )
   const asSkill = item.kind === 'skill' || (item.kind === 'gap' && answerAs === 'skill')
-  const meta = KIND[item.kind]
-  // A change to a skill or knowledge the shop has, shown against what it says now.
-  const changes =
-    item.kind !== 'retire' && item.status === 'proposed' && Boolean(item.playbookId || item.knowledgeSourceId)
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['learning'] })
     void queryClient.invalidateQueries({ queryKey: playbooksQuery.queryKey })
@@ -280,21 +271,7 @@ export function Suggestion({ item, chip }: { item: Learning; chip?: ReactNode })
     },
   })
   const reject = useMutation({ mutationFn: () => rejectLearning(item.id), onSuccess: refresh })
-  // "Try it": the suggestion's chats replayed with what the form says now, before anything is saved.
-  const trial = useMutation({
-    mutationFn: () => {
-      const v = form.state.values
-      return tryLearning(item.id, {
-        title: v.title.trim() || item.title,
-        trigger: asSkill ? v.trigger : undefined,
-        content: v.content,
-        saveAs: item.kind === 'gap' ? answerAs : undefined,
-      })
-    },
-    onError: (err) => toast.error(err.message),
-  })
   const form = useAppForm({
-    // An unanswered question is approved with the team's answer; the question becomes the title.
     defaultValues: {
       title: item.kind === 'gap' ? item.content.slice(0, 120) : item.title,
       trigger: item.trigger ?? (item.kind === 'gap' ? `The customer asks: “${item.content.slice(0, 200)}”` : ''),
@@ -303,20 +280,67 @@ export function Suggestion({ item, chip }: { item: Learning; chip?: ReactNode })
     validators: { onSubmit: suggestionForm },
     onSubmit: ({ value }) => approve.mutateAsync(value),
   })
-  const { data: tests = [] } = useQuery(testChatsQuery)
-  // "Run tests": every saved test chat with this suggestion in place, before it's approved.
-  const testRun = useMutation({
-    mutationFn: () => {
-      const v = form.state.values
-      return runTestChatsWith(item.id, {
-        title: v.title.trim() || item.title,
-        trigger: asSkill ? v.trigger : undefined,
-        content: v.content,
-        saveAs: item.kind === 'gap' ? answerAs : undefined,
-      })
-    },
+  const draft = () => {
+    const v = form.state.values
+    return {
+      title: v.title.trim() || item.title,
+      trigger: asSkill ? v.trigger : undefined,
+      content: v.content,
+      saveAs: item.kind === 'gap' ? answerAs : undefined,
+    }
+  }
+  // "Try it": the suggestion's chats replayed with what the form says now, before anything is saved.
+  const trial = useMutation({
+    mutationFn: () => tryLearning(item.id, draft()),
     onError: (err) => toast.error(err.message),
   })
+  // "Run tests": every saved test chat with this suggestion in place, before it's approved.
+  const testRun = useMutation({
+    mutationFn: () => runTestChatsWith(item.id, draft()),
+    onError: (err) => toast.error(err.message),
+  })
+  return { form, approve, reject, trial, testRun, asSkill, answerAs, setAnswerAs }
+}
+
+/** Approve as is, or dismiss: a suggestion decided from its line in a list. */
+export function SuggestionQuickActions({ item }: { item: Learning }) {
+  const { form, approve, reject } = useSuggestion(item)
+  return (
+    <>
+      <Button type="button" variant="ghost" size="sm" disabled={reject.isPending} onClick={() => reject.mutate()}>
+        Dismiss
+      </Button>
+      <Button size="sm" variant="outline" disabled={approve.isPending} onClick={() => void form.handleSubmit()}>
+        {approve.isPending && <Spinner data-icon="inline-start" />}
+        Approve
+      </Button>
+    </>
+  )
+}
+
+/**
+ * One suggestion opened: what it would add, shown as it would be used, to edit, try on its chats or run the tests
+ * with first. An unanswered question always shows its answer box, since answering is the point. Approving as is and
+ * dismissing are on its line ({@link SuggestionQuickActions}).
+ */
+export function SuggestionBody({
+  item,
+  editing,
+  onEditing,
+}: {
+  item: Learning
+  editing: boolean
+  onEditing: (editing: boolean) => void
+}) {
+  const router = useRouter()
+  const canDecide = useAbility().can('update', 'Workspace')
+  const { form, approve, reject, trial, testRun, asSkill, answerAs, setAnswerAs } = useSuggestion(item)
+  const meta = KIND[item.kind]
+  const isEditing = editing || item.kind === 'gap'
+  // A change to a skill or knowledge the shop has, shown against what it says now.
+  const changes =
+    item.kind !== 'retire' && item.status === 'proposed' && Boolean(item.playbookId || item.knowledgeSourceId)
+  const { data: tests = [] } = useQuery(testChatsQuery)
   const testsButton = tests.length > 0 && (
     <form.Subscribe selector={(f) => f.values.content.trim().length >= 3}>
       {(ready) => (
@@ -349,177 +373,113 @@ export function Suggestion({ item, chip }: { item: Learning; chip?: ReactNode })
       )}
     </form.Subscribe>
   )
-  const rejectButton = (
-    <Button type="button" variant="ghost" size="sm" disabled={reject.isPending} onClick={() => reject.mutate()}>
-      {item.kind === 'gap' ? 'Not needed' : 'Dismiss'}
-    </Button>
+  const results = (
+    <>
+      {trial.data && <TrialResults trial={trial.data} learningId={item.id} />}
+      {testRun.data && <TestRunResults run={testRun.data} />}
+      <form.FormError error={approve.error} />
+    </>
   )
 
-  return (
-    <Collapsible asChild open={open} onOpenChange={setOpen}>
-      <li className="group/card">
-        <div className="flex items-start gap-3 px-4 py-3">
-          <CollapsibleTrigger className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md text-start focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-            <span className="flex min-w-0 items-center gap-2">
-              {chip}
-              <span className="line-clamp-1 font-medium text-foreground group-data-[state=open]/card:line-clamp-none">
-                {item.kind === 'gap' ? item.content : item.title}
-              </span>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {changes ? `Change to ${meta.label.toLowerCase()}` : meta.label}
-                {item.count > 1 && (item.kind === 'gap' ? ` · asked ${item.count}×` : ` · ${item.count} chats`)}
-              </span>
-            </span>
-            <span className="line-clamp-1 text-xs text-muted-foreground group-data-[state=open]/card:line-clamp-none">
-              {item.reason}
-            </span>
-          </CollapsibleTrigger>
-          {canDecide && !open && (
-            <div className="flex shrink-0 items-center gap-1">
+  if (isEditing)
+    return (
+      <form.AppForm>
+        <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-3">
+          {item.kind === 'gap' && (
+            <ViewTabs
+              label="How should the AI answer?"
+              value={answerAs}
+              onChange={setAnswerAs}
+              className="self-start"
+              tabs={[
+                { value: 'knowledge', label: 'Same answer for everyone' },
+                { value: 'skill', label: 'Depends on their order' },
+              ]}
+            />
+          )}
+          <FieldGroup className="gap-3">
+            {item.kind !== 'gap' && (
+              <form.AppField name="title">
+                {(field) => <field.TextField label="Name" disabled={!canDecide} />}
+              </form.AppField>
+            )}
+            {asSkill && (
+              <form.AppField name="trigger">
+                {(field) => <field.TextField label="When it applies" disabled={!canDecide} />}
+              </form.AppField>
+            )}
+            <form.AppField name="content">
+              {(field) => (
+                <field.MarkdownField
+                  label={asSkill ? 'Steps' : item.kind === 'gap' ? 'Your answer' : 'What the AI should know'}
+                  minRows={asSkill ? 5 : 3}
+                  disabled={!canDecide}
+                  placeholder={
+                    item.kind !== 'gap'
+                      ? undefined
+                      : asSkill
+                        ? '1. Look up their order\n2. If it’s still to confirm, say the team confirms within 2 hours\n3. If it’s confirmed, say when it ships'
+                        : 'e.g. Yes, we deliver to Pokhara in 2–3 days for NPR 250.'
+                  }
+                />
+              )}
+            </form.AppField>
+          </FieldGroup>
+          {results}
+          {canDecide && (
+            <div className="flex flex-wrap gap-2">
+              <form.SubmitButton size="sm">
+                {item.kind === 'gap' && asSkill ? 'Save as skill' : meta.save}
+              </form.SubmitButton>
+              {tryButton}
+              {testsButton}
               {item.kind === 'gap' ? (
-                <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-                  Answer
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={reject.isPending}
+                  onClick={() => reject.mutate()}
+                >
+                  Not needed
                 </Button>
               ) : (
-                <>
-                  {rejectButton}
-                  <Button size="sm" disabled={approve.isPending} onClick={() => void form.handleSubmit()}>
-                    {approve.isPending && <Spinner data-icon="inline-start" />}
-                    Approve
-                  </Button>
-                </>
+                <Button type="button" variant="ghost" size="sm" onClick={() => onEditing(false)}>
+                  Cancel
+                </Button>
               )}
             </div>
           )}
-        </div>
+        </form>
+      </form.AppForm>
+    )
 
-        <CollapsibleContent className="CollapsibleContent">
-          <div className="flex flex-col gap-3 px-4 pb-4">
-            <span className="flex flex-wrap gap-x-2 text-xs text-faint-foreground">
-              {meta.hint}
-              {item.conversationIds.length > 0 && <span>· from</span>}
-              {item.conversationIds.slice(0, 3).map((id, i) => (
-                <Link
-                  key={id}
-                  to="/inbox/$conversationId"
-                  params={{ conversationId: id }}
-                  className="underline underline-offset-2 hover:text-foreground"
-                >
-                  chat {i + 1}
-                </Link>
-              ))}
-            </span>
-            {editing ? (
-              <form.AppForm>
-                <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-3">
-                  {item.kind === 'gap' && (
-                    <div className="rounded-[10px] bg-muted/40 px-3.5 py-3 text-foreground">
-                      <span className="text-muted-foreground">Customers ask: </span>“{item.content}”
-                    </div>
-                  )}
-                  {item.kind === 'gap' && (
-                    <ViewTabs
-                      label="How should the AI answer?"
-                      value={answerAs}
-                      onChange={setAnswerAs}
-                      className="self-start"
-                      tabs={[
-                        { value: 'knowledge', label: 'Same answer for everyone' },
-                        { value: 'skill', label: 'Depends on their order' },
-                      ]}
-                    />
-                  )}
-                  <FieldGroup className="gap-3">
-                    {item.kind !== 'gap' && (
-                      <form.AppField name="title">
-                        {(field) => <field.TextField label="Name" disabled={!canDecide} />}
-                      </form.AppField>
-                    )}
-                    {asSkill && (
-                      <form.AppField name="trigger">
-                        {(field) => <field.TextField label="When it applies" disabled={!canDecide} />}
-                      </form.AppField>
-                    )}
-                    <form.AppField name="content">
-                      {(field) => (
-                        <field.MarkdownField
-                          label={asSkill ? 'Steps' : item.kind === 'gap' ? 'Your answer' : 'What the AI should know'}
-                          minRows={asSkill ? 5 : 3}
-                          disabled={!canDecide}
-                          placeholder={
-                            item.kind !== 'gap'
-                              ? undefined
-                              : asSkill
-                                ? '1. Look up their order\n2. If it’s still to confirm, say the team confirms within 2 hours\n3. If it’s confirmed, say when it ships'
-                                : 'e.g. Yes, we deliver to Pokhara in 2–3 days for NPR 250.'
-                          }
-                        />
-                      )}
-                    </form.AppField>
-                  </FieldGroup>
-                  {trial.data && <TrialResults trial={trial.data} learningId={item.id} />}
-                  {testRun.data && <TestRunResults run={testRun.data} />}
-                  <form.FormError error={approve.error} />
-                  {canDecide && (
-                    <div className="flex gap-2">
-                      <form.SubmitButton size="sm">
-                        {item.kind === 'gap' && asSkill ? 'Save as skill' : meta.save}
-                      </form.SubmitButton>
-                      {tryButton}
-                      {testsButton}
-                      {item.kind === 'gap' ? (
-                        rejectButton
-                      ) : (
-                        <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
-                          Cancel
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </form>
-              </form.AppForm>
-            ) : (
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-col gap-2 rounded-[10px] bg-muted/40 px-3.5 py-3 text-foreground">
-                  {item.kind === 'skill' && item.trigger && (
-                    <p>
-                      <span className="text-muted-foreground">When </span>
-                      {item.trigger}
-                    </p>
-                  )}
-                  {changes ? (
-                    open && <ChangeView item={item} />
-                  ) : (
-                    <Rich text={item.content} onLink={(href) => void router.history.push(href)} />
-                  )}
-                </div>
-                {trial.data && <TrialResults trial={trial.data} learningId={item.id} />}
-                {testRun.data && <TestRunResults run={testRun.data} />}
-                <form.FormError error={approve.error} />
-                {canDecide && (
-                  <div className="flex gap-2">
-                    <Button size="sm" disabled={approve.isPending} onClick={() => void form.handleSubmit()}>
-                      {approve.isPending && <Spinner data-icon="inline-start" />}
-                      {changes ? 'Approve change' : meta.approve}
-                    </Button>
-                    {item.kind !== 'retire' && (
-                      <>
-                        <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                          Edit
-                        </Button>
-                        {tryButton}
-                        {testsButton}
-                      </>
-                    )}
-                    {rejectButton}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </CollapsibleContent>
-      </li>
-    </Collapsible>
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2 rounded-[10px] bg-muted/40 px-3.5 py-3 text-foreground">
+        {item.kind === 'skill' && item.trigger && (
+          <p>
+            <span className="text-muted-foreground">When </span>
+            {item.trigger}
+          </p>
+        )}
+        {changes ? (
+          <ChangeView item={item} />
+        ) : (
+          <Rich text={item.content} onLink={(href) => void router.history.push(href)} />
+        )}
+      </div>
+      {results}
+      {canDecide && item.kind !== 'retire' && (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => onEditing(true)}>
+            Edit
+          </Button>
+          {tryButton}
+          {testsButton}
+        </div>
+      )}
+    </div>
   )
 }
 

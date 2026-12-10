@@ -4,6 +4,8 @@ import {
   answerArtifact,
   artifactCard,
   draftArtifact,
+  draftNewArtifact,
+  skillWords,
   startArtifact,
 } from '@harbor/ai'
 import {
@@ -44,17 +46,6 @@ import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 
 type Row = typeof artifacts.$inferSelect
-
-/** A skill's words as one text to draft from: its name, when, steps and extra lines. */
-const skillWords = (p: typeof playbooks.$inferSelect) =>
-  [
-    `${p.name}. Use when: ${p.trigger}`,
-    p.instructions,
-    p.tone && `Tone: ${p.tone}`,
-    ...p.handOver.map((l) => `Hand over when: ${l}`),
-  ]
-    .filter(Boolean)
-    .join('\n')
 
 /**
  * Artifacts on the owner's side: the list with how each is doing, drafting one (from a Library template, a skill or
@@ -142,20 +133,7 @@ export function artifactRoutes({ db, boss }: { db: Db; boss: Queue }) {
       const [skill] =
         'playbookId' in body ? await db.select().from(playbooks).where(eq(playbooks.id, body.playbookId)) : []
       if ('playbookId' in body && !skill) return c.json({ error: 'Skill not found' }, 404)
-      const draft = await draftArtifact({ words: skill ? skillWords(skill) : 'words' in body ? body.words : '' })
-      const key = await freeKey(db, draft.definition.artifact)
-      const version = skill ? (await skillVersions(db, [skill.id])).get(skill.id)?.version : undefined
-      const [row] = await db
-        .insert(artifacts)
-        .values({
-          key,
-          playbookId: skill?.id ?? null,
-          skillVersion: version ?? null,
-          draft: { ...draft.definition, artifact: key },
-          draftNotes: { lines: draft.lines, answers: [], sources: draft.sources, question: draft.question },
-        })
-        .returning()
-      if (!row) throw new Error('artifact insert failed')
+      const row = await draftNewArtifact(db, skill ? { skill } : { words: 'words' in body ? body.words : '' })
       return c.json(await toItem(row), 201)
     } catch (err) {
       return c.json({ error: problem(err) }, 400)
@@ -369,11 +347,3 @@ export function artifactRoutes({ db, boss }: { db: Db; boss: Queue }) {
 
 /** The products a compare step lines up, picked by hand (trying it, or a teammate sending it). */
 const productIds = z.array(z.uuid()).max(MAX_COMPARE_PRODUCTS).optional()
-
-/** A free key for a new artifact: the AI's name, or with a number when taken. */
-async function freeKey(db: Db, base: string) {
-  const taken = new Set((await db.select({ key: artifacts.key }).from(artifacts)).map((r) => r.key))
-  let key = base
-  for (let n = 2; taken.has(key); n++) key = `${base}_${n}`.slice(0, 32)
-  return key
-}

@@ -309,7 +309,7 @@ export async function runRoutine(input: {
   }
 
   // Built in: the app does the job in code (the daily digest), so it never touches the AI or its caps. It retells
-  // Home, so it never waits in Tasks or rings the bell as something of its own that needs you.
+  // Home, so it never waits on Home or rings the bell as something of its own that needs you.
   if (routine.builtIn) {
     const brief = await buildBrief(db)
     const done = await finish({

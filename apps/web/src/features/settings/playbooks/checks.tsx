@@ -69,9 +69,7 @@ export function SkillChecks({
   const canSuggest = skill.instructions.trim().length >= 3
 
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="pb-0.5 text-sm font-medium text-foreground">Before the AI can…</legend>
-      <p className="-mt-1 text-xs text-muted-foreground">Optional. It waits until the chat shows these.</p>
+    <div className="flex flex-col gap-2">
       {value.map((c) => (
         <div key={c.action} className="flex flex-col gap-1.5 rounded-lg border px-3 py-2.5">
           <div className="flex items-center justify-between">
@@ -178,6 +176,6 @@ export function SkillChecks({
           {suggest.isPending ? 'Reading…' : 'Suggest from “Do”'}
         </Button>
       </div>
-    </fieldset>
+    </div>
   )
 }

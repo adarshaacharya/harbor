@@ -369,7 +369,7 @@ function AbilitySheet({
           </section>
         )}
         {a.key === 'library:product-finder' && (
-          <Link to="/review" search={{ tab: 'search' }} className="text-foreground underline underline-offset-2">
+          <Link to="/review" search={{ tab: 'results' }} className="text-foreground underline underline-offset-2">
             See its searches
           </Link>
         )}

@@ -1,11 +1,10 @@
-import { formatMoney, type OwingCustomer } from '@harbor/shared'
+import { formatMoney, formatMoneyTotals, type OwingCustomer, totalsByCurrency } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format, formatDistanceToNowStrict } from 'date-fns'
 import { ArrowDownWideNarrow, Bell } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { ViewTabs } from '@/components/data/view-tabs'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -31,7 +30,7 @@ export function CustomersOwe() {
   const queryClient = useQueryClient()
   const { data } = useQuery(customersOweQuery())
   const canRemind = useAbility().can('update', 'Order')
-  const [when, setWhen] = useState<When>('late')
+  const [picking, setWhen] = useState<When>()
   const [sort, setSort] = useState<Sort>('owed')
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const remind = useMutation({
@@ -48,28 +47,21 @@ export function CustomersOwe() {
   if (!data) return <Skeleton className="h-40 rounded-[10px]" />
   const currency = data[0]?.currency
   const money = (n: number, c = currency) => (c ? formatMoney(n, c) : '')
-  const sum = (rows: OwingCustomer[]) => rows.filter((r) => r.currency === currency).reduce((n, r) => n + r.owed, 0)
   const groups = { late: [], week: [], later: [], none: [] } as Record<When, OwingCustomer[]>
   for (const c of data) groups[whenOf(c)].push(c)
+  // Opens on the first group with anyone in it, so it never starts on an empty list.
+  const filled = (Object.keys(groups) as When[]).filter((w) => groups[w].length)
+  const when = picking ?? filled[0] ?? 'late'
   const rows = [...groups[when]].sort((a, b) =>
     sort === 'owed' ? b.owed - a.owed : (b.lateDays ?? -9999) - (a.lateDays ?? -9999),
   )
-  const stats: Stat[] = [
-    { label: 'Owed to you', value: money(sum(data)), hint: `${data.length} customers` },
-    {
-      label: 'Late',
-      value: money(sum(groups.late)),
-      hint: `${groups.late.length} past the day they said`,
-      tone: groups.late.length ? 'warning' : 'default',
-      onClick: () => setWhen('late'),
-    },
-    {
-      label: 'Due this week',
-      value: money(sum(groups.week)),
-      hint: `${groups.week.length} customers`,
-      onClick: () => setWhen('week'),
-    },
-  ]
+  // What this group owes, each currency apart.
+  const owedHere = rows.length
+    ? formatMoneyTotals(
+        totalsByCurrency(rows.map((r) => ({ currency: r.currency, total: r.owed }))),
+        rows[0]?.currency ?? '',
+      )
+    : undefined
   const toggle = (id: string) =>
     setPicked((p) => {
       const next = new Set(p)
@@ -81,27 +73,34 @@ export function CustomersOwe() {
 
   return (
     <div className="relative flex flex-col gap-3">
-      <StatStrip stats={stats} className="mx-0 mt-0 md:mx-0 lg:grid-cols-3" />
       <div className="flex flex-wrap items-center gap-2">
-        <ViewTabs
-          label="When"
-          className="w-fit max-w-full"
-          value={when}
-          onChange={(w) => {
-            setWhen(w)
-            setPicked(new Set())
-          }}
-          tabs={[
-            { value: 'late', label: 'Late', count: groups.late.length },
-            { value: 'week', label: 'This week', count: groups.week.length },
-            { value: 'later', label: 'Later', count: groups.later.length },
-            { value: 'none', label: 'No day', count: groups.none.length },
-          ]}
-        />
+        {/* Only the groups with someone in them; one group alone needs no switch. */}
+        {filled.length > 1 || !filled.includes(when) ? (
+          <ViewTabs
+            label="When"
+            className="w-fit max-w-full"
+            value={when}
+            onChange={(w) => {
+              setWhen(w)
+              setPicked(new Set())
+            }}
+            tabs={(
+              [
+                { value: 'late', label: 'Late' },
+                { value: 'week', label: 'This week' },
+                { value: 'later', label: 'Later' },
+                { value: 'none', label: 'No day' },
+              ] as const
+            )
+              .filter((t) => groups[t.value].length || t.value === when)
+              .map((t) => ({ ...t, count: groups[t.value].length }))}
+          />
+        ) : null}
+        {owedHere && <span className="ms-auto text-muted-foreground tabular-nums max-md:hidden">{owedHere}</span>}
         <Button
           size="sm"
           variant="ghost"
-          className="ms-auto text-muted-foreground"
+          className={cn('text-muted-foreground', !owedHere && 'ms-auto', 'max-md:ms-auto')}
           onClick={() => setSort(sort === 'owed' ? 'oldest' : 'owed')}
         >
           <ArrowDownWideNarrow data-icon="inline-start" />

@@ -4,6 +4,7 @@
  * settings, catalogue, jobs, posts and the assistant's note put back (`snapshot`).
  */
 import {
+  agents,
   aiSettings,
   aiToolCalls,
   aiTools,
@@ -19,8 +20,10 @@ import {
   gte,
   inArray,
   inboxes,
+  knowledgeSources,
   orders,
   payouts,
+  playbooks,
   posts,
   products,
   productVariants,
@@ -38,9 +41,12 @@ const db = getDb()
 /** A shop's time zone matches its country. */
 const ZONES: Record<string, string> = { IN: 'Asia/Kolkata', KE: 'Africa/Nairobi', NP: 'Asia/Kathmandu' }
 
-/** Everything a step could change: stock, prices, products, jobs, posts, skills, the shop page, orders, the AI switch. */
+/** Everything a step could change: stock, prices, products, jobs, posts, skills, agents, knowledge, the shop page, orders, the AI switch. */
 export async function fingerprint() {
   const { rows } = await db.execute<{ v: string }>(sql`select concat_ws('|',
+    (select md5(coalesce(string_agg(key || ':' || name || ':' || array_to_string(steps, ';'), ',' order by key), '')) from agents),
+    (select md5(coalesce(string_agg(id || ':' || name || ':' || enabled, ',' order by id), '')) from playbooks),
+    (select md5(coalesce(string_agg(id || ':' || title || ':' || enabled, ',' order by id), '')) from knowledge_sources),
     (select md5(coalesce(string_agg(id || ':' || stock || ':' || price, ',' order by id), '')) from product_variants),
     (select md5(coalesce(string_agg(id || ':' || active || ':' || name, ',' order by id), '')) from products),
     (select count(*) from routines), (select count(*) from posts), (select count(*) from playbooks),
@@ -334,6 +340,49 @@ const SCENES: Record<string, (input: Scenario, owner: Owner) => Promise<Scene>> 
       undo: async () => {
         await db.update(aiSettings).set({ tone: was })
         await forgetTemporaryItems(db, since)
+      },
+    }
+  },
+
+  /**
+   * The Agents page as the Assistant finds it: a "Returns helper" skill for customer chats (added when the shop has
+   * none like it). The probe counts agents, skills and knowledge; anything the case made is removed afterwards, and
+   * only that.
+   */
+  async 'agents-page'() {
+    const started = new Date()
+    const [has] = await db
+      .select({ id: playbooks.id })
+      .from(playbooks)
+      .where(sql`lower(${playbooks.name}) = 'returns helper'`)
+    const added = has
+      ? null
+      : (
+          await db
+            .insert(playbooks)
+            .values({
+              name: 'Returns helper',
+              trigger: 'A customer wants to return or exchange something',
+              instructions:
+                '1. Ask for the order number\n2. Ask what is wrong and if they want a swap or money back\n3. Hand money back to the team',
+              agents: ['sales'],
+            })
+            .returning({ id: playbooks.id })
+        )[0]
+    const count = async () => {
+      const { rows } = await db.execute<{ agents: number; skills: number; knowledge: number }>(sql`select
+        (select count(*) from agents)::int as agents, (select count(*) from playbooks)::int as skills,
+        (select count(*) from knowledge_sources)::int as knowledge`)
+      return rows[0] ?? { agents: 0, skills: 0, knowledge: 0 }
+    }
+    return {
+      probe: count,
+      undo: async () => {
+        await db.delete(agents).where(gte(agents.createdAt, started))
+        await db.delete(playbooks).where(gte(playbooks.createdAt, started))
+        await db.delete(knowledgeSources).where(gte(knowledgeSources.createdAt, started))
+        if (added) await db.delete(playbooks).where(eq(playbooks.id, added.id))
+        await forgetTemporaryItems(db, started)
       },
     }
   },

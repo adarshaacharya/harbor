@@ -89,3 +89,61 @@ export async function latestThemes(db: Db): Promise<CustomerThemes | null> {
   const day = rows[0]?.day
   return day ? { day, items: rows.map((r) => ({ title: r.title, chats: r.chats, quotes: r.quotes })) } : null
 }
+
+/** Words that don't name a topic, skipped at the start of a title and dropped from the end of a merged one. */
+const FILLER = new Set(
+  'a an the and or of for to in on with about from by more than other general specific question questions asking request requests'.split(
+    ' ',
+  ),
+)
+const words = (title: string) => title.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+/** A word compared without case or a plural "s", so "Payments" and "payment" match. */
+const stem = (word: string) => {
+  const w = word.toLowerCase()
+  return w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w
+}
+const headless = (title: string) => {
+  const all = words(title)
+  const start = all.findIndex((w) => !FILLER.has(w.toLowerCase()))
+  return start < 0 ? [] : all.slice(start)
+}
+
+/**
+ * Topics merged by what they're about. The nightly grouping names each day's topics afresh, so one subject comes back
+ * as "Payment", "Payment/checkout" and "Payment and pricing"; titles that start with the same word (case, slashes,
+ * plurals and filler like "Specific" aside) are one topic, named by the words they share.
+ */
+export function mergeTopics(rows: { title: string; chats: number }[]) {
+  const groups = new Map<string, { title: string; chats: number }[]>()
+  for (const row of rows) {
+    const head = headless(row.title)[0]
+    const key = head ? stem(head) : row.title.trim().toLowerCase()
+    groups.set(key, [...(groups.get(key) ?? []), row])
+  }
+  return [...groups.values()]
+    .map((group) => {
+      const sorted = [...group].sort((a, b) => b.chats - a.chats)
+      const biggest = sorted[0]?.title.trim() ?? ''
+      const chats = group.reduce((n, r) => n + r.chats, 0)
+      if (new Set(group.map((r) => headless(r.title).map(stem).join(' '))).size === 1) return { title: biggest, chats }
+      const lists = group.map((r) => headless(r.title))
+      const first = headless(biggest)
+      let shared = 0
+      const sameAt = (i: number) => lists.every((l) => stem(l[i] ?? '\0') === stem(first[i] ?? ''))
+      while (shared < first.length && sameAt(shared)) shared++
+      while (shared > 1 && FILLER.has(first[shared - 1]?.toLowerCase() ?? '')) shared--
+      const name = first.slice(0, Math.max(1, shared)).join(' ')
+      return { title: name.charAt(0).toUpperCase() + name.slice(1), chats }
+    })
+    .sort((a, b) => b.chats - a.chats || a.title.localeCompare(b.title))
+}
+
+/** What customers asked about over the last `days`, merged into topics, biggest first, each with its share of chats. */
+export async function recentTopics(db: Db, days = 30) {
+  const { rows } = await db.execute<{ title: string; chats: number }>(sql`
+    select title, sum(chats)::int as chats from customer_themes
+    where day > (now() - make_interval(days => ${days}))::date group by title`)
+  const merged = mergeTopics(rows)
+  const all = merged.reduce((n, t) => n + t.chats, 0)
+  return merged.map((t) => ({ ...t, share: all ? t.chats / all : 0 }))
+}

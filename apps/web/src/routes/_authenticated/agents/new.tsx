@@ -1,7 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { AgentBuilderStart } from '@/features/agents/builder'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-// A new agent, described in the owner's own words and built by the Agent Architect.
+// New agent is a dialog on the Agents page; old links open it there.
 export const Route = createFileRoute('/_authenticated/agents/new')({
-  component: AgentBuilderStart,
+  beforeLoad: () => {
+    throw redirect({ to: '/agents', search: { new: 'agent' }, replace: true })
+  },
 })

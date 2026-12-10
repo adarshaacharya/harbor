@@ -1,6 +1,7 @@
 import { asc, eq, getDb, inShop, playbooks, testChats } from '@harbor/db'
 import { log } from '@harbor/log'
 import {
+  MAX_SKILL_FILE_SKILLS,
   MAX_SKILL_FILE_TESTS,
   MAX_SKILL_HAND_OVERS,
   SKILL_FILE_MAX_BYTES,
@@ -175,17 +176,42 @@ function sections(body: string) {
 const testsFile = z.object({ tests: z.array(z.unknown()) })
 
 /**
- * A skill from a file, for the owner to check: a .zip (ours, or any Agent Skills folder) or a bare SKILL.md. Throws
- * SkillFileError with what to do when it can't be one.
+ * The skills in a file, for the owner to check: a .zip (ours, or any Agent Skills folder, or several of them) or a bare
+ * SKILL.md. A skill that can't be read is named in `leftOut`; when none can, throws SkillFileError with what to do.
  */
-export async function readSkillFile(data: Uint8Array): Promise<{ skill: SkillFile; leftOut: string[] }> {
+export async function readSkillFile(
+  data: Uint8Array,
+): Promise<{ skills: { skill: SkillFile; leftOut: string[] }[]; leftOut: string[] }> {
   if (data.byteLength > SKILL_FILE_MAX_BYTES) throw new SkillFileError('This file is too big. Skills are under 1 MB.')
   const files = unpack(data)
-  const skillMd = [...files.keys()]
+  const dirOf = (p: string) => p.slice(0, p.lastIndexOf('/') + 1)
+  const paths = [...files.keys()]
     .filter((p) => p.split('/').pop()?.toLowerCase() === 'skill.md')
-    .sort((a, b) => a.split('/').length - b.split('/').length)[0]
-  if (!skillMd) throw new SkillFileError('No skill in this file. Choose a .zip or a SKILL.md.')
-  return readSkillFolder(files, skillMd)
+    .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b))
+  if (!paths.length) throw new SkillFileError('No skill in this file. Choose a .zip or a SKILL.md.')
+  const skills: { skill: SkillFile; leftOut: string[] }[] = []
+  const leftOut: string[] = []
+  let firstError: unknown
+  for (const path of paths) {
+    if (skills.length >= MAX_SKILL_FILE_SKILLS) {
+      leftOut.push(`${paths.length - MAX_SKILL_FILE_SKILLS} skills over ${MAX_SKILL_FILE_SKILLS}`)
+      break
+    }
+    // Its own folder, without the folders of other skills inside it.
+    const dir = dirOf(path)
+    const inner = paths.filter((p) => p !== path && dirOf(p).startsWith(dir) && dirOf(p) !== dir).map(dirOf)
+    const own = inner.length ? new Map([...files].filter(([p]) => !inner.some((d) => p.startsWith(d)))) : files
+    try {
+      skills.push(await readSkillFolder(own, path))
+    } catch (err) {
+      if (paths.length === 1) throw err
+      firstError ??= err
+      const name = dir.split('/').filter(Boolean).pop() ?? path
+      leftOut.push(`the skill “${name}” (${err instanceof Error ? err.message.replace(/\.$/, '') : 'unreadable'})`)
+    }
+  }
+  if (!skills.length) throw firstError
+  return { skills, leftOut }
 }
 
 /** Each test a file holds that can be read, within the cap; what couldn't goes in `leftOut`. */
@@ -399,6 +425,7 @@ export async function importSkill(fileName: string, skill: SkillFile) {
 export async function copySkillTo(id: string, shopId: string, from: string) {
   const file = await skillDownload(id)
   if (!file) return null
-  const { skill } = await readSkillFile(file.bytes)
+  const skill = (await readSkillFile(file.bytes)).skills[0]?.skill
+  if (!skill) return null
   return inShop(shopId, async () => (await importSkill(from, skill)).row)
 }

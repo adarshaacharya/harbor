@@ -269,6 +269,9 @@ const cardOf = (p: Extract<Awaited<ReturnType<typeof planned>>, { values: unknow
 
 const schedulePost = changeTool({
   id: 'schedule-post',
+  page: '/posts',
+  permission: ['update', 'Workspace'],
+  refused: 'You do not have permission to post for the shop',
   description:
     'Post on the shop’s Facebook Page, Instagram and Telegram channels, now or at a time: write it by the Brand voice and Posting ' +
     'skills, from real products. Each app’s rules and the catalogue’s prices are checked first.',
@@ -278,7 +281,6 @@ const schedulePost = changeTool({
     return p.error !== undefined ? { error: p.error } : { card: cardOf(p, input) }
   },
   execute: async (input, context) => {
-    if (!mayPost(context)) return { ok: false, error: 'You do not have permission to post for the shop' }
     const p = await planned(input)
     if (p.error !== undefined) return { ok: false, error: p.error }
     const at = input.at && new Date(input.at).getTime() > Date.now() ? new Date(input.at) : new Date()

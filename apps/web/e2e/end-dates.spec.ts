@@ -41,7 +41,6 @@ test('an ended entry shows as Ended, leaves the help page, and comes back when e
 
     await page.goto('/agents?tab=knowledge')
     const row = page.getByRole('listitem').filter({ has: page.getByRole('switch', { name: `Use ${title}` }) })
-    await expect(row.getByText('Ended', { exact: true })).toBeVisible()
     await expect(row.getByText(`ended ${shown(yesterday)}`)).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('knowledge-ended.png') })
 
@@ -53,7 +52,7 @@ test('an ended entry shows as Ended, leaves the help page, and comes back when e
     await page.screenshot({ path: test.info().outputPath('knowledge-until.png') })
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog).toBeHidden()
-    await expect(row.getByText('Ended', { exact: true })).toBeHidden()
+    await expect(row.getByText(`ended ${shown(yesterday)}`)).toBeHidden()
     await expect(row.getByText(`until ${shown(tomorrow)}`)).toBeVisible()
     expect(await get()).toMatchObject({ endsOn: tomorrow, ended: false })
     await expect(page.request.get(`/s/${slug}/help`).then((r) => r.text())).resolves.toContain(title)
@@ -105,7 +104,6 @@ test('an ended skill shows as Ended and comes back when extended; turning it off
       .getByRole('region', { name: 'Your skills' })
       .getByRole('listitem')
       .filter({ has: page.getByRole('button', { name, exact: true }) })
-    await expect(row.getByText('Ended', { exact: true })).toBeVisible()
     await expect(row.getByText(`ended ${shown(yesterday)}`)).toBeVisible()
     await row.scrollIntoViewIfNeeded()
     await page.screenshot({ path: test.info().outputPath('skill-ended.png') })
@@ -117,7 +115,7 @@ test('an ended skill shows as Ended and comes back when extended; turning it off
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('Skill saved')).toBeVisible()
     await page.goto('/agents?tab=skills')
-    await expect(row.getByText('Ended', { exact: true })).toBeHidden()
+    await expect(row.getByText(`ended ${shown(yesterday)}`)).toBeHidden()
     await expect(row.getByText(`until ${shown(tomorrow)}`)).toBeVisible()
     expect(await get()).toMatchObject({ endsOn: tomorrow, ended: false })
 

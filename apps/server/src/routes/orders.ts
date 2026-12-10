@@ -1,3 +1,4 @@
+import { orderActions } from '@harbor/ai'
 import { refreshStoreStock } from '@harbor/connectors'
 import {
   and,
@@ -27,7 +28,6 @@ import {
   previewOrderChange,
   queryOrders,
   setOrderTags,
-  setOrderTracking,
   setPayBy,
 } from '@harbor/db'
 import { publicUrl } from '@harbor/env'
@@ -45,12 +45,12 @@ import {
   orderTagsBody,
   parseTableQuery,
   returnOrderBody,
-  trackingBody,
 } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 import { z } from 'zod'
+import { actionRoute } from '../action-route.ts'
 import type { AuthEnv } from '../auth.ts'
 import { can } from '../authorize.ts'
 import { queueTeammateMessage } from '../outbound.ts'
@@ -297,18 +297,18 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
   })
 
-  // Adds or changes the courier, tracking number and link, e.g. once the courier gives them.
-  app.put('/:id/tracking', can('update', 'Order'), zValidator('json', trackingBody), async (c) => {
-    const id = c.req.param('id')
-    try {
-      await setOrderTracking(db, id, c.get('user'), c.req.valid('json'))
-    } catch (err) {
-      if (err instanceof OrderError) return c.json({ error: err.message }, 404)
-      throw err
-    }
-    const [order] = await listOrders(db, { ids: [id] })
-    return order ? c.json(order) : c.json({ error: 'Order not found' }, 404)
-  })
+  // Adds or changes the courier, tracking number and link, e.g. once the courier gives them. Same as asking the
+  // Assistant to (set-tracking).
+  app.put(
+    '/:id/tracking',
+    ...actionRoute<{ orderId: string }>(orderActions.setTracking, {
+      input: async (c) => ({ ...(await c.req.json().catch(() => ({}))), order: c.req.param('id') }),
+      reply: async (c, { orderId }) => {
+        const [order] = await listOrders(db, { ids: [orderId] })
+        return order ? c.json(order) : c.json({ error: 'Order not found' }, 404)
+      },
+    }),
+  )
 
   // Sold on credit: the day the customer said they'd pay by (null takes it off). Past it and unpaid, it's overdue.
   app.put(

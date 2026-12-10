@@ -42,6 +42,7 @@ import {
   aiPhotoReady,
   aiSettings,
   aiUsageReport,
+  aiUsageRows,
   and,
   canRunJobs,
   clearAiLimitCache,
@@ -68,6 +69,7 @@ import {
 import { log } from '@harbor/log'
 import {
   AI_QUICK_SETUPS,
+  AI_USAGE_SOURCES,
   type AiSettings,
   aiChecksBody,
   aiDecisionsBody,
@@ -78,11 +80,13 @@ import {
   aiPhotoBody,
   aiQuickSetupBody,
   aiVoiceBody,
+  csvCell,
   isGatewayJev,
   modelPriceBody,
   PRACTICE_PERSONAS,
   type PracticePersonaId,
   rewriteBody,
+  USAGE_CHANNEL_LABELS,
   updateAiSettingsBody,
   usageQuery,
   type VoiceProviderId,
@@ -211,6 +215,46 @@ export function aiRoutes({ db }: { db: Db }) {
   app.get('/usage', can('update', 'Workspace'), zValidator('query', usageQuery), async (c) =>
     c.json(await aiUsageReport(db, c.req.valid('query').range)),
   )
+
+  // The range's usage a day at a time, for a spreadsheet or the accountant.
+  app.get('/usage/export', can('update', 'Workspace'), zValidator('query', usageQuery), async (c) => {
+    const { from, to, rows } = await aiUsageRows(db, c.req.valid('query').range)
+    const header = [
+      'Date',
+      'For',
+      'Agent',
+      'Channel',
+      'Provider',
+      'Model',
+      'Calls',
+      'Input tokens',
+      'Cached tokens',
+      'Output tokens',
+      'Audio seconds',
+      'Cost (USD)',
+    ]
+    const lines = rows.map((r) =>
+      [
+        r.day,
+        AI_USAGE_SOURCES[r.source] ?? r.source,
+        r.agent ?? 'Shop-wide',
+        r.channel ? USAGE_CHANNEL_LABELS[r.channel] : '',
+        r.provider,
+        r.model,
+        r.calls,
+        r.input,
+        r.cached,
+        r.output,
+        r.audio,
+        r.cost.toFixed(6),
+      ]
+        .map(csvCell)
+        .join(','),
+    )
+    c.header('Content-Type', 'text/csv; charset=utf-8')
+    c.header('Content-Disposition', `attachment; filename="ai-usage-${from}-to-${to}.csv"`)
+    return c.body(`${[header.join(','), ...lines].join('\n')}\n`)
+  })
 
   app.put('/usage/limit', can('update', 'Workspace'), zValidator('json', aiLimitBody), async (c) => {
     await saveAiLimit(db, c.req.valid('json'))
@@ -851,10 +895,10 @@ export function aiRoutes({ db }: { db: Db }) {
     })
   })
 
-  // The Tasks page: this teammate's background jobs from every chat, and the shop's routine runs.
+  // This teammate's background jobs from every chat, and the shop's routine runs: the chat list's marks and the nav's dots.
   app.get('/tasks', async (c) => c.json(await teammateTasks(c.get('user').id)))
 
-  // The Tasks page's live feed: steps of this teammate's running jobs, and a ping whenever any task changes.
+  // Their live feed: steps of this teammate's running jobs, and a ping whenever any task changes.
   app.get('/tasks/stream', async (c) => {
     const user = c.get('user')
     return streamSSE(c, async (sse) => {
@@ -875,7 +919,7 @@ export function aiRoutes({ db }: { db: Db }) {
     })
   })
 
-  // Approve or Decline the change a background task waits on (a specialist's, on Tasks).
+  // Approve or Decline the change a background task waits on (a specialist's, on its card in the chat).
   app.post(
     '/tasks/:taskId/answer',
     zValidator('json', z.object({ approved: z.boolean(), reason: z.string().trim().max(500).optional() })),

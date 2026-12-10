@@ -62,9 +62,10 @@ import { shortAgo } from '@/lib/short-ago'
 import { cn } from '@/lib/utils'
 import { ToolApprovals } from './approvals'
 import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
-import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from './files'
 import { type ChatWork, useChatWork, useChatWorkFeed } from './chat-work'
+import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from './files'
 import { RunningJobs, useAssistantJobs } from './jobs'
+import { MadeCards } from './made'
 import { onOpenAssistant } from './open'
 import { type PlanAnswer, PlanCards } from './plan'
 import { QuestionCards } from './question'
@@ -110,7 +111,20 @@ export const TOOL_LABEL: Record<string, string> = {
   applyPayout: 'Payout',
   createProduct: 'New product',
   addSkill: 'New skill',
+  updateSkill: 'Skill change',
+  removeSkill: 'Skill removed',
+  restoreSkill: 'Earlier skill version',
+  skillVersions: 'Looked at skill versions',
+  createAgent: 'New agent',
+  changeAgent: 'Agent change',
+  createArtifact: 'New artifact',
+  addKnowledge: 'New knowledge',
+  updateKnowledge: 'Knowledge change',
+  addPrebuilt: 'Added from Prebuilt',
+  findSimilar: 'Looked for similar ones',
+  describeAbilities: 'Looked at what I can do',
   bookDelivery: 'Courier booking',
+  setTracking: 'Tracking change',
   updateShopPage: 'Shop page change',
   updateProductDetails: 'Product details change',
   schedulePost: 'Post to schedule',
@@ -144,7 +158,17 @@ const CHANGE_TOOLS = new Set([
   'applyPayout',
   'createProduct',
   'addSkill',
+  'updateSkill',
+  'removeSkill',
+  'restoreSkill',
+  'createAgent',
+  'changeAgent',
+  'createArtifact',
+  'addKnowledge',
+  'updateKnowledge',
+  'addPrebuilt',
   'bookDelivery',
+  'setTracking',
   'updateShopPage',
   'updateProductDetails',
   'schedulePost',
@@ -589,6 +613,7 @@ function ChatView({
                                 <PlanCards message={message} busy={busy} onLink={go} onAnswer={answerPlan} />
                                 <QuestionCards message={message} busy={busy} onAnswer={send} />
                                 <ToolApprovals message={message} onAnswer={addToolApprovalResponse} />
+                                <MadeCards message={message} onLink={go} />
                                 {messageText(message) && (
                                   <div className="text-[13px] leading-relaxed text-foreground">
                                     <Rich text={messageText(message)} onLink={go} />
@@ -843,7 +868,7 @@ export function ChatList({ current, onOpen, onNew }: ChatsProps) {
               aria-pressed={show === s.value}
               onClick={() => setShow(s.value)}
               className={cn(
-                'flex h-6 flex-1 items-center justify-center gap-1 rounded-md px-1.5 text-muted-foreground hover:text-foreground',
+                'flex h-6 flex-auto items-center justify-center gap-1 rounded-md px-2 whitespace-nowrap text-muted-foreground hover:text-foreground',
                 show === s.value && 'bg-background text-foreground shadow-xs',
               )}
             >

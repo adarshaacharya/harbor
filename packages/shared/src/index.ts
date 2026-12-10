@@ -710,6 +710,9 @@ export type ApprovalCard = {
   blocked?: string
 }
 
+/** What a change made that has its own page (a new agent, skill, routine…): the chat shows it with Open. */
+export type MadeItem = { kind: 'agent' | 'skill' | 'routine' | 'artifact' | 'knowledge'; name: string; link: string }
+
 /** low: everyday changes; medium: prices moving a lot, orders, returns; high: money, deletions, many customers. */
 export const ASK_RISKS = ['low', 'medium', 'high'] as const
 export type AskRisk = (typeof ASK_RISKS)[number]
@@ -1003,7 +1006,7 @@ export type NotificationItem = {
   routineId: string | null
   /** The assistant chat a background job ran from. */
   chatId: string | null
-  /** A specialist's background task; the bell opens it on Tasks. */
+  /** A specialist's background task (its chat is `chatId`, where the bell opens it). */
   taskId: string | null
   /** The held draft or action an approval item asks about. */
   approvalId: string | null
@@ -1037,13 +1040,13 @@ export type AssistantJob = {
   files: { name: string; url: string; image: boolean }[]
 }
 
-/** Where a piece of agent work stands on the Tasks page: waiting on the owner first, then running, then ended. */
+/** Where a piece of agent work stands: waiting on the owner, running, or ended. */
 export const TASK_STATUSES = ['needs', 'running', 'done', 'stopped'] as const
 export type TaskStatus = (typeof TASK_STATUSES)[number]
 
 /**
- * One piece of work the shop's agents did or are doing, for the Tasks page: a background job the teammate handed
- * off in a chat, or a routine run.
+ * One piece of work the shop's agents did or are doing: a background job the teammate handed off in a chat (shown in
+ * that chat and marked in the chat list), or a routine run (shown on its routine).
  */
 export type TaskItem = {
   /** `job:<id>` or `run:<id>`. */
@@ -1177,7 +1180,6 @@ export function notificationPath(n: NotificationItem) {
   if (n.kind === 'usage') return '/settings/ai-model?tab=usage'
   if (aiKeyProblem(n)) return '/settings/ai-model'
   if (n.kind === 'target') return '/targets'
-  if (n.kind === 'job' && n.taskId) return `/tasks?task=job%3A${encodeURIComponent(n.taskId)}`
   if (n.kind === 'job' && n.chatId) return `/assistant/${encodeURIComponent(n.chatId)}`
   if (n.conversation) return `/inbox/${n.conversation.id}`
   return '/inbox'
@@ -3018,6 +3020,18 @@ export const AI_USAGE_SOURCES = {
 } as const
 export type AiUsageSource = keyof typeof AI_USAGE_SOURCES
 
+/** Where a customer-chat AI call happened: the chat's channel, or the owner's test chats. */
+export const USAGE_CHANNELS = [...CHANNELS, 'test'] as const
+export type UsageChannel = (typeof USAGE_CHANNELS)[number]
+export const USAGE_CHANNEL_LABELS: Record<UsageChannel, string> = {
+  whatsapp: 'WhatsApp',
+  instagram: 'Instagram',
+  messenger: 'Messenger',
+  email: 'Email',
+  widget: 'Website chat',
+  test: 'Test chats',
+}
+
 /** Percentages of the monthly limit that send an alert, once each per month. */
 export const AI_LIMIT_ALERTS = [50, 80, 100] as const
 
@@ -3099,17 +3113,34 @@ export type AiUsageReport = {
   }
   daily: {
     date: string
-    /** Spend by what it was for, and by model (provider/model). */
+    /** Spend by what it was for, by model (provider/model), by channel ("none" outside chats) and by agent key ("none": shop-wide work). */
     sources: Partial<Record<AiUsageSource, number>>
     models: Record<string, number>
+    channels: Record<string, number>
+    agents: Record<string, number>
     calls: number
     inputTokens: number
     cachedTokens: number
   }[]
   sources: (AiUsageLine & { source: AiUsageSource; items: AiUsageLine[] })[]
   models: AiUsageModel[]
+  /** Spend by the chat's channel; `channel` null for work outside customer chats. `chats`: chats the AI worked in. */
+  channels: { channel: UsageChannel | null; cost: number; calls: number; chats: number }[]
+  /** Spend by agent; `key` null for shop-wide work (search, trends). */
+  agents: { key: string | null; name: string; icon: AgentIcon | null; cost: number; calls: number }[]
+  /**
+   * What the AI's customer-chat spend brought in, in the same range: chats it worked in (test chats not counted) and
+   * the orders it took (`created_by = 'ai'`, not cancelled), their totals by currency. Never added to the USD cost.
+   */
+  results: { chatCost: number; chats: number; aiOrders: number; sales: Record<string, number>; currency: string }
+  /** The chats and routine runs that cost most in the range. */
+  top: AiUsageTop[]
   month: AiMonthStatus
 }
+
+export type AiUsageTop =
+  | { kind: 'chat'; id: string; name: string; channel: Channel | null; cost: number; calls: number; at: string }
+  | { kind: 'run'; id: string; routineId: string; name: string; cost: number; calls: number; at: string }
 
 /** "$4.21", "$0.0031" for small amounts, "$0" for none. */
 export function formatUsd(amount: number) {
@@ -3659,6 +3690,8 @@ export type PlaybookBody = z.infer<typeof playbookBody>
 /** A skill file (a .zip, or a bare SKILL.md) is at most this big; it holds at most this many tests. */
 export const SKILL_FILE_MAX_BYTES = 1_000_000
 export const MAX_SKILL_FILE_TESTS = 10
+/** A .zip of skills holds at most this many; the rest are left out. */
+export const MAX_SKILL_FILE_SKILLS = 20
 
 /**
  * A skill as a file: its words in the open Agent Skills format (SKILL.md) and its tests (tests.json). What Download
@@ -3685,16 +3718,18 @@ export type SkillFile = z.infer<typeof skillFile>
 /** A line of a skill from a file worth a look before it's added: the words, and why in plain words. */
 export type SkillFileFlag = { quote: string; why: string }
 
-/** A skill file read, for the owner to check before adding it. */
-export type SkillFileRead = {
-  fileName: string
+/** One skill in a file, for the owner to check before adding it. */
+export type SkillFileSkill = {
   skill: SkillFile
   flags: SkillFileFlag[]
-  /** What the file had that isn't added: other files, settings for other apps. */
+  /** What its folder had that isn't added: other files, settings for other apps. */
   leftOut: string[]
   /** The name it gets: its own, or with a number when the shop already has one called that. */
   name: string
 }
+
+/** A skill file read: every skill in it (a .zip can hold several), and what couldn't be read at all. */
+export type SkillFileRead = { fileName: string; skills: SkillFileSkill[]; leftOut: string[] }
 
 /** Adding a skill read from a file: as the owner saw it. */
 export const importSkillBody = z.object({ fileName: z.string().trim().min(1).max(200), skill: skillFile })
@@ -6280,13 +6315,18 @@ export type RuleDraft = { rule: string; playbookId: string | null; name: string;
 /** When a customer agent steps in, in the owner's words: what the Decisions model routes by. */
 const agentTopics = z.string().trim().max(500)
 
-const newAgentFields = z.object({
+/** A new agent's fields, before the customer-agent check (`createAgentBody` adds it). */
+export const newAgentFields = z.object({
   name: z.string().trim().min(2, 'Give it a name').max(40),
+  icon: z.enum(AGENT_ICONS).default('bot'),
   job: z.string().trim().max(160).default(''),
   steps: agentSteps.default([]),
   /** customer: talks to customers with the sales agent's safe tools; owner: works for the team. */
   kind: z.enum(['customer', 'owner']).default('owner'),
   topics: agentTopics.default(''),
+  /** Customer agents only (kept empty for the rest): when it hands the chat over, and what it never does. */
+  handOver: agentHandOver.default([]),
+  neverRules: z.array(z.string().trim().min(3).max(200)).max(20, 'Up to 20 rules').default([]),
 })
 /** A customer agent must say when it steps in: it's all routing goes by. */
 const withTopics = <T extends z.ZodType<{ kind: 'customer' | 'owner'; topics: string }>>(schema: T) =>
@@ -6394,25 +6434,23 @@ export type AgentSummary = {
 }
 
 /**
- * What the AI has to work with (Manifest's "knowledge model"): counts of what it reads, and what customers asked
- * about lately, each topic with a real quote, its chats and whether the AI handled it.
+ * Agents › Knowledge: what the AI reads beyond its own entries (products, customers it remembers), how often it could
+ * answer customers in the last 30 days, and what they asked about, merged into topics.
  */
 export type AgentsKnows = {
-  products: { total: number; forSale: number; withDetails: number }
-  pages: number
-  skills: { total: number; on: number }
-  fields: { total: number; private: number }
+  products: { total: number; forSale: number }
   /** Customers the AI remembers something about. */
   remembered: number
+  /**
+   * asked: chats the AI answered; missed: times it noted it didn't know (rejected notes aside); open: those notes
+   * still waiting on Review's To fix list.
+   */
+  questions: { asked: number; missed: number; open: number }
   topics: {
     title: string
     chats: number
     /** Of all chats grouped into topics in the period, 0–1. */
     share: number
-    quote: string | null
-    /** covered: the AI answered; unknown: it noted it didn't know; handed: it handed many of these over. */
-    status: 'covered' | 'unknown' | 'handed'
-    conversationIds: string[]
   }[]
 }
 

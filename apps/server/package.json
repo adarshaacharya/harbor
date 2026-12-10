@@ -10,7 +10,8 @@
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "build": "tsup",
     "start": "node dist/index.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --env-file-if-exists=../../.env --test 'src/**/*.test.ts'"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.12",

@@ -12,7 +12,7 @@ You don't need to sit at the computer to keep the AI moving. When it holds somet
 Pick one or both:
 
 - **Push notifications:** open the app on your phone, then **Settings → Notifications → Push notifications**. Tap **Install the app** there too, so it opens like an app from your home screen.
-- **Telegram:** **Settings → Telegram**, then link your account. You can also chat with the Operations agent there.
+- **Telegram:** **Settings → MCP & message apps → Telegram**, then link your account. You can also chat with the Operations agent there.
 
 ## What reaches your phone
 

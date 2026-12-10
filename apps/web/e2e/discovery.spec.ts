@@ -66,8 +66,10 @@ test('Discovery shows each product search step by step, the picking rules and wh
   await page.request.put('/api/discovery/rules', { data: { rules: [] } })
 
   await page.setViewportSize({ width: 1440, height: 900 })
+  // The old Product search tab lands on Results, where it is a section.
   await page.goto('/review?tab=search')
-  await expect(page.getByText('91%')).toBeVisible()
+  await expect(page).toHaveURL(/\/review\?tab=results/)
+  await expect(page.getByRole('region', { name: 'Product search' })).toContainText('91% found a fit')
   const funnel = page.getByLabel('Funnel')
   await expect(funnel).toContainText('412')
   await expect(funnel).toContainText('Fit all they need')

@@ -1,27 +1,26 @@
-import { describeTrigger, ROUTINE_MODES, type RoutineRunStatus, routineMode } from '@harbor/shared'
+import { describeTrigger, plainText, type RoutineItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { LayoutGrid, MessagesSquare, Repeat } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { useAgents } from '@/features/agents/use-agents'
 import { FollowUps } from '@/features/goals'
 import { useAbility } from '@/hooks/use-ability'
-import { goalsQuery, routinesQuery, updateRoutine } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { goalsQuery, routinesQuery, routineTemplatesQuery, updateRoutine } from '@/lib/api'
+import { CARD_GRID, Dot, isTimed, RoutineCard } from './card'
 import { RUN_STATUS, shownStatus, wentWrong } from './routine-page'
 import { TriggerIcon } from './trigger-icon'
 
 export { TemplateGallery } from './templates'
 
 /**
- * The shop's routines, each with its last run (or who it is messaging now) and an on/off switch. Opening one shows
- * its runs. Goals started in a chat, which no routine owns, get one row at the end.
+ * The shop's routines as cards, the same shape as the agent and skill cards: what it does, when, how its last run
+ * went, and an on/off switch. A card opens the routine and its runs. Goals started in a chat, which no routine owns,
+ * get one card at the end.
  */
 export function RoutineList({
   onOpen,
@@ -35,17 +34,18 @@ export function RoutineList({
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Workspace')
   const { data: routines, isPending } = useQuery(routinesQuery)
+  const { data: templates = [] } = useQuery(routineTemplatesQuery)
   const { data: chatGoals = [] } = useQuery(goalsQuery({ status: 'all', routine: 'none' }))
   const [chatsOpen, setChatsOpen] = useState(false)
-  // Which agent's jobs to show; customer follow-ups are the sales agent's.
-  const [agent, setAgent] = useState<string>('all')
-  const { agents, nameOf } = useAgents()
-  const agentOf = (r: { agentKey: string; followUp: unknown }) => (r.followUp ? 'sales' : r.agentKey)
-  // Routines are jobs at set times; reacting to events lives on each agent's Triggers tab.
-  const timed = (routines ?? []).filter((r) => !r.followUp && r.trigger.type !== 'event')
-  const shown = timed.filter((r) => agent === 'all' || agentOf(r) === agent)
-  const used = agents.filter((a) => timed.some((r) => agentOf(r) === a.id))
+  const timed = (routines ?? []).filter(isTimed)
   const chatGoalsRunning = chatGoals.filter((g) => g.status === 'active').length
+  // What it does: its template's line, else the first line of what the agent is told.
+  const doesOf = (r: RoutineItem) =>
+    templates.find((t) => t.key === r.templateKey)?.description ||
+    plainText(r.instructions)
+      .split('\n')
+      .find((l) => l.trim()) ||
+    ''
   const toggle = useMutation({
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => updateRoutine(id, { enabled }),
     onSuccess: (saved) => {
@@ -55,131 +55,60 @@ export function RoutineList({
     onError: (err) => toast.error(err.message),
   })
 
+  if (isPending) return <Skeleton className="h-40 rounded-[10px]" />
+  if (timed.length === 0 && chatGoals.length === 0)
+    return (
+      <div className="flex flex-col items-center gap-2 rounded-[10px] border border-dashed px-6 py-12 text-center">
+        <Repeat className="size-5 text-muted-foreground" />
+        <span className="font-medium text-foreground">No routines yet</span>
+        <Button size="sm" variant="outline" className="mt-1" onClick={onBrowse}>
+          <LayoutGrid data-icon="inline-start" />
+          Browse prebuilt
+        </Button>
+      </div>
+    )
   return (
     <>
-      {isPending && <Skeleton className="h-40 rounded-[12px]" />}
-      {routines && timed.length === 0 && chatGoals.length === 0 && (
-        <div className="flex flex-col items-center gap-2 rounded-[12px] border border-dashed px-6 py-12 text-center">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Repeat className="size-5" />
-          </span>
-          <span className="font-medium text-foreground">No routines yet</span>
-          <span className="max-w-96 text-pretty text-muted-foreground">
-            Work an agent does at set times, like a morning check or a weekly report. To react when something happens,
-            open an agent’s Triggers.
-          </span>
-          <Button size="sm" variant="outline" className="mt-2" onClick={onBrowse}>
-            <LayoutGrid data-icon="inline-start" />
-            Browse templates
-          </Button>
-        </div>
-      )}
-      {routines && (timed.length > 0 || chatGoals.length > 0) && (
-        <div className="flex flex-col gap-6">
-          {used.length > 1 && (
-            <fieldset aria-label="Agent" className="flex flex-wrap gap-1">
-              {[{ id: 'all', name: 'All agents' }, ...used].map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  aria-pressed={agent === a.id}
-                  onClick={() => setAgent(a.id)}
-                  className={cn(
-                    'h-7 rounded-full px-2.5 text-xs font-medium transition-colors',
-                    agent === a.id
-                      ? 'bg-muted text-foreground'
-                      : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                  )}
-                >
-                  {a.name}
-                </button>
-              ))}
-            </fieldset>
-          )}
-          {(
-            [
-              { title: 'At set times', hint: 'Like a morning check or a weekly report', items: shown },
-              { title: 'For customers', hint: 'Follow-ups started in a chat', items: [] },
-            ] as const
-          ).map((group) =>
-            group.items.length === 0 && (group.title === 'At set times' || chatGoals.length === 0) ? null : (
-              <section key={group.title} className="flex flex-col gap-2">
-                <h2 className="flex items-baseline gap-2 text-sm font-semibold text-foreground">
-                  {group.title}
-                  <span className="text-xs font-normal text-muted-foreground">{group.hint}</span>
-                </h2>
-                <ul className="flex flex-col divide-y overflow-hidden rounded-[12px] border">
-                  {group.items.map((r) => (
-                    <li key={r.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/60">
-                      <button
-                        type="button"
-                        onClick={() => onOpen(r.id)}
-                        className="flex min-w-0 flex-1 items-center gap-3 text-start"
-                      >
-                        <TriggerIcon
-                          trigger={r.trigger}
-                          className={cn(!r.enabled && 'bg-muted text-muted-foreground')}
-                        />
-                        <span className="flex min-w-0 flex-col gap-0.5">
-                          <span
-                            className={cn(
-                              'truncate font-medium',
-                              r.enabled ? 'text-foreground' : 'text-muted-foreground',
-                            )}
-                          >
-                            {r.name}
-                          </span>
-                          <span className="truncate text-xs text-muted-foreground">
-                            {r.pausedReason ? (
-                              <span className="text-warning-foreground">Paused after failing</span>
-                            ) : (
-                              `${describeTrigger(r.trigger)} · ${ROUTINE_MODES[routineMode(r)]}`
-                            )}
-                            {r.followUp
-                              ? r.running > 0 &&
-                                ` · messaging ${r.running} ${r.running === 1 ? 'customer' : 'customers'}`
-                              : r.lastRun && <LastRun run={r.lastRun} />}
-                          </span>
-                        </span>
-                        <span className="ms-auto hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground md:flex">
-                          <AgentAvatar agentKey={agentOf(r)} size="sm" />
-                          {nameOf(agentOf(r))}
-                        </span>
-                      </button>
-                      <Switch
-                        checked={r.enabled}
-                        disabled={!canEdit || toggle.isPending}
-                        onCheckedChange={(enabled) => toggle.mutate({ id: r.id, enabled })}
-                        aria-label={`${r.name} on or off`}
-                      />
-                    </li>
-                  ))}
-                  {group.title === 'For customers' && chatGoals.length > 0 && (
-                    <li className="transition-colors hover:bg-accent/60">
-                      <button
-                        type="button"
-                        onClick={() => setChatsOpen(true)}
-                        className="flex w-full items-center gap-3 px-4 py-3 text-start"
-                      >
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-muted text-muted-foreground">
-                          <MessagesSquare className="size-4" />
-                        </span>
-                        <span className="flex min-w-0 flex-col gap-0.5">
-                          <span className="truncate font-medium text-foreground">Goals from chats</span>
-                          <span className="truncate text-xs text-muted-foreground">
-                            Given by a teammate or promised by the AI in a chat
-                            {chatGoalsRunning > 0 && ` · ${chatGoalsRunning} running`}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  )}
-                </ul>
-              </section>
-            ),
-          )}
-        </div>
-      )}
+      <ul aria-label="Your routines" className={CARD_GRID}>
+        {timed.map((r) => (
+          <RoutineCard
+            key={r.id}
+            icon={<TriggerIcon trigger={r.trigger} size="lg" />}
+            name={r.name}
+            does={doesOf(r)}
+            when={describeTrigger(r.trigger)}
+            off={!r.enabled}
+            onOpen={() => onOpen(r.id)}
+            status={<LastRun routine={r} />}
+            action={
+              <Switch
+                checked={r.enabled}
+                disabled={!canEdit || toggle.isPending}
+                onCheckedChange={(enabled) => toggle.mutate({ id: r.id, enabled })}
+                aria-label={`${r.name} on or off`}
+              />
+            }
+          />
+        ))}
+        {chatGoals.length > 0 && (
+          <RoutineCard
+            icon={
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] border bg-background text-muted-foreground">
+                <MessagesSquare className="size-4.5" />
+              </span>
+            }
+            name="Goals from chats"
+            does="Given by a teammate or promised by the AI in a chat"
+            when="When a chat starts one"
+            onOpen={() => setChatsOpen(true)}
+            status={
+              <Dot tone={chatGoalsRunning ? 'on' : 'off'}>
+                {chatGoalsRunning ? `${chatGoalsRunning} running` : 'None running'}
+              </Dot>
+            }
+          />
+        )}
+      </ul>
       <Sheet open={chatsOpen} onOpenChange={setChatsOpen}>
         <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
           <SheetHeader className="border-b px-4 py-3.5">
@@ -197,16 +126,21 @@ export function RoutineList({
   )
 }
 
-/** " · failed 2 hours ago": red when it failed or got stuck, so it doesn't read as one more quiet line. */
-function LastRun({ run }: { run: { status: RoutineRunStatus; startedAt: string } }) {
+/** "Reported 13 hours ago": red when it failed or got stuck, "Needs you" until a run that left something is opened. */
+function LastRun({ routine: r }: { routine: RoutineItem }) {
+  if (!r.enabled) return <Dot tone="off">Off</Dot>
+  if (r.pausedReason) return <Dot tone="warn">Paused after failing</Dot>
+  const run = r.lastRun
+  if (!run) return <Dot tone="on">Not run yet</Dot>
   const status = shownStatus(run)
-  return (
-    <>
-      {' · '}
-      <span className={cn(wentWrong(status) && 'font-medium text-destructive')}>
-        {RUN_STATUS[status].label.toLowerCase()}{' '}
-        {formatDistanceToNowStrict(new Date(run.startedAt), { addSuffix: true })}
-      </span>
-    </>
-  )
+  const ago = formatDistanceToNowStrict(new Date(run.startedAt), { addSuffix: true })
+  if (status === 'running')
+    return (
+      <Dot tone="on" live>
+        Running now
+      </Dot>
+    )
+  if (wentWrong(status)) return <Dot tone="bad">{`${RUN_STATUS[status].label} ${ago}`}</Dot>
+  if (run.outcome === 'needs_you' && !run.seen) return <Dot tone="needs">{`Needs you · ${ago}`}</Dot>
+  return <Dot tone="on">{`${RUN_STATUS[status].label} ${ago}`}</Dot>
 }

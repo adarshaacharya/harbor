@@ -38,9 +38,9 @@ const REPORT = {
 }
 
 /**
- * Review: every AI chat checked, how many were right by agent and skill, and a flagged chat with what went
- * wrong in which reply. Fix it turns the owner's correction into a rule to keep; Keep as test and Not a problem work
- * from here. The report and those calls are mocked, so no AI is called and nothing is saved.
+ * Review: a flagged chat is a line in To fix; opened, it shows what went wrong in which reply. Fix it turns the owner's
+ * correction into a rule to keep; Keep as test and Dismiss work from there. How many were right, by agent and skill,
+ * is on Results. The report and those calls are mocked, so no AI is called and nothing is saved.
  */
 test('Review shows what went wrong and fixes it from there', async ({ page }) => {
   let verdict: unknown = null
@@ -72,15 +72,18 @@ test('Review shows what went wrong and fixes it from there', async ({ page }) =>
   await page.goto('/home')
   await page.getByRole('link', { name: 'Review', exact: true }).first().click()
   await expect(page).toHaveURL(/\/review/)
-  await expect(page.getByText('94%')).toBeVisible()
-  await expect(page.getByText('Sure! You can return it within 30 days of delivery 😊')).toBeVisible()
-  await expect(page.getByText('Wrong price, stock or policy')).toBeVisible()
-  await expect(page.getByText('Confirm cash on delivery')).toBeVisible()
-  await expect(page.getByText('Delivery to Pokhara')).toBeVisible()
+  const title = 'Said returns within 30 days; the policy says 7'
+  const line = page.getByRole('list', { name: 'To fix' }).getByRole('listitem').filter({ hasText: title })
+  await expect(line.getByText('Chat', { exact: true })).toBeVisible()
+  await line.getByRole('button', { name: title }).click()
+  const detail = page.getByRole('region', { name: title })
+  await expect(detail.getByText('Sure! You can return it within 30 days of delivery 😊')).toBeVisible()
+  await expect(detail.getByText('Wrong price, stock or policy')).toBeVisible()
+  await expect(detail.getByText('Priya · whatsapp · scored 2 of 5', { exact: false })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('review.png') })
 
   // Fix it: what it should have said becomes a rule to keep.
-  await page.getByRole('button', { name: 'Fix it' }).click()
+  await detail.getByRole('button', { name: 'Fix it' }).click()
   await page.getByLabel('What should it have said?').fill('Returns are within 7 days of delivery.')
   await page.getByRole('button', { name: 'Make it a rule' }).click()
   const offer = page.getByRole('dialog', { name: 'Keep this as a rule?' })
@@ -88,8 +91,15 @@ test('Review shows what went wrong and fixes it from there', async ({ page }) =>
   await page.screenshot({ path: test.info().outputPath('fix-it.png') })
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Keep as test' }).click()
+  await detail.getByRole('button', { name: 'Keep as test' }).click()
   await expect.poll(() => kept).toEqual({ conversationId: '00000000-0000-0000-0000-0000000000c1' })
-  await page.getByRole('button', { name: 'Not a problem' }).click()
+  await line.getByRole('button', { name: 'Dismiss' }).click()
   await expect.poll(() => verdict).toEqual({ verdict: 'wrong' })
+
+  // How many were right, by agent and by skill, and what customers asked about: on Results.
+  await page.getByRole('link', { name: 'Results' }).click()
+  await expect(page.getByText('94%')).toBeVisible()
+  await expect(page.getByText('Confirm cash on delivery')).toBeVisible()
+  await expect(page.getByText('Delivery to Pokhara')).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('results.png') })
 })

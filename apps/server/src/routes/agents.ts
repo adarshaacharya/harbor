@@ -40,10 +40,12 @@ import {
   knowledgeSources,
   playbooks,
   raiseTrialShare,
+  recentTopics,
   requireShopId,
   routines,
   runningAgentTrial,
   saveAgent,
+  saveKnowledge,
   sql,
   startAgentTrial,
   stopAgentTrial,
@@ -89,7 +91,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
 import { can, editableShop } from '../authorize.ts'
-import { fileText, SourceError, saveKnowledge } from '../knowledge-files.ts'
+import { fileText, SourceError } from '../knowledge-files.ts'
 import { markTailored } from './onboarding.ts'
 
 const CHANNEL_NAMES: Record<(typeof CHANNELS)[number], string> = {
@@ -497,66 +499,28 @@ export function agentRoutes({ db }: { db: Db }) {
     return c.json(overview)
   })
 
-  // What the AI knows (Agents › Knowledge): what it reads, and what customers asked about in the last 30 days, each
-  // topic with whether the AI handled it: it noted it didn't know (a gap) in one of its chats, or handed over a
-  // third or more of them.
+  // Agents › Knowledge: products and remembered customers, how often the AI could answer in the last 30 days (chats it
+  // answered against the times it noted it didn't know), and what customers asked about, merged into topics.
   app.get('/knows', can('read', 'Workspace'), async (c) => {
     const [catalogue, counts, topics] = await Promise.all([
       catalogueCounts(db),
-      db.execute<{
-        pages: number
-        skills: number
-        skills_on: number
-        fields: number
-        private_fields: number
-        remembered: number
-      }>(sql`select
-        (select count(*)::int from knowledge_sources) as pages,
-        (select count(*)::int from playbooks) as skills,
-        (select count(*)::int from playbooks where enabled and (ends_at is null or ends_at > now())) as skills_on,
-        (select count(*)::int from customer_fields) as fields,
-        (select count(*)::int from customer_fields where private) as private_fields,
-        (select count(*)::int from contacts where attributes - 'sources' <> '{}'::jsonb) as remembered`),
-      db.execute<{
-        title: string
-        chats: number
-        quote: string | null
-        ids: string[]
-        gap: boolean
-        handed: number
-      }>(sql`
-        with t as (
-          select title, sum(chats)::int as chats,
-            (array_agg(quotes->0->>'text' order by day desc) filter (where jsonb_array_length(quotes) > 0))[1] as quote
-          from customer_themes where day > (now() - interval '30 days')::date group by title
-        ), ids as (
-          select title, array_agg(distinct cid) as ids
-          from customer_themes, unnest(conversation_ids) as cid
-          where day > (now() - interval '30 days')::date group by title
-        )
-        select t.title, t.chats, t.quote, (coalesce(ids.ids, '{}'))[1:5] as ids,
-          exists (select 1 from learnings l where l.kind = 'gap' and l.conversation_ids && ids.ids) as gap,
-          (select count(distinct a.conversation_id)::int from ai_activity a
-            where a.kind = 'handed_over' and a.conversation_id = any(ids.ids)) as handed
-        from t left join ids using (title) order by t.chats desc limit 8`),
+      db.execute<{ remembered: number; asked: number; missed: number; open: number }>(sql`select
+        (select count(*)::int from contacts where attributes - 'sources' <> '{}'::jsonb) as remembered,
+        (select count(distinct conversation_id)::int from ai_activity
+          where kind in ('replied', 'nudged') and created_at > now() - interval '30 days') as asked,
+        (select coalesce(sum(count), 0)::int from learnings
+          where kind = 'gap' and status <> 'rejected' and created_at > now() - interval '30 days') as missed,
+        (select count(*)::int from learnings where kind = 'gap' and status = 'proposed') as open`),
+      recentTopics(db, 30),
     ])
     const n = counts.rows[0]
     if (!n) return c.json({ error: 'No counts' }, 500)
-    const all = topics.rows.reduce((sum, t) => sum + t.chats, 0)
     return c.json({
-      products: { total: catalogue.products, forSale: catalogue.forSale, withDetails: catalogue.withDetails },
-      pages: n.pages,
-      skills: { total: n.skills, on: n.skills_on },
-      fields: { total: n.fields, private: n.private_fields },
+      products: { total: catalogue.products, forSale: catalogue.forSale },
       remembered: n.remembered,
-      topics: topics.rows.map((t) => ({
-        title: t.title,
-        chats: t.chats,
-        share: all ? t.chats / all : 0,
-        quote: t.quote,
-        status: t.gap ? 'unknown' : t.handed * 3 >= Math.max(1, t.chats) ? 'handed' : 'covered',
-        conversationIds: t.ids,
-      })),
+      // A note can cover a chat the activity log missed, so the chats answered are never fewer than the misses.
+      questions: { asked: Math.max(n.asked, n.missed), missed: n.missed, open: n.open },
+      topics: topics.slice(0, 5),
     } satisfies AgentsKnows)
   })
 

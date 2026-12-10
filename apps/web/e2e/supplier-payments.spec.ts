@@ -42,7 +42,7 @@ test('a received order is owed to the supplier until it is paid, in parts', asyn
     await page.request.post(`/api/purchase-orders/${id}/place`)
     await page.request.post(`/api/purchase-orders/${id}/receive`, { data: {} })
 
-    await page.goto('/money?tab=expenses')
+    await page.goto('/money?tab=costs')
     const owed = page.getByRole('region', { name: 'Owed to suppliers' }).getByRole('listitem').filter({ hasText: name })
     await expect(owed).toContainText(terms)
     await expect(owed).toContainText('2,000')
@@ -68,7 +68,7 @@ test('a received order is owed to the supplier until it is paid, in parts', asyn
     await expect(order.getByRole('button', { name: 'Record payment' })).toHaveCount(0)
     await page.screenshot({ path: test.info().outputPath('supplier-paid.png') })
 
-    await page.goto('/money?tab=expenses')
+    await page.goto('/money?tab=costs')
     await expect(page.getByRole('region', { name: 'Owed to suppliers' }).getByText(name)).toHaveCount(0)
     expect(await expenses()).toHaveLength(2)
   } finally {

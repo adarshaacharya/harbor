@@ -10,9 +10,10 @@ type Test = {
 }
 
 /**
- * The Tests tab: every agent's tests as squares by where they came from, the ready-made ones added in a click, why a test
- * failed, and whether an agent can go live (95% and every must-pass test). Results are mocked onto the real tests, so no
- * AI is called; "Check first" on the agent's steps is mocked the same way. The agent is removed at the end.
+ * The Tests tab: a line per agent, opening to its tests as squares by where they came from; the ready-made ones added in
+ * a click, why a test failed, and whether an agent can go live (95% and every must-pass test). Results are mocked onto
+ * the real tests, so no AI is called; "Check first" on the agent's steps is mocked the same way. The agent is removed at
+ * the end.
  */
 test('the Test tab shows each agent’s tests, why one failed, and whether it can go live', async ({ page }) => {
   const agents = (await page.request.get('/api/agents').then((r) => r.json())) as Agent[]
@@ -27,6 +28,9 @@ test('the Test tab shows each agent’s tests, why one failed, and whether it ca
   await page.goto('/review?tab=tests')
   const section = page.getByRole('region', { name: 'Test page check' })
   await expect(section.getByText('No tests yet')).toBeVisible()
+  // One line per agent; opened, its tests as squares.
+  const expand = section.locator('button[aria-expanded]')
+  await expand.click()
   await section.getByRole('button', { name: 'Add ready-made tests' }).click()
   await expect(section.getByRole('button', { name: /not run/ })).toHaveCount(8)
 
@@ -48,6 +52,7 @@ test('the Test tab shows each agent’s tests, why one failed, and whether it ca
   await page.reload()
 
   await expect(section.getByText('A must-pass test failed')).toBeVisible()
+  await expand.click()
   await expect(section.getByRole('button', { name: /passed/ })).toHaveCount(7)
   await page.screenshot({ path: test.info().outputPath('test-tab.png') })
   await section.getByRole('button', { name: /I want my money back.*failed, must pass/ }).click()

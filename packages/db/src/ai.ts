@@ -150,6 +150,21 @@ export async function rebuildChunks(db: Db, sourceId: string, content: string, t
   })
 }
 
+/** A knowledge entry keeps at most this much text. */
+export const MAX_KNOWLEDGE_CHARS = 200_000
+
+/** Saves a knowledge entry and makes its passages searchable. */
+export async function saveKnowledge(db: Db, values: typeof knowledgeSources.$inferInsert) {
+  const content = (values.content ?? '').slice(0, MAX_KNOWLEDGE_CHARS)
+  const [row] = await db
+    .insert(knowledgeSources)
+    .values({ ...values, content })
+    .returning()
+  if (!row) throw new Error('knowledge insert failed')
+  await rebuildChunks(db, row.id, content, row.title)
+  return row
+}
+
 export type KnowledgeHit = { title: string; content: string; score: number }
 
 /** A search text's embedding and the "provider/model" that made it; rows of other models are not compared. */

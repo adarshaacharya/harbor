@@ -11,79 +11,69 @@ import { knowledgeQuery } from '@/lib/api'
 
 export type SkillExtrasValue = { uses: string[]; handOver: string[]; tone: string }
 
-/**
- * A skill's optional lines, in the owner's words (Manifest's typed skill rows): the knowledge entries it reads, when
- * to hand the chat over while following it, and how to sound.
- */
-export function SkillExtras({
-  value,
-  onChange,
-  disabled,
-}: {
+type PartProps = {
   value: SkillExtrasValue
   onChange: (next: SkillExtrasValue) => void
   disabled?: boolean
-}) {
+}
+
+/** A skill's optional lines, in the owner's words (Manifest's typed skill rows): the knowledge entries it reads. */
+export function SkillUses({ value, onChange, disabled }: PartProps) {
   const { data: knowledge = [] } = useQuery(knowledgeQuery)
   const titleOf = (id: string) => knowledge.find((k) => k.id === id)?.title ?? 'Removed entry'
   return (
-    <fieldset className="flex flex-col gap-4">
-      <legend className="pb-2 text-sm font-medium text-foreground">
-        Also <span className="font-normal text-muted-foreground">· optional</span>
-      </legend>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium text-foreground">Uses</span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {value.uses.map((id) => (
-            <span key={id} className="flex items-center gap-1 rounded-md bg-muted py-0.5 ps-2 pe-1 text-xs">
-              {titleOf(id)}
-              {!disabled && (
-                <button
-                  type="button"
-                  aria-label={`Stop using ${titleOf(id)}`}
-                  className="rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-                  onClick={() => onChange({ ...value, uses: value.uses.filter((u) => u !== id) })}
-                >
-                  <X className="size-3" />
-                </button>
-              )}
-            </span>
-          ))}
-          {!disabled && value.uses.length < MAX_SKILL_USES && (
-            <PickKnowledge
-              options={knowledge.filter((k) => !value.uses.includes(k.id)).map((k) => ({ id: k.id, title: k.title }))}
-              onPick={(id) => onChange({ ...value, uses: [...value.uses, id] })}
-            />
+    <div className="flex flex-wrap items-center gap-1.5">
+      {value.uses.map((id) => (
+        <span key={id} className="flex items-center gap-1 rounded-md bg-muted py-0.5 ps-2 pe-1 text-xs">
+          {titleOf(id)}
+          {!disabled && (
+            <button
+              type="button"
+              aria-label={`Stop using ${titleOf(id)}`}
+              className="rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+              onClick={() => onChange({ ...value, uses: value.uses.filter((u) => u !== id) })}
+            >
+              <X className="size-3" />
+            </button>
           )}
-          {!value.uses.length && disabled && <span className="text-xs text-muted-foreground">Nothing</span>}
-        </div>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium text-foreground">Hand over when</span>
-        <StepsEditor
-          label="Hand-over reason"
-          numbered={false}
-          addLabel="Add a reason"
-          value={value.handOver}
-          onChange={(handOver) => onChange({ ...value, handOver })}
-          disabled={disabled}
-          max={MAX_SKILL_HAND_OVERS}
-          placeholder="They want money back for something that isn’t damaged."
+        </span>
+      ))}
+      {!disabled && value.uses.length < MAX_SKILL_USES && (
+        <PickKnowledge
+          options={knowledge.filter((k) => !value.uses.includes(k.id)).map((k) => ({ id: k.id, title: k.title }))}
+          onPick={(id) => onChange({ ...value, uses: [...value.uses, id] })}
         />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="skill-tone" className="text-[13px] font-medium text-foreground">
-          Tone
-        </label>
-        <Input
-          id="skill-tone"
-          value={value.tone}
-          onChange={(e) => onChange({ ...value, tone: e.target.value.slice(0, 200) })}
-          disabled={disabled}
-          placeholder="Sorry first, then the fix. Two short messages."
-        />
-      </div>
-    </fieldset>
+      )}
+    </div>
+  )
+}
+
+/** When to hand the chat to a person while following the skill. */
+export function SkillHandOver({ value, onChange, disabled }: PartProps) {
+  return (
+    <StepsEditor
+      label="Hand-over reason"
+      numbered={false}
+      addLabel="Add a reason"
+      value={value.handOver}
+      onChange={(handOver) => onChange({ ...value, handOver })}
+      disabled={disabled}
+      max={MAX_SKILL_HAND_OVERS}
+      placeholder="They want money back for something that isn’t damaged."
+    />
+  )
+}
+
+/** How the AI sounds while following the skill. */
+export function SkillTone({ value, onChange, disabled }: PartProps) {
+  return (
+    <Input
+      aria-label="Tone"
+      value={value.tone}
+      onChange={(e) => onChange({ ...value, tone: e.target.value.slice(0, 200) })}
+      disabled={disabled}
+      placeholder="Sorry first, then the fix. Two short messages."
+    />
   )
 }
 
@@ -100,7 +90,7 @@ function PickKnowledge({
       <PopoverTrigger asChild>
         <Button type="button" size="sm" variant="ghost" className="h-6 px-1.5 text-xs">
           <Plus data-icon="inline-start" />
-          From Knowledge
+          Add from Knowledge
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-0">

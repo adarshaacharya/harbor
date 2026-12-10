@@ -1,8 +1,8 @@
 import { type AgentSummary, formatUsd } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
-import { Bot, ChevronDown, ClipboardList, FileUp, PenLine, Plus } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { BookOpen, Bot, ChevronDown, ClipboardList, FileUp, PenLine, Plus } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { PageHeader } from '@/components/layout/page-header'
@@ -15,9 +15,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
-import { SettingsKnowledge } from '@/features/settings/knowledge'
+import { AddKnowledgeDialog } from '@/features/settings/knowledge'
 import { PlaybookDialog, SettingsPlaybooks } from '@/features/settings/playbooks'
-import { useSkillFile } from '@/features/settings/playbooks/skill-file'
+import { SkillFileDialog, useSkillFile } from '@/features/settings/playbooks/skill-file'
 import { useAbility } from '@/hooks/use-ability'
 import {
   abilitiesQuery,
@@ -29,11 +29,11 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Prebuilt } from './abilities'
-import { useAgentFile } from './agent-file'
-import { ShopBasics } from './ai-profile'
-import { ArtifactsTab } from './artifacts/tab'
-import { WhatTheAiKnows } from './knows'
-import type { AgentsPageTab } from './meta'
+import { AgentFileDialog, useAgentFile } from './agent-file'
+import { ArtifactsTab, NewArtifactDialog } from './artifacts/tab'
+import { KnowledgeTab } from './knows'
+import type { AgentsPageTab, NewThing } from './meta'
+import { NewAgentDialog } from './new-agent'
 import { SuggestSetupButton } from './setup'
 import { BuiltIn } from './wakes-on'
 
@@ -51,7 +51,7 @@ const TABS: { id: AgentsPageTab; label: string; library?: { yours: string; name:
  * what they know. New things are made from one New menu in the header, never from buttons repeated in a tab.
  */
 export function AgentsPage() {
-  const { tab = 'agents', view, skill } = getRouteApi('/_authenticated/agents/').useSearch()
+  const { tab = 'agents', view, skill, new: making } = getRouteApi('/_authenticated/agents/').useSearch()
   const navigate = useNavigate()
   const { data: agents = [] } = useQuery(agentsQuery)
   const { data: playbooks = [] } = useQuery(playbooksQuery)
@@ -61,8 +61,13 @@ export function AgentsPage() {
   const canEdit = useAbility().can('update', 'Workspace')
   const agentFile = useAgentFile()
   const skillFile = useSkillFile()
-  const [writing, setWriting] = useState(false)
-  const [making, setMaking] = useState(false)
+  // Each New dialog is in the address, so /agents/new and links can open one.
+  const setMaking = (thing: NewThing | undefined) =>
+    void navigate({ to: '/agents', search: (s) => ({ ...s, new: thing }), replace: !thing })
+  const dialog = (thing: NewThing) => ({
+    open: making === thing,
+    onOpenChange: (open: boolean) => setMaking(open ? thing : undefined),
+  })
   const counts: Record<AgentsPageTab, { yours: number; library: number }> = {
     agents: { yours: agents.length, library: abilities.filter((a) => a.kind === 'agent' && !a.ref).length },
     skills: { yours: playbooks.length, library: abilities.filter((a) => a.kind === 'skill' && !a.ref).length },
@@ -84,18 +89,7 @@ export function AgentsPage() {
           canEdit && (
             <>
               <SuggestSetupButton />
-              <NewMenu
-                onSkill={() => {
-                  if (tab !== 'skills' || browsing) void navigate({ to: '/agents', search: { tab: 'skills' } })
-                  setWriting(true)
-                }}
-                onForm={() => {
-                  if (tab !== 'artifacts' || browsing) void navigate({ to: '/agents', search: { tab: 'artifacts' } })
-                  setMaking(true)
-                }}
-                onAgentFile={agentFile.choose}
-                onSkillFile={skillFile.choose}
-              />
+              <NewMenu onPick={setMaking} />
             </>
           )
         }
@@ -134,29 +128,29 @@ export function AgentsPage() {
             <Prebuilt kind="agent" />
           </div>
         ) : canEdit ? (
-          agentFile.drop(<AgentCards />)
+          agentFile.drop(<AgentCards />, () => setMaking('agent-file'))
         ) : (
           <AgentCards />
         ))}
-      {canEdit && agentFile.element}
-      {/* A skill file dropped on the skills is added too; the picker stays mounted for the header's menu. */}
-      {canEdit ? skillFile.drop(tab === 'skills' ? skills : null) : tab === 'skills' && skills}
-      {canEdit && <PlaybookDialog value={writing ? 'new' : null} onClose={() => setWriting(false)} />}
-      {tab === 'knowledge' && (
-        <div className="flex max-w-5xl flex-col gap-8 px-4 pt-4 pb-12 md:px-6">
-          <WhatTheAiKnows />
-          <section aria-labelledby="ai-reads" className="flex flex-col gap-3">
-            <h2 id="ai-reads" className="font-semibold text-foreground">
-              What it reads
-            </h2>
-            <ShopBasics />
-            <SettingsKnowledge />
-          </section>
-        </div>
+      {/* A skill file dropped on the skills is checked in its dialog too. */}
+      {tab === 'skills' && (canEdit ? skillFile.drop(skills, () => setMaking('skill-file')) : skills)}
+      {canEdit && (
+        <>
+          <NewAgentDialog {...dialog('agent')} />
+          <PlaybookDialog value={making === 'skill' ? 'new' : null} onClose={() => setMaking(undefined)} />
+          <NewArtifactDialog {...dialog('artifact')} />
+          <AddKnowledgeDialog
+            adding={making === 'knowledge' ? { mode: 'text' } : null}
+            onClose={() => setMaking(undefined)}
+          />
+          <AgentFileDialog {...dialog('agent-file')} file={agentFile} />
+          <SkillFileDialog {...dialog('skill-file')} file={skillFile} />
+        </>
       )}
+      {tab === 'knowledge' && <KnowledgeTab />}
       {tab === 'artifacts' && (
         <div className={body}>
-          <ArtifactsTab library={browsing} making={making} onMaking={setMaking} />
+          <ArtifactsTab library={browsing} />
         </div>
       )}
     </div>
@@ -201,18 +195,8 @@ function Views({
   )
 }
 
-/** The header's one way to add something: an agent, a skill or an artifact, made here or brought from a file. */
-function NewMenu({
-  onSkill,
-  onForm,
-  onAgentFile,
-  onSkillFile,
-}: {
-  onSkill: () => void
-  onForm: () => void
-  onAgentFile: () => void
-  onSkillFile: () => void
-}) {
+/** The header's one way to add something: an agent, a skill, an artifact or knowledge, made here or from a file. */
+function NewMenu({ onPick }: { onPick: (thing: NewThing) => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -223,26 +207,28 @@ function NewMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-44">
-        <DropdownMenuItem asChild>
-          <Link to="/agents/new">
-            <Bot />
-            Agent
-          </Link>
+        <DropdownMenuItem onSelect={() => onPick('agent')}>
+          <Bot />
+          Agent
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onSkill}>
+        <DropdownMenuItem onSelect={() => onPick('skill')}>
           <PenLine />
           Skill
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onForm}>
+        <DropdownMenuItem onSelect={() => onPick('artifact')}>
           <ClipboardList />
           Artifact
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onPick('knowledge')}>
+          <BookOpen />
+          Knowledge
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onAgentFile}>
+        <DropdownMenuItem onSelect={() => onPick('agent-file')}>
           <FileUp />
           Agent from a file
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onSkillFile}>
+        <DropdownMenuItem onSelect={() => onPick('skill-file')}>
           <FileUp />
           Skill from a file
         </DropdownMenuItem>

@@ -102,6 +102,7 @@ import type {
   TestToolMock,
   TrialAudience,
   TrialStatus,
+  UsageChannel,
   VoiceProviderId,
 } from '@harbor/shared'
 import { sql } from 'drizzle-orm'
@@ -2042,7 +2043,7 @@ export const notifications = pgTable(
     routineId: uuid('routine_id').references(() => routines.id, { onDelete: 'set null' }),
     /** The assistant chat a background job ran from, so the bell opens it (`?ask=`). */
     chatId: text('chat_id'),
-    /** A specialist's background task, so the bell opens it on Tasks. */
+    /** A specialist's background task (the bell opens its chat). */
     taskId: text('task_id'),
     /** The ask an approval item is about, so its Approve button acts on that one, not the chat's newest. */
     approvalId: uuid('approval_id').references(() => approvals.id, { onDelete: 'cascade' }),
@@ -2791,6 +2792,11 @@ export const aiUsage = pgTable(
     /** US dollars; null when the price list has no price for the model. */
     costUsd: doublePrecision('cost_usd'),
     conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
+    /**
+     * The chat's channel when the call was made ("test" for the owner's test chats), kept so the cost by channel
+     * survives the chat being deleted. Empty for work outside customer chats.
+     */
+    channel: text('channel').$type<UsageChannel>(),
     routineId: uuid('routine_id').references(() => routines.id, { onDelete: 'set null' }),
     goalId: uuid('goal_id').references(() => goals.id, { onDelete: 'set null' }),
     userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),

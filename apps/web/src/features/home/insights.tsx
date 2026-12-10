@@ -78,7 +78,11 @@ export function Themes({ themes }: { themes: CustomerThemes | null }) {
             <span className="text-xs text-muted-foreground">{t.chats} chats</span>
           </div>
         ))}
-        <Link to="/review" className="block px-3.5 py-2 text-xs text-muted-foreground hover:text-foreground">
+        <Link
+          to="/review"
+          search={{ tab: 'results' }}
+          className="block px-3.5 py-2 text-xs text-muted-foreground hover:text-foreground"
+        >
           See all in Review
         </Link>
       </div>

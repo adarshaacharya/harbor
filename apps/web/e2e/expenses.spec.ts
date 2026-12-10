@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test'
 
 /**
- * Expenses on the Money page (Lifetimely's): the owner adds what they spent, it shows under Expenses and comes off
+ * Expenses on the Money page (Lifetimely's): the owner adds what they spent, it shows under Costs and comes off
  * what's left after costs. Removed at the end.
  */
 test('an expense is added and comes off what is left', async ({ page }) => {
   // Its own name each run, so one a failed run left behind isn't matched.
   const what = `Packaging (test ${Date.now().toString().slice(-6)})`
   const before = await page.request.get('/api/money?period=this-month').then((r) => r.json())
-  await page.goto('/money?tab=expenses')
+  await page.goto('/money?tab=costs')
   await page.getByRole('button', { name: 'Add expense' }).click()
   await page.getByLabel('What for').fill(what)
   await page.getByLabel('Amount').fill('1234')

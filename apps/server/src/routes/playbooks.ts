@@ -159,13 +159,18 @@ export function playbookRoutes({ db }: { db: Db }) {
       const file = (await c.req.formData()).get('file')
       if (!(file instanceof File)) return c.json({ error: 'Choose a file' }, 400)
       try {
-        const { skill, leftOut } = await readSkillFile(new Uint8Array(await file.arrayBuffer()))
+        const { skills, leftOut } = await readSkillFile(new Uint8Array(await file.arrayBuffer()))
         const read: SkillFileRead = {
           fileName: file.name.slice(0, 200),
-          skill,
-          flags: contactFlags(skill),
+          skills: await Promise.all(
+            skills.map(async ({ skill, leftOut }) => ({
+              skill,
+              flags: contactFlags(skill),
+              leftOut,
+              name: await freeSkillName(skill.name),
+            })),
+          ),
           leftOut,
-          name: await freeSkillName(skill.name),
         }
         return c.json(read)
       } catch (err) {

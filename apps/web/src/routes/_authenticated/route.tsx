@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 import { AuthenticatedLayout } from '@/components/layout/authenticated-layout'
+import { RootError } from '@/features/errors/general-error'
 import { onboardingQuery, shopsQuery } from '@/lib/api'
 import { currentSession, fetchNeedsSetup } from '@/lib/auth-client'
 import { setShopId } from '@/lib/shop'
@@ -31,4 +32,6 @@ export const Route = createFileRoute('/_authenticated')({
     return { user: data.user }
   },
   component: AuthenticatedLayout,
+  // Fails before the menu exists (session, shops), so the error takes the whole screen.
+  errorComponent: RootError,
 })

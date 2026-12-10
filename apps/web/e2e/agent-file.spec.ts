@@ -42,7 +42,9 @@ test('an agent downloads as a file and is added back as a draft with its skills 
 
     // Added from the Agents page: its words, tools and skills are shown first.
     await page.goto('/agents')
-    await page.getByLabel('Agent file').setInputFiles({
+    await page.getByRole('button', { name: 'New' }).click()
+    await page.getByRole('menuitem', { name: 'Agent from a file' }).click()
+    await page.getByRole('dialog').getByLabel('Agent file').setInputFiles({
       name: file.suggestedFilename(),
       mimeType: 'application/zip',
       buffer: zip,
@@ -53,10 +55,20 @@ test('an agent downloads as a file and is added back as a draft with its skills 
     if (skillsBefore.length)
       await expect(sheet.getByRole('region', { name: 'Skills' })).toContainText(skillsBefore[0]?.name ?? '')
     await expect(sheet.getByRole('region', { name: 'Check before adding' })).toContainText('A line worth a look.')
-    // The sheet slides in; the picture waits for it to settle.
-    await expect
-      .poll(() => sheet.evaluate((d) => Math.round(d.getBoundingClientRect().right)))
-      .toBe(page.viewportSize()?.width)
+    // Its words can be changed before it's added, its skills' words too; an unticked skill stays behind.
+    await expect(sheet.getByLabel('Name')).toHaveValue(read.name)
+    const [first, ...rest] = read.agent.skills
+    const renamed = first ? `${first.name.slice(0, 60)} (edited)` : ''
+    const skills = sheet.getByRole('list', { name: 'Its skills' })
+    if (first) {
+      await skills.getByRole('listitem').first().getByRole('button').click()
+      await sheet.locator('[id="skills[0].name"]').fill(renamed)
+      await sheet.locator('[id="skills[0].trigger"]').fill('A customer asks something this skill answers')
+      await expect(skills.getByRole('listitem').first()).toContainText(renamed)
+    }
+    const left = rest.at(-1)
+    if (left) await skills.getByRole('checkbox', { name: `Add ${left.name}` }).click()
+    await page.waitForTimeout(300)
     await page.screenshot({ path: test.info().outputPath('check-agent.png') })
     await sheet.getByRole('button', { name: 'Add agent' }).click()
 
@@ -71,8 +83,13 @@ test('an agent downloads as a file and is added back as a draft with its skills 
     const skillsAfter = ((await page.request.get('/api/playbooks').then((r) => r.json())) as Playbook[]).filter((p) =>
       p.agents.includes(added ?? ''),
     )
-    expect(skillsAfter).toHaveLength(skillsBefore.length)
+    expect(skillsAfter).toHaveLength(skillsBefore.length - (left ? 1 : 0))
     expect(skillsAfter.every((s) => s.agents.length === 1 && s.importedFrom === file.suggestedFilename())).toBe(true)
+    if (first) {
+      const edited = skillsAfter.find((s) => s.name.startsWith(renamed))
+      expect(edited?.trigger).toBe('A customer asks something this skill answers')
+    }
+    if (left) expect(skillsAfter.map((s) => s.trigger)).not.toContain(left.trigger)
   } finally {
     if (added) {
       const key = added

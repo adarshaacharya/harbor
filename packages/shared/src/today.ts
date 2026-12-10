@@ -23,6 +23,8 @@ export const TODAY_KINDS = [
   'flagged',
   /** Something customers keep asking that the AI didn't know. */
   'gap',
+  /** A routine run that left something for the owner. */
+  'routine',
 ] as const
 export type TodayKind = (typeof TODAY_KINDS)[number]
 

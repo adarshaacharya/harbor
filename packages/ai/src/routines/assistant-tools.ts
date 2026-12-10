@@ -4,6 +4,7 @@ import {
   describeTrigger,
   FOLLOW_UP_CONDITIONS,
   FOLLOW_UP_STOPS,
+  type MadeItem,
   ROUTINE_TOOLSETS,
   type RoutineFollowUp,
   type RoutineTrigger,
@@ -11,20 +12,14 @@ import {
   routineFollowUpSchema,
   routineTriggerSchema,
 } from '@harbor/shared'
-import { type Action, defineAbilityFor, type Subject } from '@harbor/shared/ability'
 import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
 import { changeTool } from '../change-tool.ts'
 import { findTemplate, ROUTINE_TEMPLATES } from './templates.ts'
 
 type Ctx = { requestContext?: { get(key: string): unknown } }
-const who = (c: Ctx) => ({
-  id: String(c.requestContext?.get('userId') ?? ''),
-  role: String(c.requestContext?.get('role') ?? 'agent'),
-})
-const allowed = (c: Ctx, action: Action, subject: Subject) =>
-  defineAbilityFor({ id: who(c).id, role: who(c).role }).can(action, subject)
-const noPermission = { ok: false, error: 'Only owners and admins can change routines' }
+const who = (c: Ctx) => ({ id: String(c.requestContext?.get('userId') ?? '') })
+const ROUTINES_REFUSED = 'Only owners and admins can change routines'
 
 // The routine engine imports the assistant's tools, so it is loaded only when a routine is saved.
 const engine = () => import('./run.ts')
@@ -144,6 +139,9 @@ function prepareRoutine(input: z.infer<typeof createRoutineInput>) {
 
 export const createRoutineTool = changeTool({
   id: 'create-routine',
+  page: '/routines',
+  permission: ['update', 'Workspace'],
+  refused: ROUTINES_REFUSED,
   description:
     'Add a routine: from a template (templateKey from list-routines), or written from what the user asked. A ' +
     'report routine checks the shop and tells the owner; a customer routine (followUp set, trigger a customer ' +
@@ -153,26 +151,39 @@ export const createRoutineTool = changeTool({
   check: async (input) => {
     const ready = prepareRoutine(input)
     if (ready.error !== undefined) return { error: ready.error }
-    return { card: { title: `Add the job “${ready.body.name}”?`, link: '/routines', notes: describe(ready.body) } }
+    const [, ...lines] = describe(ready.body)
+    return {
+      card: {
+        title: `Add the routine “${ready.body.name}”?`,
+        rows: [{ name: 'When', to: describeTrigger(ready.body.trigger) }],
+        notes: lines,
+      },
+    }
   },
   execute: async (input, context) => {
-    if (!allowed(context, 'update', 'Workspace')) return noPermission
     const ready = prepareRoutine(input)
     if (ready.error !== undefined) return { ok: false, error: ready.error }
     const { body, template } = ready
     const { addRoutineFromTemplate, syncRoutineSchedule } = await engine()
     const createdByUserId = who(context).id || undefined
+    let created: typeof routines.$inferSelect | undefined
     if (template) {
-      await addRoutineFromTemplate(template, { createdByUserId })
+      created = await addRoutineFromTemplate(template, { createdByUserId })
     } else {
-      const [created] = await getDb()
+      ;[created] = await getDb()
         .insert(routines)
         .values({ ...body, templateKey: null, createdByUserId: createdByUserId ?? null })
         .returning()
       if (!created) return { ok: false, error: 'Could not save the routine' }
       await syncRoutineSchedule(created)
     }
-    return { ok: true, done: `Added “${body.name}”. It is on.`, link: '/routines' }
+    const link = `/routines/${created.id}`
+    return {
+      ok: true,
+      done: `Added “${body.name}”. It is on.`,
+      link,
+      made: { kind: 'routine', name: body.name, link } satisfies MadeItem,
+    }
   },
 })
 
@@ -205,6 +216,9 @@ const changeRoutineInput = z.object({
 
 export const changeRoutineTool = changeTool({
   id: 'change-routine',
+  page: '/routines',
+  permission: ['update', 'Workspace'],
+  refused: ROUTINES_REFUSED,
   description:
     'Switch a routine on or off, or change its name, instructions or when it runs (id from list-routines). Only ' +
     'the fields given change.',
@@ -214,14 +228,13 @@ export const changeRoutineTool = changeTool({
     if (ready.error !== undefined) return { error: ready.error }
     return {
       card: {
-        title: `Change the job “${ready.current.name}”?`,
+        title: `Change the routine “${ready.current.name}”?`,
         link: `/routines/${ready.current.id}`,
         notes: ready.what,
       },
     }
   },
-  execute: async (input, context) => {
-    if (!allowed(context, 'update', 'Workspace')) return noPermission
+  execute: async (input) => {
     const ready = await prepareChange(input)
     if (ready.error !== undefined) return { ok: false, error: ready.error }
     const { changes } = ready
@@ -240,6 +253,12 @@ export const changeRoutineTool = changeTool({
     if (!updated) return { ok: false, error: 'Could not save the routine' }
     const { syncRoutineSchedule } = await engine()
     await syncRoutineSchedule(updated)
-    return { ok: true, done: `Saved “${updated.name}”.`, link: '/routines' }
+    const link = `/routines/${updated.id}`
+    return {
+      ok: true,
+      done: `Saved “${updated.name}”.`,
+      link,
+      made: { kind: 'routine', name: updated.name, link } satisfies MadeItem,
+    }
   },
 })

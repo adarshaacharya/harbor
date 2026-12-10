@@ -23,7 +23,7 @@ There is no public REST API. The routes under `/api` are the web app's own, tied
 Two ways, and both act as one teammate, in one shop, with that teammate's role. Row-level security applies as it does in the app.
 
 - **OAuth 2.1**, for Claude, ChatGPT and other MCP apps. Better Auth is the authorization server: discovery is at `/.well-known/oauth-protected-resource`, and the app registers itself and sends the owner to sign in and pick a shop. Changes need the `shop:write` scope, which the owner grants by ticking **Allow changes**. Disconnecting in Settings cuts access at once.
-- **Personal tokens**, for scripts and your own agents: **Settings → Claude & ChatGPT → Advanced: personal tokens**. A token starts with `harbor_`, can **Look things up** or **Look up and make changes**, and is limited to 120 requests a minute. Only its hash is stored, so copy it when it's made.
+- **Personal tokens**, for scripts and your own agents: **Settings → MCP & message apps → Any MCP app → Personal tokens**. A token starts with `harbor_`, can **Look things up** or **Look up and make changes**, and is limited to 120 requests a minute. Only its hash is stored, so copy it when it's made.
 
 ```json
 {

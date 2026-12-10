@@ -6,7 +6,13 @@ import { Money } from '@/features/money'
 export const Route = createFileRoute('/_authenticated/money/')({
   validateSearch: z.object({
     period: z.enum(MONEY_PERIODS).catch('this-month'),
-    tab: z.enum(['collect', 'owe', 'received', 'out', 'expenses']).catch('collect'),
+    // Fees, refunds and expenses were tabs of their own; old links to them open Costs.
+    tab: z
+      .preprocess(
+        (t) => (t === 'out' || t === 'expenses' ? 'costs' : t),
+        z.enum(['collect', 'owe', 'received', 'costs']),
+      )
+      .catch('collect'),
   }),
   component: Money,
 })

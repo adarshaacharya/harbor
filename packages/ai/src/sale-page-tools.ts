@@ -10,7 +10,6 @@ import {
   searchProducts,
 } from '@harbor/db'
 import { publicUrl } from '@harbor/env'
-import { defineAbilityFor } from '@harbor/shared/ability'
 import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
 import { type ChangeCheck, changeTool } from './change-tool.ts'
@@ -20,13 +19,6 @@ import { type ChangeCheck, changeTool } from './change-tool.ts'
  * ad to point at. The Operations agent makes them on the owner's approval; prices and stock come from the catalogue,
  * and a code must be one the shop already made.
  */
-
-type Ctx = { requestContext?: { get(key: string): unknown } }
-const mayEdit = (c: Ctx) =>
-  defineAbilityFor({
-    id: String(c.requestContext?.get('userId') ?? ''),
-    role: String(c.requestContext?.get('role') ?? 'agent'),
-  }).can('update', 'Workspace')
 
 const saleInput = z.object({
   title: z.string().min(2).max(80).describe('What the sale is called, e.g. "Dashain Sale"; same title updates it'),
@@ -94,14 +86,16 @@ async function check(input: SaleInput): Promise<ChangeCheck> {
 
 const saveSalePageTool = changeTool({
   id: 'save-sale-page',
+  page: '/settings/shop',
+  permission: ['update', 'Workspace'],
+  refused: 'Only admins can make sale pages',
   description:
     'Make or update a sale page (/s/<shop>/sale/<name>) with chosen products, an intro, an end date and one of the ' +
     'shop’s discount codes, for a broadcast, post or ad to link to. Each button opens a chat to order. Prices and ' +
     'stock come from the catalogue. Returns the full link to share.',
   inputSchema: saleInput,
   check,
-  execute: async (input, context) => {
-    if (!mayEdit(context)) return { ok: false, error: 'Only admins can make sale pages' }
+  execute: async (input) => {
     const checked = await check(input)
     if ('error' in checked) return { ok: false, error: checked.error }
     const p = await plan(input)

@@ -4,6 +4,7 @@ import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 import { toast } from 'sonner'
+import { GeneralError } from '@/features/errors/general-error'
 import { registerServiceWorker, watchInstallPrompt } from '@/features/notifications/push'
 import { ApiError } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -39,6 +40,8 @@ const router = createRouter({
   context: { queryClient },
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,
+  // A page that fails shows its error in the page area, so the menu stays and the rest of Harbor still works.
+  defaultErrorComponent: GeneralError,
 })
 
 registerServiceWorker((url) => void router.history.push(url))

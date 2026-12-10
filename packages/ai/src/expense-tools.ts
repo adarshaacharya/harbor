@@ -1,15 +1,7 @@
 import { addExpense, getDb, getWorkspace } from '@harbor/db'
 import { formatMoney } from '@harbor/shared'
-import { defineAbilityFor } from '@harbor/shared/ability'
 import { z } from 'zod'
 import { type ChangeCheck, changeTool } from './change-tool.ts'
-
-type Ctx = { requestContext?: { get(key: string): unknown } }
-const may = (c: Ctx) =>
-  defineAbilityFor({
-    id: String(c.requestContext?.get('userId') ?? ''),
-    role: String(c.requestContext?.get('role') ?? 'agent'),
-  }).can('update', 'Workspace')
 
 const input = z.object({
   amount: z.number().positive().max(1_000_000_000).describe('What it cost, in the shop’s currency'),
@@ -24,6 +16,9 @@ const input = z.object({
  */
 const recordExpense = changeTool({
   id: 'record-expense',
+  page: '/money',
+  permission: ['update', 'Workspace'],
+  refused: 'Only an owner or admin can record expenses',
   description:
     'Record something the shop spent outside its orders (rent, ads, packaging, wages) on the Money page: from the ' +
     'owner’s words or a bill photo they sent (read it first). One expense per call.',
@@ -41,7 +36,6 @@ const recordExpense = changeTool({
     }
   },
   execute: async (i, context) => {
-    if (!may(context)) return { ok: false, error: 'Only an owner or admin can record expenses' }
     const db = getDb()
     const { currency } = await getWorkspace(db)
     await addExpense(

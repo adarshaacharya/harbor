@@ -1,10 +1,19 @@
 import { chatIssueLabel, PRACTICE_PERSONAS, type PracticePersonaId, type PracticeResult } from '@harbor/shared'
 import { useMutation } from '@tanstack/react-query'
-import { LoaderCircle, Play, UserRoundCheck } from 'lucide-react'
+import { ChevronDown, Plus, UserRoundCheck } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Spinner } from '@/components/ui/spinner'
 import { runPractice } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { SaveAsTest } from './save-as-test'
@@ -17,72 +26,65 @@ const SCORE_TONE = (score: number) =>
       : 'bg-destructive/10 text-destructive'
 
 /**
- * Trying a kind of customer, beside the saved tests: pick a kind of customer, an AI plays them against your sales AI (nothing is
- * sent), and a judge grades the chat against your products and policies. One that went well can be kept as a test.
+ * New test: pick a kind of customer, an AI plays them against the sales AI (nothing is sent), and a judge grades the
+ * chat against the shop's products and policies. The chat opens when it ends; one that went well is saved as a test.
  */
-export function Practice() {
+export function NewTestMenu() {
   const [results, setResults] = useState<Partial<Record<PracticePersonaId, PracticeResult>>>({})
   const [viewing, setViewing] = useState<PracticePersonaId | null>(null)
+  const [last, setLast] = useState<PracticePersonaId | null>(null)
   const run = useMutation({
     mutationFn: runPractice,
-    onSuccess: (result) => setResults((prev) => ({ ...prev, [result.persona]: result })),
+    onSuccess: (result) => {
+      setResults((prev) => ({ ...prev, [result.persona]: result }))
+      setLast(result.persona)
+      setViewing(result.persona)
+    },
+    onError: (err) => toast.error(err.message),
   })
   const shown = viewing ? results[viewing] : undefined
   const persona = PRACTICE_PERSONAS.find((p) => p.id === viewing)
+  const lastResult = last ? results[last] : undefined
 
   return (
-    <section aria-labelledby="practice" className="flex flex-col gap-2">
-      <div className="flex flex-col gap-0.5">
-        <h2 id="practice" className="font-semibold text-foreground">
-          Try a kind of customer
-        </h2>
-        <p className="text-muted-foreground">An AI plays them. Nothing is sent; each takes about a minute.</p>
-      </div>
-      <ul className="grid gap-2 md:grid-cols-2">
-        {PRACTICE_PERSONAS.map((p) => {
-          const result = results[p.id]
-          const running = run.isPending && run.variables === p.id
-          return (
-            <li key={p.id} className="flex items-center gap-3 rounded-xl border px-3.5 py-3">
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium text-foreground">{p.label}</span>
-                <span className="truncate text-[13px] text-muted-foreground">{p.note}</span>
-              </span>
-              {result && (
-                <button
-                  type="button"
-                  onClick={() => setViewing(p.id)}
-                  className={cn(
-                    'rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums',
-                    SCORE_TONE(result.verdict.score),
-                  )}
-                >
-                  {result.verdict.score}/5
-                </button>
-              )}
-              <Button
-                size="sm"
-                variant={result ? 'ghost' : 'outline'}
-                disabled={run.isPending}
-                onClick={() => run.mutate(p.id, { onSuccess: () => setViewing(p.id) })}
-                aria-label={`Run ${p.label}`}
-              >
-                {running ? <LoaderCircle className="animate-spin" /> : <Play />}
-                {running ? 'Chatting…' : result ? 'Again' : 'Run'}
-              </Button>
-            </li>
-          )
-        })}
-        {run.error && <p className="text-[13px] text-destructive">{run.error.message}</p>}
-      </ul>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="sm" variant="outline" disabled={run.isPending}>
+            {run.isPending ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+            {run.isPending ? 'Chatting…' : 'New test'}
+            {!run.isPending && <ChevronDown data-icon="inline-end" />}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-60">
+          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+            An AI plays the customer
+          </DropdownMenuLabel>
+          {PRACTICE_PERSONAS.map((p) => (
+            <DropdownMenuItem key={p.id} title={p.note} onSelect={() => run.mutate(p.id)}>
+              {p.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {last && lastResult && !run.isPending && (
+        <button
+          type="button"
+          onClick={() => setViewing(last)}
+          className={cn(
+            'rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums',
+            SCORE_TONE(lastResult.verdict.score),
+          )}
+        >
+          {PRACTICE_PERSONAS.find((p) => p.id === last)?.label} · {lastResult.verdict.score}/5
+        </button>
+      )}
 
       <Sheet open={shown !== undefined} onOpenChange={(o) => !o && setViewing(null)}>
         <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="border-b px-4 py-3.5">
             <SheetTitle>{persona?.label}</SheetTitle>
-            <SheetDescription>
-              {shown && `Scored ${shown.verdict.score}/5 against your products and policies.`}
-            </SheetDescription>
+            <SheetDescription>{shown && `Scored ${shown.verdict.score}/5`}</SheetDescription>
           </SheetHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             {shown && (
@@ -140,6 +142,6 @@ export function Practice() {
           )}
         </SheetContent>
       </Sheet>
-    </section>
+    </>
   )
 }

@@ -18,7 +18,6 @@ export function notificationTarget(n: NotificationItem) {
   if (n.kind === 'post') return { to: '/posts' } as const
   if (n.kind === 'trends') return { to: '/products/trends', search: { report: n.taskId ?? undefined } } as const
   if (n.kind === 'target') return { to: '/targets' } as const
-  if (n.kind === 'job' && n.taskId) return { to: '/tasks', search: { task: `job:${n.taskId}` } } as const
   if (n.kind === 'job' && n.chatId) return { to: '/assistant/$chatId', params: { chatId: n.chatId } } as const
   // A held reply opens in its chat; anything else held opens on its own approve screen.
   if (n.kind === 'approval' && !n.conversation && n.approvalId)

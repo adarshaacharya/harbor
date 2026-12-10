@@ -1,5 +1,6 @@
 import {
   KNOWLEDGE_KINDS,
+  type KnowledgeKind,
   type KnowledgeSource,
   knowledgeTextBody,
   knowledgeUrlBody,
@@ -7,18 +8,17 @@ import {
 } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { formatDistanceToNow } from 'date-fns'
+import { Link } from '@tanstack/react-router'
+import { formatDistanceToNowStrict } from 'date-fns'
 import {
-  BookOpen,
   Eye,
   EyeOff,
   FileText,
   FileUp,
   Globe,
+  MessageSquare,
   MoreHorizontal,
   Pencil,
-  PenLine,
-  Plus,
   RefreshCw,
   Trash2,
 } from 'lucide-react'
@@ -37,7 +37,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
@@ -58,21 +57,15 @@ import {
   addKnowledgeText,
   addKnowledgeUrl,
   deleteKnowledge,
-  knowledgeQuery,
   knowledgeSourceQuery,
   refreshKnowledge,
   updateKnowledge,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { ContentSection } from '../components/content-section'
 import { endsText, today } from '../components/ends'
-import { LearnedTag, useLearned } from '../components/learned-tag'
 import { KnowledgeHistory } from './history'
 
-/** Matches the server: up to this much, every reply reads all of it; past it the assistant searches. */
-const INLINE_CHARS = 8_000
-
-const STARTERS = [
+export const STARTERS = [
   { title: 'Delivery', hint: 'Where you deliver, how long it takes and what it costs.' },
   {
     title: 'Returns and exchanges',
@@ -88,104 +81,46 @@ const STARTERS = [
 /** Under the optional last day the AI uses an entry (a sale or a notice that ends). */
 const UNTIL_HINT = 'Optional. The AI stops using it after this day.'
 
+/** What the Add dialog opens on: a way to add, and a starter's title and hint. */
+export type Adding = { mode: KnowledgeKind; title?: string; hint?: string }
+
+/** An entry's type on the Knowledge tab: written by the shop, learned from a chat, or taken from a page or file. */
+export type EntryType = 'written' | 'learned' | 'files'
+
+export function entryType(source: KnowledgeSource, learned: Map<string, string | null>): EntryType {
+  return learned.has(source.id) ? 'learned' : source.kind === 'text' ? 'written' : 'files'
+}
+
+const TYPE_LABEL = { text: 'Written', url: 'Web page', file: 'File' } as const
 const kindIcon = { text: FileText, url: Globe, file: FileUp } as const
 
-type AddMode = 'text' | 'url' | 'file'
-
-export function SettingsKnowledge() {
-  const { data: sources = [], isPending } = useQuery(knowledgeQuery)
-  const learned = useLearned('knowledgeSourceId')
+/** The shop's knowledge entries as a quiet list: title, type and when it changed; on/off and actions on hover. */
+export function KnowledgeList({
+  sources,
+  learned,
+  onEdit,
+}: {
+  sources: KnowledgeSource[]
+  learned: Map<string, string | null>
+  onEdit: (source: KnowledgeSource) => void
+}) {
   const canEdit = useAbility().can('update', 'Workspace')
-  const [adding, setAdding] = useState<{ mode: AddMode; title?: string; hint?: string } | null>(null)
-  const [editing, setEditing] = useState<KnowledgeSource | null>(null)
-  const total = sources.filter((s) => s.enabled && !s.ended).reduce((n, s) => n + s.chars, 0)
-
   return (
-    <ContentSection
-      desc="Facts the AI answers from: FAQs, policies, prices, pages. One topic per entry works best."
-      action={
-        canEdit && (
-          <Button onClick={() => setAdding({ mode: 'text' })} className="max-md:h-10">
-            <Plus data-icon="inline-start" />
-            Add knowledge
-          </Button>
-        )
-      }
-    >
-      {isPending && <Skeleton className="h-40 w-full" />}
-
-      {!isPending && sources.length === 0 && (
-        <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed px-6 py-10 text-center">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-muted">
-            <BookOpen className="size-5" />
-          </span>
-          <div className="flex max-w-96 flex-col gap-1">
-            <span className="font-semibold text-foreground">Teach your assistant how your shop works</span>
-            <span className="text-muted-foreground">
-              Start with what customers ask most. Without this, the assistant hands those questions to your team.
-            </span>
-          </div>
-          {canEdit && (
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {STARTERS.map((s) => (
-                <Button key={s.title} variant="outline" size="sm" onClick={() => setAdding({ mode: 'text', ...s })}>
-                  <PenLine />
-                  {s.title}
-                </Button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {sources.length > 0 && (
-        <>
-          <ul className="divide-y overflow-hidden rounded-xl border">
-            {sources.map((source) => (
-              <SourceRow
-                key={source.id}
-                source={source}
-                canEdit={canEdit}
-                onEdit={() => setEditing(source)}
-                learned={learned.get(source.id)}
-              />
-            ))}
-          </ul>
-          <p className="text-xs text-muted-foreground">
-            {total.toLocaleString()} characters in use.{' '}
-            {total <= INLINE_CHARS
-              ? 'Short enough that the assistant reads all of it before every reply.'
-              : 'The assistant searches it for the parts that match each question.'}
-          </p>
-        </>
-      )}
-
-      <Dialog open={adding !== null} onOpenChange={(open) => !open && setAdding(null)}>
-        <DialogContent className="sm:max-w-xl">
-          {adding && <AddForm key={adding.title ?? adding.mode} initial={adding} onDone={() => setAdding(null)} />}
-        </DialogContent>
-      </Dialog>
-      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent className="sm:max-w-2xl">
-          {editing && <EditForm source={editing} onDone={() => setEditing(null)} />}
-        </DialogContent>
-      </Dialog>
-    </ContentSection>
+    <ul aria-label="Knowledge entries" className="divide-y overflow-hidden rounded-[10px] border">
+      {sources.map((source) => (
+        <EntryRow
+          key={source.id}
+          source={source}
+          canEdit={canEdit}
+          onEdit={() => onEdit(source)}
+          learned={learned.get(source.id)}
+        />
+      ))}
+    </ul>
   )
 }
 
-function describe(source: KnowledgeSource) {
-  const where =
-    source.kind === 'url' && source.url
-      ? new URL(source.url).hostname.replace(/^www\./, '')
-      : source.kind === 'file'
-        ? (source.fileName ?? 'File')
-        : 'Written'
-  const ends = endsText(source)
-  return `${where}${source.public ? ' · On help page' : ''}${ends ? ` · ${ends}` : ''} · ${source.chars.toLocaleString()} characters · updated ${formatDistanceToNow(new Date(source.updatedAt), { addSuffix: true })}`
-}
-
-function SourceRow({
+function EntryRow({
   source,
   canEdit,
   onEdit,
@@ -194,6 +129,7 @@ function SourceRow({
   source: KnowledgeSource
   canEdit: boolean
   onEdit: () => void
+  /** Set when the AI learned it: the chat it came from, if any. */
   learned?: string | null
 }) {
   const queryClient = useQueryClient()
@@ -233,34 +169,41 @@ function SourceRow({
   })
   const enabled = toggle.isPending ? Boolean(toggle.variables) : source.enabled
   const inUse = enabled && !source.ended
+  const type = learned !== undefined ? 'Learned' : TYPE_LABEL[source.kind]
+  const updated = formatDistanceToNowStrict(new Date(source.updatedAt), { addSuffix: true })
+  const ends = endsText(source)
 
   return (
-    <li className={cn('flex items-center gap-3 px-4 py-3', !inUse && 'bg-muted/40')}>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-        <Icon className="size-4" />
-      </span>
-      <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 flex-col text-start" disabled={!canEdit}>
-        <span
-          className={cn(
-            'flex items-center gap-2 truncate font-medium',
-            inUse ? 'text-foreground' : 'text-muted-foreground',
-          )}
-        >
-          <span className="truncate">{source.title}</span>
-          {source.ended && <Badge variant="outline">Ended</Badge>}
+    <li className="group/row relative flex items-center gap-3 px-3.5 py-2 transition-colors focus-within:bg-accent/40 hover:bg-accent/40">
+      <Icon className={cn('size-4 shrink-0', inUse ? 'text-muted-foreground' : 'text-faint-foreground')} />
+      <button
+        type="button"
+        onClick={onEdit}
+        disabled={!canEdit}
+        className="flex min-w-0 flex-1 flex-col text-start outline-none after:absolute after:inset-0 disabled:cursor-default"
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={cn('truncate font-medium', inUse ? 'text-foreground' : 'text-muted-foreground')}>
+            {source.title}
+          </span>
+          {!enabled && <span className="shrink-0 text-xs text-muted-foreground">Off</span>}
+          {ends && <span className="shrink-0 text-xs text-muted-foreground">{ends}</span>}
         </span>
-        <span className="truncate text-xs text-muted-foreground">{describe(source)}</span>
+        <span className="truncate text-xs text-muted-foreground sm:hidden">
+          {type} · {updated}
+        </span>
         {source.error && <span className="truncate text-xs text-destructive">{source.error}</span>}
       </button>
-      {learned !== undefined && <LearnedTag chat={learned} />}
-      <Switch
-        aria-label={`Use ${source.title}`}
-        checked={enabled}
-        disabled={!canEdit || toggle.isPending}
-        onCheckedChange={(on) => toggle.mutate(on)}
-      />
+      <span className="hidden w-24 shrink-0 text-muted-foreground sm:block">{type}</span>
+      <span className="hidden w-28 shrink-0 text-end text-muted-foreground tabular-nums sm:block">{updated}</span>
       {canEdit && (
-        <>
+        <span className="relative z-10 flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100">
+          <Switch
+            aria-label={`Use ${source.title}`}
+            checked={enabled}
+            disabled={toggle.isPending}
+            onCheckedChange={(on) => toggle.mutate(on)}
+          />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -277,6 +220,14 @@ function SourceRow({
                 <Pencil />
                 Edit
               </DropdownMenuItem>
+              {learned && (
+                <DropdownMenuItem asChild>
+                  <Link to="/inbox/$conversationId" params={{ conversationId: learned }}>
+                    <MessageSquare />
+                    Open the chat it came from
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => share.mutate(!source.public)}>
                 {source.public ? <EyeOff /> : <Eye />}
                 {source.public ? 'Hide from help page' : 'Show on help page'}
@@ -310,9 +261,29 @@ function SourceRow({
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-        </>
+        </span>
       )}
     </li>
+  )
+}
+
+/** Adds an entry: written, a web page or a file. Open while `adding` is set. */
+export function AddKnowledgeDialog({ adding, onClose }: { adding: Adding | null; onClose: () => void }) {
+  return (
+    <Dialog open={adding !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-xl">
+        {adding && <AddForm key={adding.title ?? adding.mode} initial={adding} onDone={onClose} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Edits an entry's title, text and last day. Open while `source` is set. */
+export function EditKnowledgeDialog({ source, onClose }: { source: KnowledgeSource | null; onClose: () => void }) {
+  return (
+    <Dialog open={source !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-2xl">{source && <EditForm source={source} onDone={onClose} />}</DialogContent>
+    </Dialog>
   )
 }
 
@@ -336,13 +307,7 @@ const addForm = z
       ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path })
   })
 
-function AddForm({
-  initial,
-  onDone,
-}: {
-  initial: { mode: AddMode; title?: string; hint?: string }
-  onDone: () => void
-}) {
+function AddForm({ initial, onDone }: { initial: Adding; onDone: () => void }) {
   const queryClient = useQueryClient()
   const fileInput = useRef<HTMLInputElement>(null)
 

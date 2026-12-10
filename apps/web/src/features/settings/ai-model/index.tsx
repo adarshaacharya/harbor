@@ -20,11 +20,7 @@ export function SettingsAiModel() {
   return (
     <ContentSection
       title="Models, keys & usage"
-      desc={
-        tab === 'usage'
-          ? 'What the AI costs this shop, estimated from each model’s price or the price you set. Your AI provider’s bill is the final word.'
-          : 'The models the AI uses, with your own keys. You pay each provider directly.'
-      }
+      desc={tab === 'usage' ? undefined : 'The models the AI uses, with your own keys. You pay each provider directly.'}
     >
       {canManage && (
         <ViewTabs

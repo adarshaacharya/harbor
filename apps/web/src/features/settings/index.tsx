@@ -82,7 +82,7 @@ export function Settings() {
       title: 'Connect',
       items: [
         { title: 'Connectors', href: '/settings/connectors', icon: Plug },
-        { title: 'Other apps', href: '/settings/other-apps', icon: Send },
+        { title: 'MCP & message apps', href: '/settings/other-apps', icon: Send },
       ],
     },
     {

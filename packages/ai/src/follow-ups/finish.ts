@@ -11,8 +11,8 @@ export type Ending = {
 
 /**
  * Ends a follow-up in the current shop. One that failed is the team's to pick up, so they hear why in the chat's
- * bell item, and a routine's shows on Tasks as needing them (with its order and chat), unless the routine says
- * "never tell me" or it was a nudge the AI planned for itself: then it just ends, as cancelled.
+ * bell item, and a routine's shows on Home and in its runs as needing them (with its order and chat), unless the
+ * routine says "never tell me" or it was a nudge the AI planned for itself: then it just ends, as cancelled.
  */
 export async function finishGoal(goal: Goal, ending: Ending) {
   const db = getDb()
@@ -38,7 +38,7 @@ export async function finishGoal(goal: Goal, ending: Ending) {
 }
 
 /**
- * A routine's follow-up the team must pick up, as a run of that routine that needs them: it shows on Tasks until
+ * A routine's follow-up the team must pick up, as a run of that routine that needs them: it shows on Home until
  * opened. The report links the order and the chat, where the team acts (ship, call, cancel).
  */
 async function needsTeam(goal: Goal, outcome: string) {

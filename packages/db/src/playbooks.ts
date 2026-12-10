@@ -125,3 +125,39 @@ export async function restorePlaybookVersion(db: Db, playbookId: string, version
   const [row] = await db.select().from(playbooks).where(eq(playbooks.id, playbookId))
   return row
 }
+
+/** The shop's skill with this name, any case; names are how owners and agents refer to skills. */
+export async function skillNamed(db: Db, name: string) {
+  const [row] = await db.select().from(playbooks).where(sql`lower(${playbooks.name}) = lower(${name.trim()})`)
+  return row
+}
+
+/** Attaches the skill with this name to an agent, so it follows it; undefined when the shop has no such skill. */
+export async function attachSkill(db: Db, agentKey: string, name: string) {
+  const [skill] = await db
+    .update(playbooks)
+    .set({ agents: sql`array_append(array_remove(${playbooks.agents}, ${agentKey}), ${agentKey})` })
+    .where(sql`lower(${playbooks.name}) = lower(${name.trim()})`)
+    .returning({ id: playbooks.id, name: playbooks.name })
+  return skill
+}
+
+/** Detaches a skill from an agent; the skill stays in the shop for the others. */
+export async function detachSkill(db: Db, agentKey: string, name: string) {
+  const [skill] = await db
+    .update(playbooks)
+    .set({ agents: sql`array_remove(${playbooks.agents}, ${agentKey})` })
+    .where(sql`lower(${playbooks.name}) = lower(${name.trim()})`)
+    .returning({ id: playbooks.id, name: playbooks.name })
+  return skill
+}
+
+/** A new skill the AI wrote for one agent (the Agent Architect, or the Assistant making an agent). */
+export async function addAgentSkill(db: Db, agentKey: string, skill: { name: string; when: string; steps: string }) {
+  const [row] = await db
+    .insert(playbooks)
+    .values({ name: skill.name, trigger: skill.when, instructions: skill.steps, agents: [agentKey], source: 'ai' })
+    .returning({ id: playbooks.id, name: playbooks.name })
+  if (!row) throw new Error('skill insert failed')
+  return row
+}

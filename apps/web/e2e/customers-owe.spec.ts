@@ -55,7 +55,6 @@ test('customers who owe: list, remind, draft, statement', async ({ page, context
       await route.fulfill({ json: { reminded: ['Test customer'], skipped: [] } })
     })
     await page.goto('/money?tab=owe')
-    await expect(page.getByRole('button', { name: /^Late/ }).first()).toBeVisible()
     const list = page.getByRole('list', { name: 'Customers who owe' })
     const row = list.getByRole('listitem').filter({ hasText: `#${order.number}` })
     await expect(row).toContainText(/Late \d+ days?/)

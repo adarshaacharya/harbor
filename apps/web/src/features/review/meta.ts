@@ -1,3 +1,6 @@
-/** Review's tabs: how the AI's chats went, its tests, how it finds products, and what it did on its own. */
-export const REVIEW_TABS = ['chats', 'tests', 'search', 'results'] as const
+/** Review's tabs: what to fix, the tests, and how the AI is doing. */
+export const REVIEW_TABS = ['fix', 'tests', 'results'] as const
 export type ReviewTab = (typeof REVIEW_TABS)[number]
+
+/** Tabs from before the page had three, and where each one's content lives now. */
+export const OLD_REVIEW_TABS = { chats: 'fix', search: 'results' } as const satisfies Record<string, ReviewTab>

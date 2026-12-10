@@ -47,10 +47,15 @@ export function CardBody({ card }: { card: ApprovalCard }) {
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">
                   <PageLink href={r.link}>{r.name}</PageLink>
                 </span>
-                <span className="text-muted-foreground tabular-nums">{r.from || '—'}</span>
-                <span aria-hidden className="text-faint-foreground">
-                  →
-                </span>
+                {/* A value with nothing before it (a new item's field) reads as itself, not "— → value". */}
+                {r.from !== undefined && (
+                  <>
+                    <span className="text-muted-foreground tabular-nums">{r.from || '—'}</span>
+                    <span aria-hidden className="text-faint-foreground">
+                      →
+                    </span>
+                  </>
+                )}
                 <span className="font-medium text-foreground tabular-nums">{r.to}</span>
               </li>
             ),

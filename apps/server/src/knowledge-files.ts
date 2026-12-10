@@ -1,7 +1,4 @@
-import { type Db, knowledgeSources, rebuildChunks } from '@harbor/db'
 import { extractText, getDocumentProxy } from 'unpdf'
-
-export const MAX_CONTENT_CHARS = 200_000
 
 /** Something wrong with what the owner gave (a page, a file), said in words they can act on. */
 export class SourceError extends Error {}
@@ -17,16 +14,4 @@ export async function fileText(file: File) {
     return text
   }
   return file.text()
-}
-
-/** Saves a knowledge entry and makes its passages searchable. */
-export async function saveKnowledge(db: Db, values: typeof knowledgeSources.$inferInsert) {
-  const content = (values.content ?? '').slice(0, MAX_CONTENT_CHARS)
-  const [row] = await db
-    .insert(knowledgeSources)
-    .values({ ...values, content })
-    .returning()
-  if (!row) throw new Error('knowledge insert failed')
-  await rebuildChunks(db, row.id, content, row.title)
-  return row
 }

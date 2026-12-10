@@ -7,6 +7,7 @@ import {
   Megaphone,
   MessageSquareText,
   Package,
+  Radio,
   Repeat,
   ScanSearch,
   Settings,
@@ -53,5 +54,8 @@ export const sidebarData: SidebarData = {
       ],
     },
   ],
-  footerItems: [{ title: 'Settings', url: '/settings', icon: Settings }],
+  footerItems: [
+    { title: 'Channels', url: '/settings/channels', icon: Radio },
+    { title: 'Settings', url: '/settings', icon: Settings },
+  ],
 }

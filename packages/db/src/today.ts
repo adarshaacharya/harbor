@@ -6,6 +6,7 @@ import {
   formatMoney,
   hasEmptyValue,
   MONEY_APPROVALS,
+  plainText,
   type TodayAction,
   type TodayData,
   type TodayItem,
@@ -27,6 +28,9 @@ const DEMAND_DAYS = 7
 
 /** Handed-over chats, stopped replies and flagged chats older than this drop off (they're still in the inbox). */
 const HANDED_OVER_DAYS = 7
+
+/** An assistant chat's id, as the app makes them; fixed chats (Telegram, outside agents) aren't pages of their own. */
+const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Approved this often, an ask that doesn't move money offers "Always allow". */
 const TRUST_AFTER = 5
@@ -115,6 +119,8 @@ function askItem(a: AskRow, approvedBefore: number): TodayItem {
       reward: `Thank ${who} for a referral`,
     }[a.kind]
   const chat = a.conversation_id ? `/inbox/${a.conversation_id}` : null
+  // Asked in one of the owner's assistant chats (fixed ones like Telegram's have no page): it opens there.
+  const askedIn = typeof a.payload.chat === 'string' && CHAT_ID.test(a.payload.chat) ? a.payload.chat : null
   const kind: TodayKind = a.kind === 'change' && a.risk === 'high' ? 'money' : ASK_KIND[a.kind]
   const draft = a.kind === 'reply' || a.kind === 'nudge' || a.kind === 'comment_reply'
   const action: TodayAction =
@@ -158,7 +164,7 @@ function askItem(a: AskRow, approvedBefore: number): TodayItem {
       approvedBefore >= TRUST_AFTER
         ? [{ do: 'always_allow', askId: a.id, label: 'Always allow' }]
         : [],
-    href: chat ?? `/approve/${a.id}`,
+    href: chat ?? (askedIn ? `/assistant/${askedIn}` : `/approve/${a.id}`),
     heldFromGroup: heldFromGroup(a, draft),
   }
 }
@@ -193,7 +199,7 @@ export function rankToday(items: TodayItem[]) {
  */
 export async function needsYou(db: Db, { userId }: { userId?: string } = {}): Promise<TodayItem[]> {
   const yours = userId ? sql`(c.assignee_user_id is null or c.assignee_user_id = ${userId})` : sql`true`
-  const [asks, questions, posts, orders, handed, broken, lowReviews, approved, stopped, flagged, gaps] =
+  const [asks, questions, posts, orders, handed, broken, lowReviews, approved, stopped, flagged, gaps, runs] =
     await Promise.all([
       db.execute<AskRow>(sql`
       select a.id, a.kind, a.summary, a.text, a.card, a.risk, a.expires_at, a.created_at, a.payload, a.conversation_id,
@@ -294,6 +300,16 @@ export async function needsYou(db: Db, { userId }: { userId?: string } = {}): Pr
       select id, title, count, created_at from learnings
       where status = 'proposed' and kind in ('gap', 'knowledge') and count >= 2
       order by count desc, created_at desc limit 3`),
+      // Routine runs that left something for the owner and weren't opened (a follow-up handed back, suggestions, a
+      // run that stopped for actions it wasn't allowed). Drafted posts already wait here as posts, and the daily
+      // digest only retells this list, so neither counts again.
+      db.execute<{ id: string; routine_id: string; name: string; report: string; at: string }>(sql`
+      select rr.id, rr.routine_id, r.name, rr.report, coalesce(rr.finished_at, rr.started_at) as at
+      from routine_runs rr join routines r on r.id = rr.routine_id
+      where rr.outcome = 'needs_you' and rr.seen_at is null and rr.status = 'done' and r.built_in is null
+        and rr.started_at > now() - make_interval(days => ${HANDED_OVER_DAYS})
+        and not (rr.actions @> '[{"kind":"drafted"}]'::jsonb and not rr.actions @> '[{"kind":"suggested"}]'::jsonb)
+      order by rr.started_at desc limit 20`),
     ])
   const approvedCount = new Map(approved.rows.map((r) => [r.kind, r.n]))
 
@@ -477,6 +493,26 @@ export async function needsYou(db: Db, { userId }: { userId?: string } = {}): Pr
         href: null,
       }),
     ),
+    ...runs.rows.map((r): TodayItem => {
+      const href = `/routines/${r.routine_id}/runs/${r.id}`
+      const said = plainText(r.report).split('\n')[0]?.slice(0, 120)
+      return {
+        id: `run:${r.id}`,
+        kind: 'routine',
+        askKind: null,
+        title: said || `${r.name} left something for you`,
+        detail: said ? r.name : null,
+        amount: null,
+        currency: null,
+        risk: 'low',
+        dueAt: null,
+        since: isoNow(r.at),
+        action: { do: 'open', href, label: 'Open' },
+        more: [],
+        heldFromGroup: null,
+        href,
+      }
+    }),
   ]
 
   return rankToday(needs)

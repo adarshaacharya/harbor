@@ -114,8 +114,18 @@ export function attribute(run: Run, call: Call): Omit<AiUsageInsert, 'usageId' |
       ...ownAgent(),
     }),
     'routine-agent': () => ({ source: 'routine', routineId: uuid(c.routineId), ...ownAgent() }),
-    copilot: () => ({ source: 'helpers', agent: `copilot.${typeof c.task === 'string' ? c.task : 'other'}` }),
-    'sales-draft': () => ({ source: 'helpers', agent: c.comment ? 'comment-reply' : 'sales-draft' }),
+    // Practice chats are the owner's test chats: their own channel on the costs page.
+    copilot: () => ({
+      source: 'helpers',
+      agent: `copilot.${typeof c.task === 'string' ? c.task : 'other'}`,
+      ...(typeof c.task === 'string' && c.task.startsWith('practice') ? { channel: 'test' as const } : {}),
+    }),
+    // Drafts for a real chat take its channel when recorded; test replies and the playground carry the test chat.
+    'sales-draft': () => ({
+      source: 'helpers',
+      agent: c.comment ? 'comment-reply' : 'sales-draft',
+      ...(c.chat ? { channel: 'test' as const } : {}),
+    }),
     trends: () => ({ source: 'trends' }),
     'trends-searcher': () => ({ source: 'trends' }),
   }

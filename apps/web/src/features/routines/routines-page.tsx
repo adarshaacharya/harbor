@@ -17,15 +17,16 @@ import {
 import { Button } from '@/components/ui/button'
 import { GoalSheet } from '@/features/goals/goal-sheet'
 import { useAbility } from '@/hooks/use-ability'
-import { routinesQuery, routinesStateQuery, setRoutinesPaused } from '@/lib/api'
+import { routinesQuery, routinesStateQuery, routineTemplatesQuery, setRoutinesPaused } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { RoutineList, TemplateGallery } from '.'
+import { isTimed } from './card'
 
 type Tab = 'routines' | 'templates'
 
 /**
- * Routines: the jobs the AI does by itself (reports for the owner, or messaging customers until something is
- * settled), and ready-made ones to install. What their runs reported is on Tasks.
+ * Routines: work the agents do at set times, as cards (the shop's own, and prebuilt ones to add), like the Agents
+ * page. Each routine's page lists its runs; a run that waits on the owner is on Home too.
  */
 export function RoutinesPage() {
   const search = useSearch({ from: '/_authenticated/routines/' })
@@ -34,15 +35,17 @@ export function RoutinesPage() {
   const canEdit = useAbility().can('update', 'Workspace')
   const { data: routines } = useQuery(routinesQuery)
 
+  const { data: templates } = useQuery(routineTemplatesQuery)
+
   const show = (next: Tab) =>
     navigate({ to: '/routines', search: { tab: next === 'routines' ? undefined : next }, replace: true })
-  const tabs: { value: Tab; label: string; count?: number }[] = [
-    { value: 'routines', label: 'Yours', count: routines?.length },
-    { value: 'templates', label: 'Templates' },
+  const views: { value: Tab; label: string; count?: number }[] = [
+    { value: 'routines', label: 'Your routines', count: routines?.filter(isTimed).length },
+    { value: 'templates', label: 'Prebuilt', count: templates?.filter(isTimed).length },
   ]
 
   return (
-    <div className="@container/routines flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader
         title="Routines"
         description="Work your agents do at set times. Reacting to events is on each agent’s Triggers."
@@ -59,34 +62,30 @@ export function RoutinesPage() {
           )
         }
       />
-      <div
-        role="tablist"
-        aria-label="Routines"
-        className="no-scrollbar flex shrink-0 gap-5 overflow-x-auto border-b px-4 md:px-6"
-      >
-        {tabs.map((t) => {
-          const active = t.value === tab
-          return (
+      <div className="flex px-4 pt-4 md:px-6">
+        <nav aria-label="Your routines or prebuilt" className="flex rounded-lg bg-muted p-0.5">
+          {views.map((v) => (
             <button
-              key={t.value}
+              key={v.value}
               type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => show(t.value)}
+              aria-current={tab === v.value ? 'page' : undefined}
+              onClick={() => show(v.value)}
               className={cn(
-                '-mb-px flex h-10 shrink-0 items-center gap-1.5 border-b-2 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                active
-                  ? 'border-foreground text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground',
+                'flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors',
+                tab === v.value
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {t.label}
-              {Boolean(t.count) && <span className="text-xs text-faint-foreground tabular-nums">{t.count}</span>}
+              {v.label}
+              {v.count !== undefined && (
+                <span className="text-xs font-normal text-muted-foreground tabular-nums">{v.count}</span>
+              )}
             </button>
-          )
-        })}
+          ))}
+        </nav>
       </div>
-      <div className="flex flex-col gap-5 px-4 pt-5 pb-10 md:px-6">
+      <div className="flex flex-col gap-5 px-4 pt-4 pb-12 md:px-6">
         {tab === 'routines' && (
           <RoutineList
             onOpen={(routineId) => navigate({ to: '/routines/$routineId', params: { routineId } })}

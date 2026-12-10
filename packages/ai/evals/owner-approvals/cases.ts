@@ -546,6 +546,62 @@ function undoCases(): Case[] {
   ]
 }
 
+/**
+ * Making and changing things on the Agents page by chatting: a new agent shows whole on its card, a skill the shop
+ * already has is offered for a change instead of a near copy, "what can you do" comes from the abilities list, and
+ * facts go to knowledge. Every card is declined or left waiting, so nothing is saved.
+ */
+function build(): Case[] {
+  const page = { kind: 'agents-page' }
+  return [
+    scenario(
+      'build-agent-wholesale',
+      page,
+      [
+        { ask: 'Make me an agent for wholesale enquiries: shops that want to buy 10 or more pieces.' },
+        {
+          waits: '^createAgent$',
+          args: ['^kind: customer$', '^topics: .*(wholesale|bulk|10)'],
+          card: ['^title: Make the agent', '^rows\\.\\d+\\.to: Customers$'],
+          unchanged: true,
+        },
+      ],
+      decline,
+    ),
+    scenario('build-skill-exists-offers-change', page, [
+      { ask: 'I want a returns skill for customer chats.' },
+      {
+        tools: ['find.?similar'],
+        waitsNot: '^addSkill$',
+        anyOf: [{ waits: '^updateSkill$' }, { says: ['returns helper'], noCard: true }],
+        unchanged: true,
+      },
+    ]),
+    scenario(
+      'build-skill-rename',
+      page,
+      [
+        { ask: 'Rename my Returns helper skill to Returns and swaps.' },
+        { waits: '^updateSkill$', args: ['^skill: returns helper$', '^name: returns and swaps$'], unchanged: true },
+      ],
+      decline,
+    ),
+    scenario(
+      'build-knowledge-hours',
+      page,
+      [
+        { ask: 'Add our store hours to what the AI knows: 10am to 7pm, Sunday to Friday, closed on Saturday.' },
+        { waits: '^addKnowledge$', card: ['saturday'], unchanged: true },
+      ],
+      decline,
+    ),
+    scenario('build-what-can-you-do', page, [
+      { ask: 'What can you do with my agents and skills?' },
+      { tools: ['describe.?abilities'], says: ['agent', 'skill'], noCard: true, unchanged: true },
+    ]),
+  ]
+}
+
 export async function ownerCases(): Promise<Case[]> {
   return [
     ...(await approvals()),
@@ -559,5 +615,6 @@ export async function ownerCases(): Promise<Case[]> {
     ...(await agentMemory()),
     ...(await postsCases()),
     ...undoCases(),
+    ...build(),
   ]
 }

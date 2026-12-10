@@ -40,12 +40,14 @@ test('product counts agree across the stat cards, tabs, table and Knowledge', as
   }).toPass({ timeout: 30_000 })
   await page.screenshot({ path: test.info().outputPath('product-counts.png') })
 
-  const knowsSection = page.getByRole('region', { name: 'What the AI knows' })
+  const productsCard = page.getByRole('region', { name: 'What it reads' }).getByRole('link', { name: /^Products/ })
   await expect(async () => {
     await page.goto('/agents?tab=knowledge')
     const sum = await summary()
-    await expect(knowsSection.getByText('Products for sale', { exact: true })).toBeVisible(quick)
-    await expect(knowsSection.getByText(label(sum.forSale), { exact: true }).first()).toBeVisible(quick)
+    await expect(productsCard).toContainText(
+      sum.forSale ? `${label(sum.forSale)} for sale` : 'None for sale yet',
+      quick,
+    )
   }).toPass({ timeout: 30_000 })
 })
 

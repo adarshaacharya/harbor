@@ -1,4 +1,16 @@
-import { type AgentRow, getAgents, getAiSettingsCached, getDb, getWorkspace, playbooks, saveAgent, sql } from '@harbor/db'
+import {
+  type AgentRow,
+  addAgentSkill,
+  attachSkill as attachSkillTo,
+  getAgents,
+  getAiSettingsCached,
+  getDb,
+  getWorkspace,
+  playbooks,
+  saveAgent,
+  skillNamed,
+  sql,
+} from '@harbor/db'
 import { agentHandOver, agentSteps, CUSTOMER_TOOL_GROUPS, type CustomerToolGroup } from '@harbor/shared'
 import { Agent } from '@mastra/core/agent'
 import type { RequestContext } from '@mastra/core/request-context'
@@ -117,11 +129,7 @@ const attachSkill = createTool({
   execute: async ({ name }, context): Promise<Change> => {
     const row = await draft(context.requestContext)
     if (!row) return NOT_BUILDING
-    const [skill] = await getDb()
-      .update(playbooks)
-      .set({ agents: sql`array_append(array_remove(${playbooks.agents}, ${row.key}), ${row.key})` })
-      .where(sql`lower(${playbooks.name}) = lower(${name})`)
-      .returning({ name: playbooks.name })
+    const skill = await attachSkillTo(getDb(), row.key, name)
     if (!skill) return { ok: false, error: `The shop has no skill named “${name}”.` }
     return { ok: true, did: 'Attached skill', value: skill.name }
   },
@@ -140,19 +148,9 @@ const createSkill = createTool({
   execute: async (input, context): Promise<Change> => {
     const row = await draft(context.requestContext)
     if (!row) return NOT_BUILDING
-    const db = getDb()
-    const [taken] = await db
-      .select({ name: playbooks.name })
-      .from(playbooks)
-      .where(sql`lower(${playbooks.name}) = lower(${input.name})`)
+    const taken = await skillNamed(getDb(), input.name)
     if (taken) return { ok: false, error: `A skill named “${taken.name}” already exists: attach it instead.` }
-    await db.insert(playbooks).values({
-      name: input.name,
-      trigger: input.when,
-      instructions: input.steps,
-      agents: [row.key],
-      source: 'ai',
-    })
+    await addAgentSkill(getDb(), row.key, input)
     return { ok: true, did: 'Wrote a new skill', value: input.name }
   },
 })

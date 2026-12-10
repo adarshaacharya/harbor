@@ -1,13 +1,16 @@
-import { useQuery } from '@tanstack/react-query'
-import { Link, useRouter } from '@tanstack/react-router'
-import { ArrowUpRight, ChevronRight } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRouter } from '@tanstack/react-router'
+import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { StatusPill, type WorkStatus } from '@/components/agents/status-pill'
+import { AskCard, CardBody } from '@/components/ask-card'
 import { Rich } from '@/components/rich-text'
 import { useAgents } from '@/features/agents/use-agents'
-import { tasksQuery } from '@/lib/api'
+import { answerTask, needsQuery, tasksQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { Answers } from './approvals'
 import type { ToolPart } from './chat-parts'
 
 /** Mastra names a hand-off to a team member `agent-team_<key>` (see agents/specialists.ts on the server). */
@@ -30,20 +33,29 @@ const statusOf = (part: ToolPart): WorkStatus => {
 
 /**
  * A task the operations agent handed to someone on its team (Marketing, Stock, Money…), as one card in the chat:
- * who took it, what it's doing, and its answer once done (the operations agent sums it up below).
+ * who took it, what it's doing, the change it waits on (answered right here), and its answer once done (the
+ * operations agent sums it up below).
  */
 export function TeamCard({ part, name }: { part: ToolPart; name: string }) {
   const { agents } = useAgents()
   const key = name.slice(TEAM_TOOL_PREFIX.length)
   const agent = agents.find((a) => teamKey(a.id) === key)
   const agentName = agent?.name ?? key.replaceAll('_', ' ')
-  // Sent to the background, it's a task on Tasks (found by its hand-off), and the card follows it there: working,
-  // needs you, done. Inline hand-offs aren't tasks, so they follow the chat's tool call.
+  // Sent to the background, it's a background task (found by its hand-off), and the card follows it: working, needs
+  // you, done. Inline hand-offs aren't, so they follow the chat's tool call.
   const { data: tasks } = useQuery(tasksQuery)
   const background = tasks?.find((t) => t.kind === 'team' && t.toolCallId === part.toolCallId)
   const taskId = background?.jobId ?? backgroundTaskOf(part)
   const ended = (part as { state?: string }).state === 'output-available'
   const status: WorkStatus = background && !ended ? background.status : statusOf(part)
+  const queryClient = useQueryClient()
+  const decide = (approved: boolean, reason?: string) =>
+    void answerTask(taskId ?? '', { approved, reason })
+      .catch(() => toast.error('That change no longer waits. Refresh the page.'))
+      .finally(() => {
+        void queryClient.invalidateQueries({ queryKey: tasksQuery.queryKey })
+        void queryClient.invalidateQueries({ queryKey: needsQuery.queryKey })
+      })
   const task =
     String((part.input as { prompt?: string } | undefined)?.prompt ?? '')
       .split('\n')
@@ -53,23 +65,29 @@ export function TeamCard({ part, name }: { part: ToolPart; name: string }) {
   const [open, setOpen] = useState(false)
   const router = useRouter()
   return (
-    <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 text-[13px]">
+    <div
+      id={`job-${part.toolCallId}`}
+      className="flex scroll-mt-4 flex-col gap-2 rounded-xl border bg-card p-3 text-[13px]"
+    >
       <div className="flex items-center gap-2">
         <AgentAvatar agentKey={agent?.id ?? key} size="sm" working={status === 'running'} />
         <span className="min-w-0 flex-1 truncate font-medium text-foreground">{agentName}</span>
         <StatusPill status={status} />
       </div>
-      {taskId && !ended && (
-        <Link
-          to="/tasks"
-          search={{ task: `job:${taskId}` }}
-          className="ms-7 flex w-fit items-center gap-1 text-xs font-medium text-foreground hover:text-primary"
+      {background?.approval && status === 'needs' && taskId ? (
+        // The change it waits on, answered here: the task carries on (or hears what to change).
+        <AskCard
+          className="ms-7"
+          risk={background.approval.risk}
+          undo={background.approval.undo}
+          title={background.approval.title}
+          from={agentName}
+          state={background.approval.blocked ? { is: 'blocked', why: background.approval.blocked } : undefined}
+          actions={<Answers onAnswer={({ approved, reason }) => decide(approved, reason)} />}
         >
-          {status === 'needs' ? 'Answer it on Tasks' : 'Working in the background · open on Tasks'}
-          <ArrowUpRight className="size-3.5" />
-        </Link>
-      )}
-      {status === 'running' ? (
+          <CardBody card={background.approval} />
+        </AskCard>
+      ) : status === 'running' ? (
         <p className="ms-7 truncate text-muted-foreground">
           <span className="shimmer [--shimmer-color:var(--foreground)]">{task || 'Working on it'}</span>
         </p>

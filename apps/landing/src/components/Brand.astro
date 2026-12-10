@@ -1,5 +1,6 @@
 ---
-// A real product's own icon in its own colours (Simple Icons, CC0).
+// A real product's own icon in its own colours: Simple Icons (CC0) as SVG, or the brand's own site icon as
+// PNG (pass the name with its extension, e.g. "khalti.png").
 interface Props {
   name: string
   label: string
@@ -7,4 +8,4 @@ interface Props {
 }
 const { name, label, size = 20 } = Astro.props
 ---
-<img class="brand" src={`/icons/brand-${name}.svg`} alt={label} width={size} height={size} loading="lazy" />
+<img class="brand" src={name.includes('.') ? `/icons/brand-${name}` : `/icons/brand-${name}.svg`} alt={label} width={size} height={size} loading="lazy" />

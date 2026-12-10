@@ -7,11 +7,11 @@ import {
   DEFAULT_CUSTOMER_TOOL_GROUPS,
   isBuiltInAgent,
 } from '@harbor/shared'
-import { eq, type SQL, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { agents, playbooks, routines, testChats } from './schema.ts'
 import { requireShopId } from './tenant.ts'
-import { aiSpendThisMonth } from './usage.ts'
+import { aiSpendThisMonth, usageAgentKey } from './usage.ts'
 
 export type AgentRow = typeof agents.$inferSelect
 
@@ -31,17 +31,8 @@ const BUILT_IN: Record<BuiltInAgentId, Pick<AgentRow, 'name' | 'icon' | 'job' | 
   },
 }
 
-/**
- * Which recorded AI calls (`ai_usage u`) are whose: the sales agent's helpers (photos, checks, memory) count as its,
- * and routines are the operations agent's work.
- */
-const BUILT_IN_COST: Record<BuiltInAgentId, SQL> = {
-  sales: sql`(u.agent in ('sales-agent', 'sales-draft', 'photo-reader', 'decisions', 'model-check') or (u.agent like 'copilot.%' and u.agent not in ('copilot.job-draft', 'copilot.setup', 'copilot.post')) or u.agent like 'quality.%')`,
-  // Drafting an routine from the owner's words is owner-side work too.
-  assistant: sql`u.agent in ('shop-assistant', 'routine-agent', 'copilot.job-draft', 'copilot.setup', 'copilot.post')`,
-}
-/** Calls made as an agent the owner made are recorded as "agent.<key>" (see the AI usage exporter). */
-export const agentCost = (key: AgentId) => (isBuiltInAgent(key) ? BUILT_IN_COST[key] : sql`u.agent = ${`agent.${key}`}`)
+/** The AI calls that are this agent's: see `usageAgentKey`. */
+export const agentCost = (key: AgentId) => sql`(${usageAgentKey}) = ${key}`
 
 /** The shop's agents, built-in ones first, making any that are missing. */
 export async function getAgents(db: Db): Promise<AgentRow[]> {

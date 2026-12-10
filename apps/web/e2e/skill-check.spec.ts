@@ -67,7 +67,7 @@ async function openSkill(page: Page, broke: boolean) {
 
 test('a skill edit that breaks a test waits for the owner; Keep editing saves nothing', async ({ page }) => {
   const { dialog, calls } = await openSkill(page, true)
-  await expect(dialog.getByText('Checked with 2 tests before saving')).toBeVisible()
+  await expect(dialog.getByText('Runs 2 tests first', { exact: false })).toBeVisible()
   await dialog.getByRole('button', { name: 'Save without checking' }).scrollIntoViewIfNeeded()
   await dialog.screenshot({ path: test.info().outputPath('skill-check-form.png') })
   await dialog.getByRole('button', { name: /^Save as v\d+$/ }).click()

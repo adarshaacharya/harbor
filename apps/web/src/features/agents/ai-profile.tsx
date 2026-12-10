@@ -15,14 +15,14 @@ import {
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, Store } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { StepsEditor } from '@/components/agents/steps-editor'
 import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Dialog } from '@/components/ui/dialog'
+import { FormDialogBody, FormDialogContent, FormDialogFooter, FormDialogHeader } from '@/components/ui/form-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
 import { aiSettingsQuery, paymentSettingsQuery, updateAiSettings, workspaceQuery } from '@/lib/api'
@@ -307,22 +307,36 @@ function PersonalityForm({ settings, agent }: { settings: AiSettings; agent: Age
 const TYPED = BUSINESS.filter((f) => f.key !== 'payments')
 const basicsForm = z.object(Object.fromEntries(TYPED.map((f) => [f.key, z.string().max(f.long ? 2000 : 500)])))
 
-/**
- * What customers ask before they buy, as one folded card on the Knowledge tab. Payment methods and the delivery
- * charge are shown from where they're set up (Payments, Shop), so they're never typed twice.
- */
-export function ShopBasics() {
-  const { data } = useQuery(aiSettingsQuery)
-  if (!data) return <Skeleton className="h-14 max-w-5xl rounded-[12px]" />
-  return <ShopBasicsForm settings={data} />
+/** How many of the shop basics the owner has filled in, of how many. */
+export function basicsFilled(settings: AiSettings) {
+  return { filled: TYPED.filter((f) => settings.business[f.key]?.trim()).length, of: TYPED.length }
 }
 
-function ShopBasicsForm({ settings }: { settings: AiSettings }) {
+/**
+ * What customers ask before they buy, edited from the Knowledge tab's Shop basics card. Payment methods and the
+ * delivery charge are shown from where they're set up (Payments, Shop), so they're never typed twice.
+ */
+export function ShopBasicsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { data } = useQuery(aiSettingsQuery)
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <FormDialogContent>
+        <FormDialogHeader title="Shop basics" description="What customers ask before they buy." />
+        {data ? (
+          <ShopBasicsForm settings={data} onDone={() => onOpenChange(false)} />
+        ) : (
+          <Skeleton className="mx-6 mb-6 h-80" />
+        )}
+      </FormDialogContent>
+    </Dialog>
+  )
+}
+
+function ShopBasicsForm({ settings, onDone }: { settings: AiSettings; onDone: () => void }) {
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Workspace')
   const { data: workspace } = useQuery(workspaceQuery)
   const { data: payments } = useQuery(paymentSettingsQuery)
-  const [open, setOpen] = useState(false)
   const saved = Object.fromEntries(TYPED.map((f) => [f.key, settings.business[f.key] ?? '']))
   const save = useMutation({
     mutationFn: (draft: Record<string, string>) => {
@@ -334,16 +348,14 @@ function ShopBasicsForm({ settings }: { settings: AiSettings }) {
     onSuccess: (next) => {
       queryClient.setQueryData(aiSettingsQuery.queryKey, next)
       toast.success('Shop basics saved')
+      onDone()
     },
     onError: (err) => toast.error(err.message),
   })
   const form = useAppForm({
     defaultValues: saved,
     validators: { onChange: basicsForm },
-    onSubmit: async ({ value }) => {
-      await save.mutateAsync(value as Record<string, string>)
-      form.reset(value)
-    },
+    onSubmit: ({ value }) => save.mutateAsync(value as Record<string, string>),
   })
   const draft = useStore(form.store, (s) => s.values)
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
@@ -356,81 +368,68 @@ function ShopBasicsForm({ settings }: { settings: AiSettings }) {
   const online = (payments?.providers ?? []).filter((p) => p.enabled).map((p) => p.provider)
   const paymentText = [...methods, ...(online.length ? [`online (${online.join(', ')})`] : [])].join(' · ')
   const fee = workspace?.deliveryFee ? formatMoney(workspace.deliveryFee, currency) : null
-  const filled = TYPED.filter((f) => settings.business[f.key]?.trim()).length
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="group/basics max-w-5xl rounded-[12px] border">
-      <CollapsibleTrigger className="flex w-full items-center gap-3 rounded-[12px] p-3.5 text-start hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-muted text-muted-foreground">
-          <Store className="size-4" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="font-medium text-foreground">Shop basics</span>
-          <span className="truncate text-xs text-muted-foreground">
-            Delivery, returns, location and contact · {filled} of {TYPED.length} filled in
-          </span>
-        </span>
-        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]/basics:rotate-180" />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="CollapsibleContent">
-        <form.AppForm>
-          <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-4 border-t p-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              {TYPED.map((f) => (
-                <form.AppField key={f.key} name={f.key}>
-                  {(field) =>
-                    f.long ? (
-                      <field.TextareaField
-                        label={f.label}
-                        className="sm:col-span-2"
-                        rows={2}
-                        maxLength={2000}
-                        placeholder={examples[f.key]}
-                        disabled={!canEdit}
-                        description={
-                          f.key === 'delivery'
-                            ? fee
-                              ? `The usual charge, ${fee}, comes from Shop settings.`
-                              : 'Set the usual delivery charge in Shop settings.'
-                            : undefined
-                        }
-                      />
-                    ) : (
-                      <field.TextField
-                        label={f.label}
-                        maxLength={500}
-                        placeholder={examples[f.key]}
-                        disabled={!canEdit}
-                      />
-                    )
-                  }
-                </form.AppField>
-              ))}
-            </div>
-            <div className="flex items-start justify-between gap-3 rounded-[10px] bg-muted/40 px-3.5 py-3">
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="font-medium text-foreground">Payment</span>
-                <span className="text-muted-foreground">
-                  {paymentText ||
-                    settings.business.payments ||
-                    'Not set up yet, so the AI says a teammate will share payment details.'}
-                </span>
+    <form.AppForm>
+      <form onSubmit={submitWith(form)} noValidate className="flex min-h-0 flex-1 flex-col">
+        <FormDialogBody>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {TYPED.map((f) => (
+              <form.AppField key={f.key} name={f.key}>
+                {(field) =>
+                  f.long ? (
+                    <field.TextareaField
+                      label={f.label}
+                      className="sm:col-span-2"
+                      rows={2}
+                      maxLength={2000}
+                      placeholder={examples[f.key]}
+                      disabled={!canEdit}
+                      description={
+                        f.key === 'delivery'
+                          ? fee
+                            ? `The usual charge, ${fee}, comes from Shop settings.`
+                            : 'Set the usual delivery charge in Shop settings.'
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <field.TextField
+                      label={f.label}
+                      maxLength={500}
+                      placeholder={examples[f.key]}
+                      disabled={!canEdit}
+                    />
+                  )
+                }
+              </form.AppField>
+            ))}
+          </div>
+          <div className="flex items-start justify-between gap-3 rounded-[10px] bg-muted/40 px-3.5 py-3">
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-medium text-foreground">Payment</span>
+              <span className="text-muted-foreground">
+                {paymentText ||
+                  settings.business.payments ||
+                  'Not set up yet, so the AI says a teammate will share payment details.'}
               </span>
-              <Link to="/settings/payments" className="shrink-0 text-xs font-medium text-primary hover:underline">
-                Edit in Payments
-              </Link>
-            </div>
-            {canEdit && (
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="ghost" disabled={!dirty} onClick={() => form.reset()}>
-                  Discard
-                </Button>
-                <form.SubmitButton disabled={!dirty}>Save</form.SubmitButton>
-              </div>
-            )}
-          </form>
-        </form.AppForm>
-      </CollapsibleContent>
-    </Collapsible>
+            </span>
+            <Link to="/settings/payments" className="shrink-0 text-xs font-medium text-primary hover:underline">
+              Edit in Payments
+            </Link>
+          </div>
+        </FormDialogBody>
+        <FormDialogFooter>
+          <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+            Cancel
+          </Button>
+          {canEdit && (
+            <form.SubmitButton size="sm" disabled={!dirty}>
+              Save
+            </form.SubmitButton>
+          )}
+        </FormDialogFooter>
+      </form>
+    </form.AppForm>
   )
 }

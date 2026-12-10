@@ -3,10 +3,11 @@ import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Link2, Pencil, Plus, Unlink, Workflow } from 'lucide-react'
+import { Link2, Pencil, Plus, Unlink, Workflow, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { submitWith, useAppForm } from '@/components/form'
 import {
   AlertDialog,
@@ -20,7 +21,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -29,6 +29,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { FormDialogBody, FormDialogContent, FormDialogFooter, FormDialogHeader } from '@/components/ui/form-dialog'
+import { Input } from '@/components/ui/input'
+import { MultiSelect } from '@/components/ui/multi-select'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
@@ -42,7 +45,7 @@ import { endsText, today } from '../components/ends'
 import { LearnedTag, useLearned } from '../components/learned-tag'
 import { useCheckedSkillSave } from './checked-save'
 import { type DraftCheck, fromDraft, SkillChecks, toDraft } from './checks'
-import { SkillExtras, type SkillExtrasValue } from './extras'
+import { type SkillExtrasValue, SkillHandOver, SkillTone, SkillUses } from './extras'
 import { SkillHistory } from './history'
 import { BrokenTests } from './test-check'
 
@@ -416,7 +419,7 @@ export function PlaybookDialog({
 }) {
   return (
     <Dialog open={value !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-4xl sm:p-8">
+      <FormDialogContent>
         {value !== null && (
           <PlaybookForm
             key={typeof value === 'string' ? 'new' : 'id' in value ? value.id : value.name}
@@ -425,7 +428,7 @@ export function PlaybookDialog({
             onDone={onClose}
           />
         )}
-      </DialogContent>
+      </FormDialogContent>
     </Dialog>
   )
 }
@@ -436,6 +439,15 @@ function costOf(tests: number, all: number, allCost: number | null | undefined) 
   const usd = (allCost * tests) / all
   return usd < 0.01 ? 'under $0.01' : `about $${usd.toFixed(2)}`
 }
+
+/** A skill's optional parts: hidden until filled or added, so a new skill is three fields. */
+const EXTRAS = {
+  checks: { title: 'Before it acts', add: 'Check first' },
+  uses: { title: 'Knowledge it reads', add: 'Knowledge' },
+  handOver: { title: 'Hand over when', add: 'Hand over' },
+  tone: { title: 'Tone', add: 'Tone' },
+} as const
+type ExtraKey = keyof typeof EXTRAS
 
 // The server's rules; enabled is kept as it is.
 const playbookForm = playbookBody.pick({ name: true, trigger: true, instructions: true }).extend({ endsOn: z.string() })
@@ -465,6 +477,8 @@ export function PlaybookForm({
     tone: existing?.tone ?? '',
   }
   const [extras, setExtras] = useState<SkillExtrasValue>(savedExtras)
+  // Optional parts show once they hold something or the owner adds them.
+  const [opened, setOpened] = useState<Set<ExtraKey>>(new Set())
   const skipCheck = useRef(false)
   // Opened from one agent's page: the other agents this skill reaches.
   const shared = agent && existing ? existing.agents.filter((a) => a !== agent) : []
@@ -520,91 +534,184 @@ export function PlaybookForm({
     },
   })
   const words = useStore(form.store, (s) => s.values)
-  const formDirty = useStore(form.store, (s) => s.isDirty)
+  // Compared by value: the Do editor tidies its text on load, which TanStack would count as an edit.
   const dirty =
     !existing ||
-    formDirty ||
-    extrasChanged ||
+    reworded(words) ||
+    words.endsOn !== (existing.endsOn ?? '') ||
     agents.join() !== existing.agents.join() ||
     JSON.stringify(fromDraft(checks)) !== JSON.stringify(existing.checks)
   const checking = enabled && tests.length > 0
+  const filled: Record<ExtraKey, boolean> = {
+    checks: checks.length > 0,
+    uses: extras.uses.length > 0,
+    handOver: extras.handOver.length > 0,
+    tone: extras.tone.length > 0,
+  }
+  const shown = (k: ExtraKey) => filled[k] || opened.has(k)
+  // Checked before the sales agent's actions, so only offered when it uses the skill.
+  const extraKeys = (Object.keys(EXTRAS) as ExtraKey[]).filter((k) => k !== 'checks' || agents.includes('sales'))
+  const clearExtra = (k: ExtraKey) => {
+    if (k === 'checks') setChecks([])
+    else setExtras((e) => ({ ...e, [k]: k === 'tone' ? '' : [] }))
+    setOpened((s) => {
+      const next = new Set(s)
+      next.delete(k)
+      return next
+    })
+  }
   const cost = costOf(tests.length, allTests.length, testRuns?.costUsd)
 
-  if (broke)
-    return <BrokenTests run={broke.run} saving={save.isPending} onSave={saveAnyway} onBack={back} page={page} />
+  if (broke) {
+    const tests = <BrokenTests run={broke.run} saving={save.isPending} onSave={saveAnyway} onBack={back} page={page} />
+    return page ? tests : <div className="overflow-y-auto p-5 sm:p-6">{tests}</div>
+  }
+  const Body = page ? 'div' : FormDialogBody
+  const Footer = page ? 'div' : FormDialogFooter
   return (
     <form.AppForm>
-      <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-5">
+      <form
+        onSubmit={submitWith(form)}
+        onKeyDown={(e) => {
+          // ⌘Enter saves from anywhere in the form, as in Linear.
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault()
+            void form.handleSubmit()
+          }
+        }}
+        noValidate
+        className={cn('flex flex-col', page ? 'gap-5' : 'min-h-0 flex-1')}
+      >
         {!page && (
-          <DialogHeader>
-            <DialogTitle>{existing ? 'Edit skill' : 'New skill'}</DialogTitle>
-            <DialogDescription>
-              {shared.length
+          <FormDialogHeader
+            title={existing ? 'Edit skill' : 'New skill'}
+            description={
+              shared.length
                 ? `Also used by ${shared.map(nameOf).join(' and ')}. Changes apply there too.`
-                : 'Write it like you would brief a new shop assistant.'}
-            </DialogDescription>
-          </DialogHeader>
+                : 'What the AI does in one situation, written like you’d brief a new shop assistant.'
+            }
+          />
         )}
-        <form.AppField name="name">
-          {(field) => <field.TextField label="Name" maxLength={80} placeholder="e.g. Wholesale enquiry" />}
-        </form.AppField>
-        <form.AppField name="trigger">
-          {(field) => (
-            <field.TextareaField
-              label="When"
-              className="[&_textarea]:min-h-20"
-              maxLength={500}
-              placeholder="The customer asks about wholesale or ordering more than 10 pieces."
-            />
-          )}
-        </form.AppField>
-        <form.AppField name="instructions">
-          {(field) => (
-            <field.MarkdownField
-              label="Do"
-              minRows={12}
-              placeholder="Ask quantity and deadline, add the label wholesale, assign to Ram, and tell them prices come today."
-              description="The AI can label the chat, assign it to a teammate by name, leave a team note or @mention someone, plan a follow-up, send a payment link, or hand over to a person."
-            />
-          )}
-        </form.AppField>
-        <form.AppField name="endsOn">
-          {(field) => (
-            <field.TextField
-              label="Until"
-              type="date"
-              min={today()}
-              className="[&_input]:w-44"
-              description="Optional. The AI stops using it after this day."
-            />
-          )}
-        </form.AppField>
-        <fieldset className="grid gap-2 sm:grid-cols-2">
-          <legend className="col-span-full pb-1.5 text-sm font-medium text-foreground">Used by</legend>
-          {allAgents.map(({ id: a }) => (
-            <div key={a} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                id={`skill-agent-${a}`}
-                checked={agents.includes(a)}
-                onCheckedChange={(on) => setAgents((list) => (on ? [...list, a] : list.filter((x) => x !== a)))}
+        <Body className="flex flex-col gap-5">
+          <form.AppField name="name">
+            {(field) => <field.TextField label="Name" maxLength={80} placeholder="e.g. Wholesale enquiry" />}
+          </form.AppField>
+          <form.AppField name="trigger">
+            {(field) => (
+              <field.TextareaField
+                label="When"
+                className="[&_textarea]:min-h-16"
+                maxLength={500}
+                placeholder="The customer asks about wholesale or ordering more than 10 pieces."
               />
-              <label htmlFor={`skill-agent-${a}`}>{nameOf(a)}</label>
+            )}
+          </form.AppField>
+          <form.AppField name="instructions">
+            {(field) => (
+              <field.MarkdownField
+                label="Do"
+                minRows={page ? 7 : 10}
+                placeholder="Ask quantity and deadline, add the label wholesale, assign to Ram, and tell them prices come today."
+                description="It can label the chat, assign a teammate, leave a note, plan a follow-up, send a payment link or hand over."
+              />
+            )}
+          </form.AppField>
+          {extraKeys
+            .filter((k) => shown(k))
+            .map((k) => (
+              <section
+                key={k}
+                aria-label={EXTRAS[k].title}
+                className="flex flex-col gap-2.5 rounded-[10px] border p-3.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-[13px] font-medium text-foreground">{EXTRAS[k].title}</h3>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    className="size-6 text-muted-foreground"
+                    aria-label={`Remove ${EXTRAS[k].title}`}
+                    onClick={() => clearExtra(k)}
+                  >
+                    <X />
+                  </Button>
+                </div>
+                {k === 'checks' && <SkillChecks value={checks} onChange={setChecks} skill={words} />}
+                {k === 'uses' && <SkillUses value={extras} onChange={setExtras} />}
+                {k === 'handOver' && <SkillHandOver value={extras} onChange={setExtras} />}
+                {k === 'tone' && <SkillTone value={extras} onChange={setExtras} />}
+              </section>
+            ))}
+          {extraKeys.some((k) => !shown(k)) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {extraKeys
+                .filter((k) => !shown(k))
+                .map((k) => (
+                  <Button
+                    key={k}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full text-muted-foreground"
+                    onClick={() => setOpened((s) => new Set(s).add(k))}
+                  >
+                    <Plus data-icon="inline-start" />
+                    {EXTRAS[k].add}
+                  </Button>
+                ))}
             </div>
-          ))}
-        </fieldset>
-        {/* Checked before the sales agent's actions, so only offered when it uses the skill. */}
-        {agents.includes('sales') && <SkillChecks value={checks} onChange={setChecks} skill={words} />}
-        <SkillExtras value={extras} onChange={setExtras} />
-        {existing && !page && <SkillHistory playbookId={existing.id} canEdit onRestored={onDone} />}
-        <form.FormError error={save.error ?? check.error} />
-        {checking && reworded(words) && (
-          <p className="text-xs text-muted-foreground">
-            {check.isPending
-              ? `Checking with ${tests.length} ${tests.length === 1 ? 'test' : 'tests'}…`
-              : `Checked with ${tests.length} ${tests.length === 1 ? 'test' : 'tests'} before saving${cost ? ` (${cost})` : ''}.`}
-          </p>
-        )}
-        <div className={cn('flex flex-wrap justify-end gap-2', !page && 'max-sm:flex-col-reverse')}>
+          )}
+          {/* Who uses it and until when: a row of properties, as in Linear. */}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="shrink-0 text-muted-foreground">Used by</span>
+              <MultiSelect
+                label="Used by"
+                options={allAgents.map((a) => ({
+                  value: a.id,
+                  label: nameOf(a.id),
+                  icon: <AgentAvatar agentKey={a.id} icon={a.icon} size="sm" />,
+                }))}
+                value={agents}
+                onChange={setAgents}
+                placeholder="No agent yet"
+                search="Search agents"
+                empty="No agent with that name"
+                className="min-w-40"
+              />
+            </div>
+            <form.Field name="endsOn">
+              {(field) => (
+                <div className="flex items-center gap-2">
+                  <label htmlFor="skill-until" className="shrink-0 text-muted-foreground">
+                    Until
+                  </label>
+                  <Input
+                    id="skill-until"
+                    type="date"
+                    min={today()}
+                    value={field.state.value}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                    className="h-8 w-36 text-[13px] data-[empty=true]:text-muted-foreground"
+                    data-empty={!field.state.value}
+                  />
+                  {!field.state.value && <span className="text-xs text-muted-foreground">Always on</span>}
+                </div>
+              )}
+            </form.Field>
+          </div>
+          {existing && !page && <SkillHistory playbookId={existing.id} canEdit onRestored={onDone} />}
+          <form.FormError error={save.error ?? check.error} />
+        </Body>
+        <Footer className={cn(page && 'flex flex-wrap items-center justify-end gap-2 border-t pt-4')}>
+          {checking && reworded(words) && (
+            <p className="me-auto text-xs text-muted-foreground">
+              {check.isPending
+                ? `Checking with ${tests.length} ${tests.length === 1 ? 'test' : 'tests'}…`
+                : `Runs ${tests.length} ${tests.length === 1 ? 'test' : 'tests'} first${cost ? ` (${cost})` : ''}`}
+            </p>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -635,7 +742,7 @@ export function PlaybookForm({
           <form.SubmitButton disabled={page && !dirty}>
             {!existing ? 'Add skill' : page && reworded(words) ? `Save as v${existing.version + 1}` : 'Save'}
           </form.SubmitButton>
-        </div>
+        </Footer>
       </form>
     </form.AppForm>
   )

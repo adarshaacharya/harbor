@@ -30,6 +30,9 @@ export const panelOf = (tab: AgentTab | undefined): AgentPanel | undefined =>
 /** The Agents page: the agents, the skills and knowledge they share, and the artifacts made from skills. */
 export const AGENTS_PAGE_TABS = ['agents', 'skills', 'knowledge', 'artifacts'] as const
 export type AgentsPageTab = (typeof AGENTS_PAGE_TABS)[number]
+/** What the header's New menu makes, each in its own dialog (`?new=`). */
+export const NEW_THINGS = ['agent', 'skill', 'artifact', 'knowledge', 'agent-file', 'skill-file'] as const
+export type NewThing = (typeof NEW_THINGS)[number]
 /** Tabs that moved: Library to Agents, Test and Discovery to Review. */
 export const OLD_AGENTS_TABS = ['library', 'test', 'discovery'] as const
 

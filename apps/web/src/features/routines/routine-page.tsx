@@ -1,6 +1,7 @@
 import {
   describeTrigger,
   formatMoney,
+  plainText,
   ROUTINE_CHANNEL_WORDS,
   ROUTINE_EVERY_HOURS,
   ROUTINE_MAX_TRIGGERS,
@@ -106,11 +107,12 @@ export const when = (iso: string) => {
 
 /** The first line of a report as plain text, for the run list; a skip says who it was about and why. */
 export const preview = (run: RoutineRunItem) =>
-  (run.status === 'skipped' && run.report && run.error ? `${run.report}: ${run.error}` : run.report || run.error || '')
+  plainText(
+    run.status === 'skipped' && run.report && run.error ? `${run.report}: ${run.error}` : run.report || run.error || '',
+  )
     .split('\n')
     .find((l) => l.trim())
-    ?.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[*#>`_-]+/g, ' ')
+    ?.replace(/^· /, '')
     .trim() ?? ''
 
 /**
@@ -407,9 +409,11 @@ const TOOLSET_SHORT: Record<RoutineToolset, string> = {
 
 /** Run history, newest first and paged on the server; each run opens on its own page. */
 function Runs({ routine }: { routine: RoutineItem }) {
-  const { data, isPending, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery(
-    routineRunsQuery(routine.id),
-  )
+  const { data, isPending, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+    ...routineRunsQuery(routine.id),
+    // A run in progress shows how it ends without a reload.
+    refetchInterval: (q) => (q.state.data?.pages[0]?.some((r) => r.status === 'running') ? 5000 : false),
+  })
   const runs = data?.pages.flat() ?? []
 
   return (
@@ -453,19 +457,28 @@ function Runs({ routine }: { routine: RoutineItem }) {
   )
 }
 
-/** One run in the history: its status, how it started, the first line of its report, and when. */
+/**
+ * One run in the history: its status, how it started, the first line of its report, and when. One that left
+ * something for the owner says "Needs you" until it's opened.
+ */
 function RunRow({ routineId, run: r }: { routineId: string; run: RoutineRunItem }) {
   const status = shownStatus(r)
   const bad = wentWrong(status)
+  const needs = !bad && r.outcome === 'needs_you' && !r.seen
   return (
     <Link
       to="/routines/$routineId/runs/$runId"
       params={{ routineId, runId: r.id }}
       className="flex w-full items-center gap-3 px-4 py-2.5 text-start transition-colors hover:bg-accent/60"
     >
-      <span className={cn('size-1.5 shrink-0 rounded-full', RUN_DOT[status])} />
-      <span className={cn('w-20 shrink-0 text-xs font-medium', bad ? 'text-destructive' : 'text-foreground')}>
-        {RUN_STATUS[status].label}
+      <span className={cn('size-1.5 shrink-0 rounded-full', needs ? 'bg-primary' : RUN_DOT[status])} />
+      <span
+        className={cn(
+          'w-20 shrink-0 text-xs font-medium',
+          bad ? 'text-destructive' : needs ? 'text-primary' : 'text-foreground',
+        )}
+      >
+        {needs ? 'Needs you' : RUN_STATUS[status].label}
       </span>
       <span className="hidden w-24 shrink-0 text-xs text-muted-foreground sm:block">{SOURCE[r.source]}</span>
       <span className={cn('min-w-0 flex-1 truncate text-xs', bad ? 'text-destructive' : 'text-muted-foreground')}>

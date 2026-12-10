@@ -989,7 +989,7 @@ const teamAnswer = (t: BackgroundTask) => String((t.result as { text?: string } 
 
 /**
  * The change a paused background task waits on: a specialist's change pauses its hand-off, and Mastra keeps the
- * change (its tool and input) on the task, so the owner gets its card on Tasks.
+ * change (its tool and input) on the task, so the owner gets its card in the chat that handed it off.
  */
 /** The shop's background job paused on this tool call, if one is (its id, for resuming it). */
 async function jobWaitingOn(toolCallId: string) {
@@ -1021,7 +1021,7 @@ async function waitingChange(t: BackgroundTask) {
 /** Longer than any routine run takes: one still "running" after this was cut off. */
 const ROUTINE_RUN_STALE_MS = 3 * 60 * 60_000
 
-/** A job's state on the Tasks page. */
+/** A job's state, for the chat list's marks and its card. */
 const jobStatus = (status: AssistantJob['status']): TaskStatus =>
   status === 'pending' || status === 'running'
     ? 'running'
@@ -1032,8 +1032,9 @@ const jobStatus = (status: AssistantJob['status']): TaskStatus =>
         : 'stopped'
 
 /**
- * The Tasks page: the background jobs this teammate handed off in any of their chats with the shop's agents, and the
- * shop's routine runs, from the last week (plus anything still running or waiting on the owner).
+ * The background jobs this teammate handed off in any of their chats with the shop's agents (marked in the chat list,
+ * carded in their chat), and the shop's routine runs, from the last week (plus anything still running or waiting
+ * on the owner).
  */
 export async function teammateTasks(userId: string): Promise<TaskItem[]> {
   const db = getDb()
@@ -1138,7 +1139,7 @@ export async function teammateTasks(userId: string): Promise<TaskItem[]> {
 }
 
 /**
- * The owner's answer to a change a background task waits on (a specialist's, paused on Tasks): Mastra resumes that
+ * The owner's answer to a change a background task waits on (a specialist's, paused in its chat): Mastra resumes that
  * task with it, and the specialist carries on (the change runs) or hears what to change. Only this teammate's own
  * tasks, and only while one waits. False when there is nothing to answer.
  */
@@ -1171,11 +1172,11 @@ export function assistantJobEvents(who: ChatOf, signal: AbortSignal) {
   return manager.stream({ ...thread, abortSignal: signal })
 }
 
-/** What the Tasks page hears while open: a step one of this teammate's running jobs took, or that something changed. */
+/** What the chat list hears while open: a step one of this teammate's running jobs took, or that something changed. */
 export type TaskEvent = { type: 'step'; toolCallId: string; tool: string } | { type: 'change' }
 
 /**
- * Live events for this teammate's Tasks page, from every agent they chat with: each step their own running jobs take
+ * Live events for this teammate's chat list, from every agent they chat with: each step their own running jobs take
  * (the tool it called), and a `change` whenever any task starts, waits, ends or is stopped, so the list refreshes at
  * once instead of on its next poll. Other teammates' jobs send changes only, never their steps.
  */
@@ -1462,7 +1463,10 @@ export const agentNote = {
   decide: async (agentKey: string, id: string, keep: boolean) =>
     decidePendingMemory(await boundMemory(), agentKey, id, keep),
 }
+export { orderActions } from './actions/orders.ts'
+export { assistantToolNames } from './agents/shop-assistant.ts'
 export { answerFromChat, artifactStepMessage, choicesAsText } from './artifacts/chat.ts'
+export { draftNewArtifact, skillWords } from './artifacts/create.ts'
 export { type ArtifactDraft, draftArtifact } from './artifacts/draft.ts'
 export {
   ArtifactProblem,
@@ -1473,6 +1477,7 @@ export {
   startArtifact,
 } from './artifacts/engine.ts'
 export { ARTIFACT_TEMPLATES } from './artifacts/templates.ts'
+export { type ChangeTool, isChangeTool } from './change-tool.ts'
 export { setTrendsModel } from './trends/agents.ts'
 export { pageText, type SearchBackend, setSearchBackend } from './trends/search.ts'
 export { answerMarketPlan, startMarketReport } from './trends/start.ts'

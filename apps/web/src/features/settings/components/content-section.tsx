@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils'
 type ContentSectionProps = {
   /** Left out where the page already names it, e.g. a tab. */
   title?: string
-  desc: string
+  /** Left out where the page explains itself. */
+  desc?: string
   children: React.ReactNode
   /** Right side of the heading row, e.g. a primary action. */
   action?: React.ReactNode
@@ -31,7 +32,7 @@ export function ContentSection({ title, desc, children, action, back }: ContentS
           {title && (
             <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground md:text-[17px]">{title}</h2>
           )}
-          <p className="text-pretty text-muted-foreground">{desc}</p>
+          {desc && <p className="text-pretty text-muted-foreground">{desc}</p>}
         </div>
         {action}
       </div>

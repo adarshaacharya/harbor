@@ -1,6 +1,6 @@
-import { type Db, knowledgeSources } from '@harbor/db'
+import { type Db, knowledgeSources, saveKnowledge } from '@harbor/db'
 import type { ShopSiteRead } from '@harbor/shared'
-import { SourceError, saveKnowledge } from './knowledge-files.ts'
+import { SourceError } from './knowledge-files.ts'
 import { fetchHtml, fetchPage } from './web-pages.ts'
 
 /** Pages read from a shop's site at setup, at most: the home page and the ones that look useful. */

@@ -99,17 +99,18 @@ test('an agent is described, then built by chatting', async ({ page }) => {
   await page.goto('/agents')
   await page.getByRole('button', { name: 'New' }).click()
   await page.getByRole('menuitem', { name: 'Agent', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'What should this agent do?' })).toBeVisible()
-  await page.getByRole('button', { name: /^Returns/ }).click()
-  await expect(page.getByLabel('Describe the agent')).toHaveValue(/Handle returns and exchanges/)
-  await page.getByRole('button', { name: 'Start building' }).click()
+  // In the New agent dialog, a template fills the form and Build with AI takes it from there.
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('radio', { name: /^Returns/ }).click()
+  await expect(dialog.getByLabel('What it does')).toHaveValue('Handles returns and exchanges')
+  await dialog.getByRole('button', { name: 'Build with AI' }).click()
 
   await expect(page).toHaveURL(/\/agents\/[^/]+\/build/)
   const chat = page.getByRole('region', { name: 'Agent Architect' })
   await expect(chat.getByText('Turned on tools:')).toBeVisible()
   await expect(chat.getByText('Look up orders, Returns')).toBeVisible()
   await expect(chat.getByText(/Returns helper is ready as a draft/)).toBeVisible()
-  expect(asked).toMatch(/Handle returns and exchanges/)
+  expect(asked).toMatch(/Handles returns and exchanges/)
   // The Reviewer's second look, and a suggested skill the owner adds.
   await expect(chat.getByText('Step 3 and the return skill disagree on store credit.')).toBeVisible()
   await chat.getByRole('button', { name: 'Add' }).click()

@@ -6,7 +6,6 @@ import { Check } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { StepsEditor } from '@/components/agents/steps-editor'
-import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
@@ -22,66 +21,55 @@ import { cn } from '@/lib/utils'
 type View = 'searches' | 'rules' | 'not-found'
 
 /**
- * Discovery (Manifest's): how the AI finds products for customers. Every product search with its must-haves, how
- * many products were left at each step, what it showed and why, and whether an order followed; the shop's picking
+ * Product search (Manifest's Discovery), on Results once customers have searched: every search with its must-haves,
+ * how many products were left at each step, what it showed and why, and whether an order followed; the shop's picking
  * rules in plain words; and what customers wanted that nothing fit.
  */
-export function SearchTab() {
+export function ProductSearch() {
   const [view, setView] = useState<View>('searches')
   const { data: stats } = useQuery(discoveryStatsQuery)
   const { data: misses = [] } = useQuery(discoveryMissesQuery)
   const { data: rules } = useQuery(pickingRulesQuery)
-  const strip: Stat[] = stats
-    ? [
-        { label: 'Product searches, 7 days', value: stats.searches, hint: `in ${stats.chats} chats` },
-        {
-          label: 'Found a fit',
-          value: stats.searches ? `${Math.round((100 * stats.found) / stats.searches)}%` : '–',
-          aside: stats.searches ? `${stats.found} of ${stats.searches}` : undefined,
-          hint: stats.searches - stats.found ? `${stats.searches - stats.found} found nothing` : undefined,
-        },
-        {
-          label: 'Ordered after',
-          value: stats.ordered,
-          aside: 'orders',
-          hint: stats.ordered ? formatMoney(stats.orderedTotal, stats.currency) : undefined,
-        },
-        { label: 'Shown but didn’t fit', value: 0, hint: 'Checked in every search' },
-      ]
-    : []
+  if (!stats || !(stats.searches || misses.length || rules?.rules.length)) return null
   const views: { id: View; label: string; count?: number }[] = [
     { id: 'searches', label: 'Searches' },
     { id: 'rules', label: 'How it picks', count: rules?.rules.length },
     { id: 'not-found', label: 'Not found', count: misses.length },
   ]
+  const summary = [
+    `${stats.searches.toLocaleString('en')} searches`,
+    stats.searches ? `${Math.round((100 * stats.found) / stats.searches)}% found a fit` : '',
+    stats.ordered ? `${stats.ordered} ordered, ${formatMoney(stats.orderedTotal, stats.currency)}` : '',
+  ].filter(Boolean)
   return (
-    <div className="flex min-h-0 flex-col pb-12">
-      {stats ? (
-        <StatStrip stats={strip} className="mx-0 mt-0 rounded-none border-x-0 border-t-0 md:mx-0" />
-      ) : (
-        <Skeleton className="mx-4 my-3 h-20 rounded-[10px] md:mx-6" />
-      )}
-      <nav aria-label="Discovery" className="flex gap-1 px-4 pt-4 md:px-6">
-        {views.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            aria-pressed={view === v.id}
-            onClick={() => setView(v.id)}
-            className={cn(
-              'rounded-md px-2.5 py-1 font-medium transition-colors',
-              view === v.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {v.label}
-            {!!v.count && <span className="ms-1.5 text-xs font-normal text-muted-foreground">{v.count}</span>}
-          </button>
-        ))}
-      </nav>
+    <section aria-labelledby="product-search" className="flex flex-col">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 md:px-6">
+        <h2 id="product-search" className="font-semibold text-foreground">
+          Product search
+        </h2>
+        <span className="text-xs text-muted-foreground tabular-nums">{summary.join(' · ')}</span>
+        <nav aria-label="Product search" className="ms-auto flex gap-1">
+          {views.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              aria-pressed={view === v.id}
+              onClick={() => setView(v.id)}
+              className={cn(
+                'rounded-md px-2 py-0.5 text-xs font-medium transition-colors',
+                view === v.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {v.label}
+              {!!v.count && <span className="ms-1.5 font-normal text-muted-foreground">{v.count}</span>}
+            </button>
+          ))}
+        </nav>
+      </div>
       {view === 'searches' && <Searches />}
       {view === 'rules' && <PickingRules />}
       {view === 'not-found' && <NotFound />}
-    </div>
+    </section>
   )
 }
 
@@ -89,12 +77,7 @@ function Searches() {
   const { data, isPending } = useQuery(discoverySearchesQuery)
   const [open, setOpen] = useState<string | null>(null)
   if (isPending || !data) return <Skeleton className="mx-4 mt-4 h-72 rounded-xl md:mx-6" />
-  if (!data.items.length)
-    return (
-      <p className="px-4 py-10 text-center text-muted-foreground md:px-6">
-        No product searches yet. They show here once customers ask for products.
-      </p>
-    )
+  if (!data.items.length) return <p className="px-4 pt-4 text-muted-foreground md:px-6">No searches yet.</p>
   const selected = data.items.find((s) => s.id === open) ?? data.items[0]
   return (
     <div className="mt-4 grid border-y md:grid-cols-[340px_1fr]">
@@ -303,7 +286,6 @@ function PickingRules() {
   const dirty = draft !== null && draft.join('\n') !== data.rules.join('\n')
   return (
     <div className="flex max-w-2xl flex-col gap-3 px-4 pt-4 md:px-6">
-      <p className="text-muted-foreground">In your words. The AI follows them after what the customer needs.</p>
       <StepsEditor
         label="Rule"
         numbered={false}
@@ -332,9 +314,7 @@ function NotFound() {
   const { data } = useQuery(discoveryMissesQuery)
   if (!data) return <Skeleton className="mx-4 mt-4 h-40 rounded-xl md:mx-6" />
   if (!data.length)
-    return (
-      <p className="px-4 py-10 text-center text-muted-foreground md:px-6">Everything customers asked for was found.</p>
-    )
+    return <p className="px-4 pt-4 text-muted-foreground md:px-6">Everything customers asked for was found.</p>
   return (
     <ul className="mx-4 mt-4 max-w-3xl divide-y rounded-[10px] border md:mx-6">
       {data.map((m) => (
