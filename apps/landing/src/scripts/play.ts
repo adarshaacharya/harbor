@@ -1,7 +1,8 @@
 // Page life, run by Motion: headings and pictures rise in,
-// lists arrive one row at a time, and the chats play out like live ones. Without script, or with
-// reduced motion, everything simply shows.
-import { animate, inView, stagger } from 'motion'
+// lists arrive one row at a time, and the chats play out like live ones. One picture is tied to the
+// scroll itself: [data-settle] grows to full size as it comes up (after Linear's hero). Without
+// script, or with reduced motion, everything simply shows.
+import { animate, inView, scroll, stagger } from 'motion'
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const ease = [0.2, 0.8, 0.2, 1] as const
@@ -43,14 +44,22 @@ if (!still) {
   }
 
   // section heads: the label, the heading and its line rise in turn
-  for (const head of all(':is(.head, .close-cta .wrap)')) {
-    const parts = all(':scope > :is(.eyebrow, h2, .lead, .ctas)', head)
+  for (const head of all(':is(.head, .close-cta .wrap, [data-head])')) {
+    const parts = all(':scope > :is(.eyebrow, h2, .lead, .ctas, [data-part])', head)
     parts.forEach((p) => { p.style.opacity = '0' })
     inView(head, () => { parts.forEach((p, i) => rise(p, 0.05 + i * 0.09)) }, { amount: 0.3 })
   }
 
   // pictures and frames rise as one
-  onSeen(all('main :is(.chapter-h, .walk-visual, .os-grid, .f-visual)'), (el) => rise(el, 0.1), 0.15)
+  onSeen(all('main :is(.chapter-h, .walk-visual, .os-grid, .f-visual, [data-rise])'), (el) => rise(el, 0.1), 0.15)
+
+  // the hero's product grows from a little smaller to full size while its top travels from just below
+  // the middle of the screen (about where it sits on load) to near the top
+  for (const el of all('[data-settle]')) {
+    const from = matchMedia('(max-width: 860px)').matches ? 0.98 : 0.96
+    el.style.transformOrigin = '50% 0'
+    scroll(animate(el, { transform: [`scale(${from})`, 'scale(1)'] }, { ease: 'linear' }), { target: el, offset: ['start 0.6', 'start 0.15'] })
+  }
 
   // lists arrive a row at a time
   const rows: [string, string][] = [

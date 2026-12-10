@@ -16,7 +16,7 @@ const chapters = [
 ]
 const [sell, paid, ship, back, keys] = chapters as [typeof chapters[number], typeof chapters[number], typeof chapters[number], typeof chapters[number], typeof chapters[number]]
 
-const card = 'fcard relative grid min-h-[640px] place-items-center overflow-hidden rounded-[22px] bg-linear-160 px-8 pt-20 pb-10 transition-opacity duration-500 [&.is-far]:opacity-40 max-[860px]:min-h-0 max-[860px]:px-4 max-[860px]:pt-28 max-[860px]:pb-6'
+const card = 'fcard relative grid min-h-[640px] place-items-center overflow-hidden rounded-[22px] bg-linear-160 px-8 pt-20 pb-10 max-[860px]:min-h-0 max-[860px]:px-4 max-[860px]:pt-28 max-[860px]:pb-6'
 const pill = 'absolute top-5 left-5 inline-flex h-7 items-center gap-1.5 rounded-full bg-white/70 px-2.5 text-[12.5px] font-medium text-ink backdrop-blur'
 const cardH = 'absolute top-14 left-5 hidden text-xl font-semibold tracking-tight text-ink max-[1080px]:block'
 const phone = 'phone !w-[min(380px,100%)] !rounded-[34px] !border-[7px] !border-[#17191d] !px-3 !pt-2.5 !pb-4 !shadow-float min-h-[500px] max-[860px]:min-h-0'
@@ -28,7 +28,7 @@ const dot = 'size-2.5 justify-self-center rounded-full'
 ---
 <section class="flow !py-[120px] max-[860px]:!py-20" id="flow" aria-labelledby="flow-h">
   <div class="wrap grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-16 max-[1080px]:grid-cols-1 max-[1080px]:gap-10">
-    <div class="sticky top-[calc(var(--header)+56px)] grid gap-9 max-[1080px]:static">
+    <div class="sticky top-[calc(var(--header)+56px)] grid gap-9 max-[1080px]:static" data-head>
       <h2 id="flow-h" class="!max-w-[12ch]">From first message <em>to front door.</em></h2>
       <ol class="grid max-[1080px]:hidden">
         {chapters.map((c, i) => (
@@ -36,7 +36,7 @@ const dot = 'size-2.5 justify-self-center rounded-full'
             <a href={`#flow-${c.id}`} class="text-[17px] font-medium text-faint transition-colors hover:text-ink group-[.is-on]:text-ink">{c.name}</a>
             <p class="max-h-0 overflow-hidden text-[15px] text-muted opacity-0 transition-all duration-500 group-[.is-on]:max-h-20 group-[.is-on]:opacity-100">{c.line}</p>
             <span class="mt-2 block h-0.5 overflow-hidden rounded-full bg-line opacity-0 transition-opacity group-[.is-on]:opacity-100">
-              <i class="block h-full origin-left scale-x-[var(--p,0)] bg-ink"></i>
+              <i class="block h-full origin-left [transform:scaleX(0)] bg-ink" data-flow-bar></i>
             </span>
           </li>
         ))}
@@ -167,23 +167,25 @@ const dot = 'size-2.5 justify-self-center rounded-full'
 </section>
 
 <script>
-  // The chapter whose card crosses the middle of the screen lights up; its bar fills as the card passes.
-  const cards = [...document.querySelectorAll<HTMLElement>('[data-flow]')]
+  // Tied to the scroll (Motion): the chapter whose card crosses the middle of the screen lights up and
+  // its bar fills as the card passes the middle; each card comes up to full strength as it enters and
+  // fades back as it leaves. With reduced motion the chapters still light and fill, but cards don't fade.
+  import { animate, inView, scroll } from 'motion'
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const links = new Map([...document.querySelectorAll<HTMLElement>('[data-flow-link]')].map((li) => [li.dataset.flowLink!, li]))
-  let raf = 0
-  const update = () => {
-    raf = 0
-    const mid = innerHeight / 2
-    for (const card of cards) {
-      const r = card.getBoundingClientRect()
-      const li = links.get(card.id.replace('flow-', ''))
-      card.classList.toggle('is-far', r.bottom < innerHeight * 0.2 || r.top > innerHeight * 0.75)
-      if (!li) continue
-      li.classList.toggle('is-on', r.top <= mid && r.bottom > mid)
-      li.style.setProperty('--p', String(Math.min(1, Math.max(0, (mid - r.top) / r.height))))
+  for (const card of document.querySelectorAll<HTMLElement>('[data-flow]')) {
+    if (!still) {
+      scroll(animate(card, { opacity: [0.4, 1, 1, 0.4] }, { ease: 'linear', times: [0, 0.2, 0.85, 1] }), { target: card, offset: ['start end', 'end start'] })
     }
+    const li = links.get(card.id.replace('flow-', ''))
+    if (!li) continue
+    const bar = li.querySelector<HTMLElement>('[data-flow-bar]')!
+    scroll(animate(bar, { transform: ['scaleX(0)', 'scaleX(1)'] }, { ease: 'linear' }), { target: card, offset: ['start center', 'end center'] })
+    // a thin band across the middle of the screen
+    inView(card, () => {
+      li.classList.add('is-on')
+      return () => li.classList.remove('is-on')
+    }, { margin: '-49% 0px -50% 0px' })
   }
-  addEventListener('scroll', () => { raf ||= requestAnimationFrame(update) }, { passive: true })
-  addEventListener('resize', update)
-  update()
 </script>

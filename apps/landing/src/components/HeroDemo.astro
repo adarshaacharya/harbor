@@ -82,7 +82,7 @@ const btn = 'inline-flex h-7 items-center rounded-md px-3 text-[12.5px] font-med
 const toast = 'flex items-center gap-2.5 rounded-xl border border-line bg-white/90 px-3 py-2.5 shadow-float backdrop-blur-md transition-[opacity,translate,scale] duration-500 ease-out-soft not-[.is-on]:translate-y-3 not-[.is-on]:scale-95 not-[.is-on]:opacity-0'
 const toastText = 'min-w-0 [&_b]:block [&_b]:text-[13.5px] [&_b]:font-medium [&_b]:text-ink [&_small]:text-xs [&_small]:text-muted'
 ---
-<div class="relative mx-auto max-w-[1120px]" data-tour>
+<div class="relative mx-auto max-w-[1120px]" data-tour data-settle>
   <div class="relative grid h-[620px] grid-cols-[212px_minmax(0,1fr)] overflow-hidden rounded-[16px] border border-line bg-surface text-left shadow-float max-[860px]:h-[540px] max-[860px]:grid-cols-1" data-window>
 
     <!-- sidebar -->
@@ -445,10 +445,13 @@ const toastText = 'min-w-0 [&_b]:block [&_b]:text-[13.5px] [&_b]:font-medium [&_
     let seen = false
     let timer = 0
 
+    // screen distances divided by the tour's scale (it settles as the page scrolls), so the cursor lands
     const point = (el: HTMLElement) => {
-      const w = cursor.parentElement!.getBoundingClientRect()
+      const box = cursor.parentElement!
+      const w = box.getBoundingClientRect()
       const r = el.getBoundingClientRect()
-      cursor.style.translate = `${r.left - w.left + r.width * 0.6}px ${r.top - w.top + r.height * 0.6}px`
+      const k = w.width / box.offsetWidth || 1
+      cursor.style.translate = `${(r.left - w.left + r.width * 0.6) / k}px ${(r.top - w.top + r.height * 0.6) / k}px`
     }
 
     const reset = (s: HTMLElement) => {

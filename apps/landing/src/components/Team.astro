@@ -71,9 +71,9 @@ const slash = '<span class="text-faint">/</span>'
 <section id="team" aria-labelledby="team-h" data-team>
   <div class="wrap grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-center gap-16 max-[1080px]:grid-cols-1 max-[1080px]:gap-10">
     <div class="grid gap-8">
-      <div class="grid gap-4">
+      <div class="grid gap-4" data-head>
         <h2 id="team-h" class="!max-w-[17ch]">Your AI team. <em>Each with its own job and limits.</em></h2>
-        <a href="/agents" class="group inline-flex items-center gap-1.5 justify-self-start text-[15px] font-medium text-ink">How agents work<span class="transition group-hover:translate-x-0.5"><Icon name="arrow-right" size={14} /></span></a>
+        <a href="/agents" class="group inline-flex items-center gap-1.5 justify-self-start text-[15px] font-medium text-ink" data-part>How agents work<span class="transition group-hover:translate-x-0.5"><Icon name="arrow-right" size={14} /></span></a>
       </div>
       <ol class="grid">
         {steps.map((s, i) => (
@@ -89,7 +89,7 @@ const slash = '<span class="text-faint">/</span>'
       </ol>
     </div>
 
-    <div class="rounded-[22px] bg-linear-160 from-[#eef2fd] to-[#dfe7fb] p-8 max-[860px]:p-3">
+    <div class="rounded-[22px] bg-linear-160 from-[#eef2fd] to-[#dfe7fb] p-8 max-[860px]:p-3" data-rise>
       <div class="grid overflow-hidden rounded-2xl border border-line bg-surface shadow-float">
 
         <!-- 01 · The team -->
