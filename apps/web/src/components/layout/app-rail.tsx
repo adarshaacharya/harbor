@@ -10,7 +10,7 @@ import { bookingServicesQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { sidebarData } from './data/sidebar-data'
 import type { NavLink } from './types'
-import { type NavSource, useNavBadges, useNavLive, useNavSources } from './use-nav-badges'
+import { type NavSource, useNavBadges, useNavDots, useNavLive, useNavSources } from './use-nav-badges'
 import { UserMenu } from './user-menu'
 
 const allItems = sidebarData.navGroups.flatMap((g) => g.items) as NavLink[]
@@ -37,12 +37,15 @@ function RailItem({
   item,
   active,
   badge,
+  dot,
   live,
   source,
 }: {
   item: NavLink
   active: boolean
   badge?: number
+  /** Something waits, without a count. */
+  dot?: boolean
   live?: boolean
   source?: NavSource
 }) {
@@ -79,6 +82,8 @@ function RailItem({
           </span>
         ) : source?.problem ? (
           <span className="absolute end-0.5 top-0.5 size-2 rounded-full bg-destructive ring-2 ring-sidebar xl:hidden" />
+        ) : dot ? (
+          <span className="absolute end-0.5 top-0.5 size-2 rounded-full bg-primary ring-2 ring-sidebar xl:hidden" />
         ) : live ? (
           <span className="absolute end-0.5 top-0.5 flex size-2 xl:hidden" title="An agent is working">
             <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />
@@ -113,6 +118,8 @@ function RailItem({
         </span>
       ) : source?.problem ? (
         <span className="hidden size-1.5 rounded-full bg-destructive xl:inline" />
+      ) : dot ? (
+        <span className="hidden size-1.5 rounded-full bg-primary xl:inline" />
       ) : live ? (
         <span className="relative hidden size-1.5 xl:flex" title="An agent is working">
           <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />
@@ -120,6 +127,7 @@ function RailItem({
         </span>
       ) : null}
       {count && <span className="sr-only">{item.url === '/inbox' ? ' unread' : ' waiting'}</span>}
+      {!count && dot && <span className="sr-only">Something waiting</span>}
       {!count && source?.problem && <span className="sr-only">Problem</span>}
     </Link>
   )
@@ -139,10 +147,12 @@ function RailItem({
 export function AppRail() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const badges = useNavBadges()
+  const dots = useNavDots()
   const live = useNavLive()
   const sources = useNavSources()
   const shown = useShown()
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
+  const current = (item: NavLink) => [String(item.url), ...(item.also ?? [])].some(isActive)
   const groups = sidebarData.navGroups
     .map((g) => ({ title: g.title, items: (g.items as NavLink[]).filter((i) => !i.phoneOnly && shown(i)) }))
     .filter((g) => g.items.length)
@@ -172,8 +182,9 @@ export function AppRail() {
             <RailItem
               key={item.title}
               item={item}
-              active={isActive(String(item.url))}
+              active={current(item)}
               badge={badges[String(item.url)]}
+              dot={dots[String(item.url)]}
               live={live[String(item.url)]}
               source={sources[String(item.url)]}
             />
@@ -182,7 +193,7 @@ export function AppRail() {
       ))}
       <div className="mt-auto flex flex-col items-center gap-2.5 pt-2 xl:flex-row xl:gap-1">
         {sidebarData.footerItems.map((item) => (
-          <RailItem key={item.title} item={item} active={isActive(String(item.url))} />
+          <RailItem key={item.title} item={item} active={current(item)} />
         ))}
         <UserMenu />
       </div>
@@ -191,20 +202,22 @@ export function AppRail() {
 }
 
 /** The tabs always on a phone's bottom bar; the rest are under More. */
-const PHONE_TABS = ['/inbox', '/assistant', '/tasks', '/orders']
+const PHONE_TABS = ['/home', '/inbox', '/assistant', '/orders']
 
 /** Phone navigation: four tabs and More, which opens the other pages from the bottom. */
 export function TabBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const badges = useNavBadges()
+  const dots = useNavDots()
   const mainItems = useMainItems()
   const [moreOpen, setMoreOpen] = useState(false)
   const all = [...mainItems, ...sidebarData.footerItems] as NavLink[]
   const tabs = all.filter((i) => PHONE_TABS.includes(String(i.url)))
   const more = all.filter((i) => !PHONE_TABS.includes(String(i.url)))
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
-  const moreActive = more.some((i) => isActive(String(i.url)))
-  const moreBadge = more.some((i) => badges[String(i.url)])
+  const current = (item: NavLink) => [String(item.url), ...(item.also ?? [])].some(isActive)
+  const moreActive = more.some(current)
+  const moreBadge = more.some((i) => badges[String(i.url)] || dots[String(i.url)])
 
   return (
     <nav
@@ -215,10 +228,10 @@ export function TabBar() {
         <Link
           key={item.title}
           to={item.url}
-          aria-current={isActive(String(item.url)) ? 'page' : undefined}
-          className={tabClass(isActive(String(item.url)))}
+          aria-current={current(item) ? 'page' : undefined}
+          className={tabClass(current(item))}
         >
-          <TabIcon icon={item.icon} badge={badges[String(item.url)]} />
+          <TabIcon icon={item.icon} badge={badges[String(item.url)]} dot={dots[String(item.url)]} />
           <span>{item.title}</span>
         </Link>
       ))}
@@ -237,10 +250,10 @@ export function TabBar() {
                 key={item.title}
                 to={item.url}
                 onClick={() => setMoreOpen(false)}
-                aria-current={isActive(String(item.url)) ? 'page' : undefined}
-                className={cn(tabClass(isActive(String(item.url))), 'rounded-xl active:bg-sidebar-accent')}
+                aria-current={current(item) ? 'page' : undefined}
+                className={cn(tabClass(current(item)), 'rounded-xl active:bg-sidebar-accent')}
               >
-                <TabIcon icon={item.icon} badge={badges[String(item.url)]} />
+                <TabIcon icon={item.icon} badge={badges[String(item.url)]} dot={dots[String(item.url)]} />
                 <span>{item.title}</span>
               </Link>
             ))}

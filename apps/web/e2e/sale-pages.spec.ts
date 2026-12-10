@@ -20,7 +20,7 @@ const saveSalePage = (input: object) =>
 /**
  * Sale pages (Shopify's, Manus's landing pages): the Operations agent makes one with chosen products, a discount code
  * and an end date, for a broadcast, post or ad to point at. The page shows the code and a way to order each product
- * by chat; Settings → Shop lists it with its visits, and the owner removes it there.
+ * by chat; Settings›Links lists it, Reports›Links counts its visits, and the owner removes it in Settings.
  */
 test('a sale page shows its products and code, counts visits, and can be removed', async ({ page }) => {
   const products = (await page.request.get('/api/products').then((r) => r.json())) as {
@@ -70,10 +70,11 @@ test('a sale page shows its products and code, counts visits, and can be removed
     for (const p of shown) await expect(page.locator('.item', { hasText: p.name })).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('sale-page.png'), fullPage: true })
 
-    await page.goto('/settings/shop')
+    await page.goto('/reports')
+    await expect(page.getByRole('row', { name: new RegExp(title) })).toContainText('1')
+    await page.goto('/settings/links')
     const row = page.getByRole('region', { name: 'Sale pages' }).getByRole('listitem').filter({ hasText: title })
-    await expect(row).toContainText('1 visit')
-    await expect(row).toContainText('0 orders')
+    await expect(row).toContainText('Code E2ESALE15')
     await page.screenshot({ path: test.info().outputPath('sale-pages-settings.png') })
     await row.getByRole('button', { name: `Remove ${title}` }).click()
     await expect(page.getByText('Sale page removed')).toBeVisible()

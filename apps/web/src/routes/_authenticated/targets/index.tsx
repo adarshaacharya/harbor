@@ -1,11 +1,10 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
-import { Targets } from '@/features/targets'
 
+// Targets are a Reports view now; running ones show on Home.
 export const Route = createFileRoute('/_authenticated/targets/')({
   validateSearch: z.object({ id: z.uuid().optional().catch(undefined) }),
-  component: function TargetsRoute() {
-    const { id } = Route.useSearch()
-    return <Targets selected={id} />
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: '/reports', search: { view: 'targets', target: search.id }, replace: true })
   },
 })

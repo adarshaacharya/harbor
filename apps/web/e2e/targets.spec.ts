@@ -9,7 +9,7 @@ type Target = { id: string; name: string; done: number; goal: number; state: str
  */
 test('a sales target counts orders placed since it was set', async ({ page }) => {
   const name = `E2E target ${Date.now().toString().slice(-5)}`
-  await page.goto('/targets')
+  await page.goto('/reports?view=targets')
   await page.getByRole('button', { name: 'New target' }).click()
   await page.getByLabel('Name').fill(name)
   await page.getByLabel('Target', { exact: true }).fill('1000000')
@@ -47,7 +47,7 @@ test('a sales target counts orders placed since it was set', async ({ page }) =>
     .then((r) => r.json())) as { id: string; total: number }
   try {
     expect((await mine())?.done).toBe(total)
-    await page.goto(`/targets?id=${target?.id}`)
+    await page.goto(`/reports?view=targets&target=${target?.id}`)
     const detail = page.getByRole('region', { name })
     await expect(detail.getByRole('meter', { name: `${name} progress` })).toBeVisible()
     await expect(detail.getByText(/Expected by today/)).toBeVisible()
@@ -94,7 +94,7 @@ test('a target shows the plan the agent drafted', async ({ page }) => {
     return route.fulfill({ json: { ...made, plan } })
   })
   try {
-    await page.goto(`/targets?id=${made.id}`)
+    await page.goto(`/reports?view=targets&target=${made.id}`)
     await page.getByRole('button', { name: 'Draft a plan' }).click()
     const section = page.getByRole('region', { name: 'Plan' })
     await expect(section.getByText('1 · Past buyers come back')).toBeVisible()

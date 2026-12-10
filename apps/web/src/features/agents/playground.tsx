@@ -18,6 +18,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { AgentSteps, agentTransport, messageText } from '@/features/assistant/chat-parts'
+import { SaveAsTest } from '@/features/review/save-as-test'
 import { agentsQuery, aiSettingsQuery } from '@/lib/api'
 
 const STARTERS = ['Do you have this in XL?', 'How much is delivery to Pokhara?', 'What is your return policy?']
@@ -111,7 +112,16 @@ export function PlaygroundChat({ onReply, agentKey }: { onReply?: () => void; ag
     <div className="relative flex min-h-0 flex-1 flex-col">
       {messages.length > 0 && (
         <div className="flex shrink-0 items-center justify-between border-b px-4 py-1.5">
-          <span className="text-xs text-muted-foreground">Test chat · nothing is sent or saved</span>
+          <span className="text-xs text-muted-foreground">Test chat · nothing is sent</span>
+          <SaveAsTest
+            className="ms-auto h-7 text-muted-foreground"
+            turns={messages
+              .map((m) => ({
+                role: m.role === 'user' ? ('user' as const) : ('assistant' as const),
+                content: messageText(m),
+              }))
+              .filter((t) => t.content.trim())}
+          />
           <Button
             variant="ghost"
             size="sm"

@@ -7,7 +7,7 @@
  *   pnpm --filter @harbor/ai eval shop-data           all questions
  *   pnpm --filter @harbor/ai eval shop-data q1 q4     only these (cheap check of a change)
  */
-import { getDb, inShop, sql } from '@harbor/db'
+import { getDb, inShop, needsYou, sql } from '@harbor/db'
 import { z } from 'zod'
 import { setJobQueue } from '../../src/job-queue.ts'
 import { runExperiment, syncDataset } from '../mastra.ts'
@@ -23,7 +23,8 @@ const one = async (q: ReturnType<typeof sql>) => (await db.execute<{ v: number |
  */
 const MAIN = sql`(select currency from orders group by currency order by count(*) desc limit 1)`
 
-const CASES: { q: string; expect: () => Promise<(number | string)[]> }[] = [
+/** Each case's expected values, worked out for the person asking (`user`) where that matters. */
+const CASES: { q: string; expect: (user: string) => Promise<(number | string)[]> }[] = [
   {
     q: 'What is the total value of unpaid confirmed orders?',
     expect: async () => [
@@ -122,6 +123,11 @@ const CASES: { q: string; expect: () => Promise<(number | string)[]> }[] = [
     q: 'How many chats are waiting for the team right now (status pending)?',
     expect: async () => [Number(await one(sql`select count(*)::int as v from conversations where status='pending'`))],
   },
+  {
+    // The same list Home and the nav badge count, so the numbers match.
+    q: 'How many things need me right now?',
+    expect: async (user) => [(await needsYou(db, { userId: user })).length],
+  },
 ]
 
 const {
@@ -141,7 +147,7 @@ await inShop(s.id, async () => {
       CASES.map(async (c, i) => ({
         id: `q${i + 1}`,
         input: c.q,
-        groundTruth: { values: await c.expect() },
+        groundTruth: { values: await c.expect(s.user) },
         requestContext: owner,
       })),
     ),

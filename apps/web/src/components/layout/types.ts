@@ -16,6 +16,8 @@ type NavLink = BaseNavItem & {
   needs?: 'services'
   /** Only in the phone tab bar; desktop reaches it another way. */
   phoneOnly?: true
+  /** Other pages this item stands for, so it shows as current there too (Marketing: Posts and Broadcasts). */
+  also?: string[]
 }
 
 type NavCollapsible = BaseNavItem & {

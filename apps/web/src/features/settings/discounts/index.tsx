@@ -5,7 +5,6 @@ import {
   formatMoney,
   type PointsCard,
   type ReferralOffer,
-  type StampCard,
 } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MoreHorizontal, Pencil, Plus, TicketPercent, Trash2 } from 'lucide-react'
@@ -31,8 +30,6 @@ import {
   saveDiscountCode,
   savePointsCard,
   saveReferral,
-  saveStampCard,
-  stampCardQuery,
   workspaceQuery,
 } from '@/lib/api'
 import { ContentSection } from '../components/content-section'
@@ -66,8 +63,8 @@ export function SettingsDiscounts() {
 
   return (
     <ContentSection
-      title="Discount codes"
-      desc="Codes customers can use when they order in chat. The AI checks each one before it applies it."
+      title="Discounts & rewards"
+      desc="Codes and rewards customers use when they order in chat. The AI checks each before it applies it."
       action={
         canManage && (
           <Button size="sm" onClick={() => setEditing('new')}>
@@ -79,7 +76,6 @@ export function SettingsDiscounts() {
     >
       <div className="grid gap-3 md:grid-cols-2">
         <ReferFriend currency={currency} canManage={canManage} />
-        <StampCardSection currency={currency} canManage={canManage} />
         <PointsSection currency={currency} canManage={canManage} />
       </div>
       {isPending && <Skeleton className="h-32 w-full" />}
@@ -341,7 +337,7 @@ function CodeForm({ code, currency, onDone }: { code: DiscountCode | null; curre
 
 /**
  * Refer a friend (ReferralCandy's): each customer can ask the AI for their own code; a friend's first order gets
- * the friend offer, and the customer's thank-you waits for you on Today.
+ * the friend offer, and the customer's thank-you waits for you on Home.
  */
 function ReferFriend({ currency, canManage }: { currency: string; canManage: boolean }) {
   const queryClient = useQueryClient()
@@ -407,7 +403,7 @@ function ReferFriendForm({
             disabled={!canManage}
           />
           <p className="text-xs text-muted-foreground">
-            Customers ask the AI for their code. Each thank-you waits for you on Today.
+            Customers ask the AI for their code. Each thank-you waits for you on Home.
           </p>
         </>
       )}
@@ -468,92 +464,9 @@ function OffField({
   )
 }
 
-/** A stamp card (Kyte's, Smile.io's): every Nth order, a thank-you that waits for you on Today. */
-function StampCardSection({ currency, canManage }: { currency: string; canManage: boolean }) {
-  const queryClient = useQueryClient()
-  const { data } = useQuery(stampCardQuery)
-  const save = useMutation({
-    mutationFn: (card: StampCard | null) => saveStampCard(card),
-    onSuccess: ({ card }) => {
-      queryClient.setQueryData(stampCardQuery.queryKey, { card })
-      toast.success(card ? 'Stamp card is on' : 'Stamp card is off')
-    },
-    onError: (err) => toast.error(err.message),
-  })
-  if (!data) return <Skeleton className="h-20 w-full" />
-  return (
-    <StampCardForm
-      key={JSON.stringify(data.card)}
-      card={data.card}
-      currency={currency}
-      canManage={canManage}
-      onSave={(c) => save.mutate(c)}
-      saving={save.isPending}
-    />
-  )
-}
-
-function StampCardForm({
-  card,
-  currency,
-  canManage,
-  onSave,
-  saving,
-}: {
-  card: StampCard | null
-  currency: string
-  canManage: boolean
-  onSave: (card: StampCard | null) => void
-  saving: boolean
-}) {
-  const [on, setOn] = useState(Boolean(card))
-  const [orders, setOrders] = useState(card?.orders ?? 5)
-  const [reward, setReward] = useState<Off>(card?.reward ?? { kind: 'percent', value: 10 })
-  const next = on ? { orders, reward } : null
-  const changed = JSON.stringify(next) !== JSON.stringify(card)
-  return (
-    <section aria-label="Stamp card" className="flex flex-col gap-3 rounded-xl border p-4 text-[13px]">
-      <div className="flex items-center gap-3">
-        <span className="flex-1 font-medium">Stamp card</span>
-        <Switch checked={on} onCheckedChange={setOn} disabled={!canManage} aria-label="Stamp card on" />
-      </div>
-      {on && (
-        <>
-          <label className="flex items-center gap-2">
-            <span className="w-36 shrink-0 text-muted-foreground">Every</span>
-            <input
-              type="number"
-              min={2}
-              max={50}
-              aria-label="Orders per thank-you"
-              value={orders || ''}
-              disabled={!canManage}
-              onChange={(e) => setOrders(Number(e.target.value))}
-              className="h-8 w-20 rounded-md border bg-background px-2 text-end tabular-nums"
-            />
-            <span className="text-muted-foreground">orders</span>
-          </label>
-          <OffField label="Thank-you" off={reward} onChange={setReward} currency={currency} disabled={!canManage} />
-          <p className="text-xs text-muted-foreground">Each thank-you waits for you on Today.</p>
-        </>
-      )}
-      {canManage && (
-        <Button
-          size="sm"
-          className="self-start"
-          disabled={!changed || saving || (on && !(orders >= 2 && orders <= 50 && validOff(reward)))}
-          onClick={() => onSave(next)}
-        >
-          Save
-        </Button>
-      )}
-    </section>
-  )
-}
-
 /**
  * Points (Manifest's Reward Point Finder): one point for every amount spent on confirmed orders, each worth an
- * amount off later. The AI tells customers their points; using them waits for you on Today, every time.
+ * amount off later. The AI tells customers their points; using them waits for you on Home, every time.
  */
 function PointsSection({ currency, canManage }: { currency: string; canManage: boolean }) {
   const queryClient = useQueryClient()
@@ -617,17 +530,17 @@ function PointsForm({
       </div>
       {on && (
         <>
-          <label className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <span className="w-36 shrink-0 text-muted-foreground">1 point for every</span>
             {number('Spent per point', per, setPer)}
-            <span className="text-muted-foreground">{currency} spent</span>
-          </label>
-          <label className="flex items-center gap-2">
+            <span className="whitespace-nowrap text-muted-foreground">{currency} spent</span>
+          </div>
+          <div className="flex items-center gap-2">
             <span className="w-36 shrink-0 text-muted-foreground">Each point is worth</span>
             {number('Worth of a point', worth, setWorth)}
-            <span className="text-muted-foreground">{currency} off</span>
-          </label>
-          <p className="text-xs text-muted-foreground">Using points waits for you on Today.</p>
+            <span className="whitespace-nowrap text-muted-foreground">{currency} off</span>
+          </div>
+          <p className="text-xs text-muted-foreground">Using points waits for you on Home.</p>
         </>
       )}
       {canManage && (

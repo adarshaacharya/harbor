@@ -23,7 +23,7 @@ test('the owner tries Compare products on two products, then a teammate sends it
   const [first, second] = two
   if (!first || !second) return
 
-  await page.goto('/agents?tab=artifacts')
+  await page.goto('/agents?tab=skills')
   await page
     .getByRole('region', { name: 'Ready to add' })
     .locator('div')

@@ -53,11 +53,19 @@ const routingForm = z.object({
 })
 type Draft = Pick<WorkspaceSettings, 'autoAssign' | 'maxOpenChats' | 'businessHours' | 'awayMessage'>
 
+/** Handing out chats only matters to a team; a shop of one or two sees just its hours. */
+const TEAM_SIZE = 3
+
 export function SettingsRouting() {
   const { data } = useQuery(workspaceQuery)
+  const { data: team } = useQuery(usersQuery)
+  const assigning = (team?.length ?? 0) >= TEAM_SIZE
   return (
-    <ContentSection title="Assignment & hours" desc="For chats a person handles. The AI keeps answering either way.">
-      {data ? <RoutingForm settings={data} /> : <Skeleton className="h-96" />}
+    <ContentSection
+      title={assigning ? 'Assignment & hours' : 'Hours'}
+      desc="For chats a person handles. The AI keeps answering either way."
+    >
+      {data && team ? <RoutingForm settings={data} assigning={assigning} /> : <Skeleton className="h-96" />}
     </ContentSection>
   )
 }
@@ -113,7 +121,7 @@ function Choice({
   )
 }
 
-function RoutingForm({ settings }: { settings: WorkspaceSettings }) {
+function RoutingForm({ settings, assigning }: { settings: WorkspaceSettings; assigning: boolean }) {
   const queryClient = useQueryClient()
   const canEdit = useAbility().can('update', 'Workspace')
   const { data: team = [] } = useQuery(usersQuery)
@@ -152,74 +160,79 @@ function RoutingForm({ settings }: { settings: WorkspaceSettings }) {
   return (
     <form.AppForm>
       <form onSubmit={submitWith(form)} noValidate className="flex flex-col gap-8">
-        <Section title="Give chats to a teammate automatically" desc="They go to whoever is online, one after another.">
-          <SettingsBox>
-            <form.Field name="autoAssign">
-              {(field) =>
-                AUTO_ASSIGN_MODES.map((mode) => (
-                  <Choice
-                    key={mode}
-                    name="auto-assign"
-                    checked={field.state.value === mode}
-                    disabled={!canEdit}
-                    onSelect={() => field.handleChange(mode)}
-                    label={MODES[mode].label}
-                    hint={MODES[mode].hint}
-                  />
-                ))
-              }
-            </form.Field>
-            {draft.autoAssign !== 'off' && (
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 bg-muted/40 px-4 py-3">
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-xs text-muted-foreground">
-                    {online.length
-                      ? `${online.length} of ${team.length} online · each teammate sets Online or Away from their avatar`
-                      : 'Nobody is online, so chats wait in Unassigned · go Online from your avatar'}
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {team.map((m) => (
-                      <span
-                        key={m.id}
-                        className="flex items-center gap-1.5 rounded-full border bg-background py-0.5 ps-0.5 pe-2.5 text-xs"
-                      >
-                        <ContactAvatar name={m.name || m.email} size="sm" className="[&>span]:size-5" />
-                        {m.name}
+        {assigning && (
+          <Section
+            title="Give chats to a teammate automatically"
+            desc="They go to whoever is online, one after another."
+          >
+            <SettingsBox>
+              <form.Field name="autoAssign">
+                {(field) =>
+                  AUTO_ASSIGN_MODES.map((mode) => (
+                    <Choice
+                      key={mode}
+                      name="auto-assign"
+                      checked={field.state.value === mode}
+                      disabled={!canEdit}
+                      onSelect={() => field.handleChange(mode)}
+                      label={MODES[mode].label}
+                      hint={MODES[mode].hint}
+                    />
+                  ))
+                }
+              </form.Field>
+              {draft.autoAssign !== 'off' && (
+                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 bg-muted/40 px-4 py-3">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-xs text-muted-foreground">
+                      {online.length
+                        ? `${online.length} of ${team.length} online · each teammate sets Online or Away from their avatar`
+                        : 'Nobody is online, so chats wait in Unassigned · go Online from your avatar'}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {team.map((m) => (
                         <span
-                          className={cn(
-                            'size-1.5 rounded-full',
-                            m.status === 'online' ? 'bg-success' : 'bg-muted-foreground/50',
-                          )}
-                          title={m.status === 'online' ? 'Online' : 'Away'}
-                        />
-                      </span>
-                    ))}
+                          key={m.id}
+                          className="flex items-center gap-1.5 rounded-full border bg-background py-0.5 ps-0.5 pe-2.5 text-xs"
+                        >
+                          <ContactAvatar name={m.name || m.email} size="sm" className="[&>span]:size-5" />
+                          {m.name}
+                          <span
+                            className={cn(
+                              'size-1.5 rounded-full',
+                              m.status === 'online' ? 'bg-success' : 'bg-muted-foreground/50',
+                            )}
+                            title={m.status === 'online' ? 'Online' : 'Away'}
+                          />
+                        </span>
+                      ))}
+                    </div>
                   </div>
+                  <form.Field name="maxOpenChats">
+                    {(field) => (
+                      <label htmlFor="max-open" className="flex items-center gap-2 text-muted-foreground">
+                        Up to
+                        <Input
+                          id="max-open"
+                          inputMode="numeric"
+                          className="h-8 w-20 bg-background text-end"
+                          disabled={!canEdit}
+                          value={field.state.value || ''}
+                          placeholder="any"
+                          onBlur={field.handleBlur}
+                          onChange={(e) =>
+                            field.handleChange(Math.min(500, Number(e.target.value.replace(/\D/g, '')) || 0))
+                          }
+                        />
+                        open chats each
+                      </label>
+                    )}
+                  </form.Field>
                 </div>
-                <form.Field name="maxOpenChats">
-                  {(field) => (
-                    <label htmlFor="max-open" className="flex items-center gap-2 text-muted-foreground">
-                      Up to
-                      <Input
-                        id="max-open"
-                        inputMode="numeric"
-                        className="h-8 w-20 bg-background text-end"
-                        disabled={!canEdit}
-                        value={field.state.value || ''}
-                        placeholder="any"
-                        onBlur={field.handleBlur}
-                        onChange={(e) =>
-                          field.handleChange(Math.min(500, Number(e.target.value.replace(/\D/g, '')) || 0))
-                        }
-                      />
-                      open chats each
-                    </label>
-                  )}
-                </form.Field>
-              </div>
-            )}
-          </SettingsBox>
-        </Section>
+              )}
+            </SettingsBox>
+          </Section>
+        )}
 
         <Section title="Team hours" desc="When your team is off, customers waiting for a person get your away message.">
           <SettingsBox>

@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 
-/** Chat links (Spur's, Kosmc's): a WhatsApp link with a ready message and a ref, counted per link, with a QR code. Removed after. */
+/**
+ * Chat links (Spur's, Kosmc's): a WhatsApp link with a ready message and a ref, listed in Settings›Links and counted
+ * per link in Reports›Links, with a QR code. Removed after.
+ */
 test('a chat link is made with its ref in the message, and can be removed', async ({ page }) => {
   // A run that stopped half-way leaves its link: start clean.
   const before = (await page.request.get('/api/chat-links').then((r) => r.json())) as {
@@ -8,14 +11,17 @@ test('a chat link is made with its ref in the message, and can be removed', asyn
   }
   for (const l of before.links.filter((l) => l.name === 'E2E story link'))
     await page.request.delete(`/api/chat-links/${l.id}`)
-  await page.goto('/settings/chat-links')
+  await page.goto('/settings/links')
   await page.getByRole('button', { name: 'New link' }).click()
   await page.getByLabel('Name').fill('E2E story link')
   await page.getByLabel('First message').fill('Hi! I saw the red saree in your story')
   await page.getByRole('button', { name: 'Add link' }).click()
   await expect(page.getByText('E2E story link', { exact: true })).toBeVisible()
-  await expect(page.getByText('0 chats · 0 orders')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('chat-links.png') })
+  // Its numbers are in Reports only.
+  await page.goto('/reports')
+  await expect(page.getByRole('row', { name: /E2E story link/ })).toContainText('0')
+  await page.goBack()
 
   const { whatsapp, links } = (await page.request.get('/api/chat-links').then((r) => r.json())) as {
     whatsapp: string | null

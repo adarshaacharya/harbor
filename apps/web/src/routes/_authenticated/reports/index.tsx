@@ -1,5 +1,5 @@
 import { REPORT_RANGES } from '@harbor/shared'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Reports } from '@/features/reports'
 
@@ -9,8 +9,13 @@ export const Route = createFileRoute('/_authenticated/reports/')({
       .union(REPORT_RANGES.map((d) => z.literal(d)) as [z.ZodLiteral<7>, z.ZodLiteral<30>, z.ZodLiteral<90>])
       .optional()
       .catch(undefined),
-    /** AI results instead of the overview. */
-    view: z.literal('ai').optional().catch(undefined),
+    /** Targets instead of the overview; `ai` is from before AI results moved to Review. */
+    view: z.enum(['targets', 'ai']).optional().catch(undefined),
+    /** The target open in Targets. */
+    target: z.uuid().optional().catch(undefined),
   }),
+  beforeLoad: ({ search }) => {
+    if (search.view === 'ai') throw redirect({ to: '/review', search: { tab: 'results' }, replace: true })
+  },
   component: Reports,
 })

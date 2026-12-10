@@ -307,13 +307,14 @@ export async function runRoutine(input: {
     return done ?? run
   }
 
-  // Built in: the app does the job in code (the morning brief), so it never touches the AI or its caps.
+  // Built in: the app does the job in code (the daily digest), so it never touches the AI or its caps. It retells
+  // Home, so it never waits in Tasks or rings the bell as something of its own that needs you.
   if (routine.builtIn) {
     const brief = await buildBrief(db)
     const done = await finish({
       status: 'done',
       report: brief.report,
-      outcome: brief.needsYou ? 'needs_you' : 'nothing',
+      outcome: brief.needsYou ? 'found' : 'nothing',
     })
     return {
       routine,
@@ -608,7 +609,8 @@ export async function addRoutineFromTemplate(
 
 /**
  * Adds the ready-made routines the current shop doesn't have yet, each once: new ones reach existing shops, and
- * ones the owner deleted stay deleted. Ones that report only to Telegram start off until the shop connects a bot.
+ * ones the owner deleted stay deleted. Ones that can reach the owner nowhere yet (no Telegram bot, no email on this
+ * install) start off.
  */
 export async function installRoutines() {
   const db = getDb()
@@ -617,9 +619,9 @@ export async function installRoutines() {
   if (missing.length === 0) return
   const [bot] = await db.select({ shopId: telegramBots.shopId }).from(telegramBots)
   for (const template of missing) {
-    const only = (channel: string) => template.channels.length === 1 && template.channels[0] === channel
-    // One that can only reach the owner where the shop or install isn't set up yet starts off.
-    const unreachable = !template.followUp && ((only('telegram') && !bot) || (only('email') && !emailConfigured))
+    const reaches = (channel: string) =>
+      channel === 'telegram' ? Boolean(bot) : channel === 'email' ? emailConfigured : true
+    const unreachable = !template.followUp && !template.channels.some(reaches)
     await addRoutineFromTemplate(template, { enabled: !unreachable })
     await markTemplatesInstalled(db, [template.key])
   }

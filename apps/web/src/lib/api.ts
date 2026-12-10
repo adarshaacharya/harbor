@@ -219,7 +219,6 @@ import type {
   SkillFileRead,
   SocialCommentItem,
   SocialPost,
-  StampCard,
   StartTrialBody,
   StocktakeBody,
   SuggestChecksBody,
@@ -235,9 +234,11 @@ import type {
   TelegramStatus,
   TestChat,
   TestChatRunSummary,
+  TestChatTurn,
   TestSource,
   ToCollectOrder,
   TodayData,
+  TodayItem,
   TrackingBody,
   TrialShare,
   UndoResult,
@@ -621,12 +622,24 @@ export const catalogActivityQuery = (kind: string) =>
     queryKey: ['catalog-source', 'activity', kind],
     queryFn: () => request<CatalogActivity>(`/catalog-source/activity${kind === 'all' ? '' : `?kind=${kind}`}`),
   })
-/** The Today page: everything waiting for a person, ranked, and the numbers since yesterday. */
+/** Home's shop side: unmet demand, what customers talked about, today's bookings, the month's target. */
 export const todayQuery = queryOptions({
   queryKey: ['today'],
   queryFn: () => request<TodayData>('/today'),
   refetchInterval: 60_000,
 })
+
+/**
+ * Needs you: the one ranked list of what waits on this person. Home, the nav badge and the Ask panel all read this
+ * key, so their counts always match.
+ */
+export const needsQuery = queryOptions({
+  queryKey: ['needs'],
+  queryFn: () => request<TodayItem[]>('/today/needs'),
+  refetchInterval: 60_000,
+})
+/** "Looks fine" on a reply the checks stopped. */
+export const markStoppedFine = (id: string) => request<{ ok: true }>(`/today/stopped/${id}/fine`, { method: 'POST' })
 
 export const aiDayQuery = (days: number, tz: string) =>
   queryOptions({
@@ -645,7 +658,6 @@ export const aiDayRunQuery = (runId: string) =>
     queryKey: ['ai-day', 'run', runId],
     queryFn: () => request<AiDayRun>(`/ai-day/run/${runId}`),
   })
-export const markAiDayReviewed = (id: string) => request<{ ok: true }>(`/ai-day/${id}/reviewed`, { method: 'POST' })
 export const signInsQuery = queryOptions({
   queryKey: ['sign-ins'],
   queryFn: () => request<SignIn[]>('/security/sessions'),
@@ -1596,6 +1608,10 @@ export const testChatsQuery = queryOptions({
 export const createTestChat = (body: CreateTestChatBody) =>
   request<{ id: string }>('/learning/tests', { method: 'POST', body: JSON.stringify(body) })
 
+/** Saves a chat that never reached a customer (Try it, a practice chat) as a test. */
+export const createTestFromTurns = (turns: TestChatTurn[]) =>
+  request<{ id: string }>('/learning/tests/from-chat', { method: 'POST', body: JSON.stringify({ turns }) })
+
 export const updateTestChat = (id: string, body: { name?: string; expect?: string }) =>
   request<{ ok: true }>(`/learning/tests/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 
@@ -1930,8 +1946,6 @@ export const deleteAgent = (id: AgentId) => request<void>(`/agents/${id}`, { met
 /** The owner's words, models and monthly cap for one agent. */
 export const updateAgent = (id: AgentId, body: z.input<typeof updateAgentBody>) =>
   request<void>(`/agents/${id}`, { method: 'PUT', body: JSON.stringify(body) })
-export const pauseAgent = (id: AgentId, paused: boolean) =>
-  request<void>(`/agents/${id}/pause`, { method: 'POST', body: JSON.stringify({ paused }) })
 /** Routines paused as a whole (no scheduled or event runs). */
 export const routinesStateQuery = queryOptions({
   queryKey: ['routines', 'state'],
@@ -2118,14 +2132,6 @@ export const referralQuery = queryOptions({
   queryKey: ['discounts', 'referral'],
   queryFn: () => request<{ offer: ReferralOffer | null }>('/discounts/referral'),
 })
-
-export const stampCardQuery = queryOptions({
-  queryKey: ['discounts', 'stamps'],
-  queryFn: () => request<{ card: StampCard | null }>('/discounts/stamps'),
-})
-
-export const saveStampCard = (card: StampCard | null) =>
-  request<{ card: StampCard | null }>('/discounts/stamps', { method: 'PUT', body: JSON.stringify({ card }) })
 
 export const pointsCardQuery = queryOptions({
   queryKey: ['discounts', 'points'],

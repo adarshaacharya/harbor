@@ -109,10 +109,10 @@ export function SalesMemory() {
         ) : (
           <p className="text-muted-foreground">
             {pending.length
-              ? 'Ranked with the rest of what to fix, in the Inspector.'
-              : 'Nothing to review. It reads your chats each week; what it picks up shows in the Inspector.'}{' '}
-            <Link to="/inspector" className="font-medium text-foreground underline underline-offset-2">
-              Open the Inspector
+              ? 'Ranked with the rest of what to fix, in Review.'
+              : 'Nothing to review. It reads your chats each week; what it picks up shows in Review.'}{' '}
+            <Link to="/review" className="font-medium text-foreground underline underline-offset-2">
+              Open Review
             </Link>
           </p>
         )}

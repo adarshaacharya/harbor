@@ -13,6 +13,7 @@ import { and, desc, eq, gte, lt, sql } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { PurchaseOrderError, supplierBills } from './purchase-orders.ts'
 import { expenses, purchaseOrders } from './schema.ts'
+import { aiSpendBetween } from './usage.ts'
 
 /**
  * The shop's money for the Money page: what's still to come in, what came in, and what went out (fees, refunds).
@@ -176,13 +177,14 @@ export async function orderProfit(db: Db, id: string): Promise<OrderProfit | und
 }
 
 export async function moneyOverview(db: Db, period: MoneyPeriod, currency: string) {
-  const [collect, received, out, spent, owed, profit] = await Promise.all([
+  const [collect, received, out, spent, owed, profit, aiUsd] = await Promise.all([
     toCollect(db),
     moneyIn(db, period),
     moneyOut(db, period),
     expensesIn(db, period),
     supplierBills(db),
     salesProfit(db, period, currency),
+    aiSpendBetween(db, period.from, period.to),
   ])
   const byCurrency = (list: { currency: string; value: number }[]) => {
     const sums: Record<string, number> = {}
@@ -196,7 +198,11 @@ export async function moneyOverview(db: Db, period: MoneyPeriod, currency: strin
     received: byCurrency(received.map((r) => ({ currency: r.currency, value: r.net }))),
     fees: byCurrency(out.filter((o) => o.kind === 'fee').map((o) => ({ currency: o.currency, value: o.amount }))),
     refunds: byCurrency(out.filter((o) => o.kind === 'refund').map((o) => ({ currency: o.currency, value: o.amount }))),
-    expenses: byCurrency(spent.map((e) => ({ currency: e.currency, value: e.amount }))),
+    // The AI is billed in US dollars: an expense like the others, apart unless the shop sells in USD.
+    expenses: byCurrency([
+      ...spent.map((e) => ({ currency: e.currency, value: e.amount })),
+      ...(aiUsd > 0 ? [{ currency: 'USD', value: Math.round(aiUsd * 100) / 100 }] : []),
+    ]),
   }
   return {
     currency,
@@ -217,6 +223,7 @@ export async function moneyOverview(db: Db, period: MoneyPeriod, currency: strin
     received: received.map((r) => ({ ...r, currency: r.currency || currency })),
     out: out.map((o) => ({ ...o, currency: o.currency || currency })),
     expenses: spent,
+    aiCostUsd: aiUsd,
     owed,
     profit,
   } satisfies MoneyOverview

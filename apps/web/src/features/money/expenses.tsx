@@ -1,5 +1,6 @@
 import { type ExpenseItem, expenseBody, type SupplierBill } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { format, formatDistanceToNowStrict } from 'date-fns'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -29,10 +30,13 @@ export type SupplierPayment = { purchaseOrderId: string; supplier: string; amoun
  */
 export function Expenses({
   expenses,
+  aiUsd,
   owed,
   money,
 }: {
   expenses: ExpenseItem[]
+  /** What the AI cost in the period, read from its usage; limits are set in Settings›Models, keys & usage. */
+  aiUsd: number
   owed: SupplierBill[]
   money: (n: number, c?: string) => string
 }) {
@@ -83,8 +87,20 @@ export function Expenses({
           </ul>
         </section>
       )}
+      {aiUsd > 0 && (
+        <Link
+          to="/settings/ai-usage"
+          className="flex items-center gap-3 rounded-[10px] border px-4 py-2.5 hover:bg-accent/40"
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate font-medium text-foreground">AI</span>
+            <span className="truncate text-xs text-muted-foreground">Replies, jobs and routines</span>
+          </span>
+          <span className="font-medium tabular-nums">−{money(aiUsd, 'USD')}</span>
+        </Link>
+      )}
       {expenses.length === 0 ? (
-        <p className="rounded-[10px] border px-4 py-5 text-muted-foreground">No expenses in this period.</p>
+        <p className="rounded-[10px] border px-4 py-5 text-muted-foreground">No other expenses in this period.</p>
       ) : (
         <ul className="divide-y overflow-hidden rounded-[10px] border">
           {expenses.map((e) => (

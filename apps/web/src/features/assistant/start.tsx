@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { MessageCircle, PackageX, ShoppingBag } from 'lucide-react'
+import { CircleAlert, PackageX } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { conversationCountsQuery, orderCountsQuery, productsSummaryQuery } from '@/lib/api'
+import { needsQuery, productsSummaryQuery } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 
@@ -35,21 +35,15 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * counts as the menu's badges, so no AI call), then the usual starters. Picking one asks it.
  */
 export function Suggestions({ onPick, wrap }: { onPick: (ask: string) => void; wrap?: boolean }) {
-  const { data: chats } = useQuery(conversationCountsQuery())
-  const { data: orders } = useQuery(orderCountsQuery)
+  // The same list Home and the nav badge count, so the numbers always match.
+  const { data: needs } = useQuery(needsQuery)
   const { data: products } = useQuery(productsSummaryQuery)
   const today: Suggestion[] = []
-  if (chats?.needsYou)
+  if (needs?.length)
     today.push({
-      label: `${plural(chats.needsYou, 'chat needs', 'chats need')} you`,
-      ask: 'Which chats are waiting for me, and what does each customer want?',
-      icon: <MessageCircle />,
-    })
-  if (orders?.pending)
-    today.push({
-      label: `${plural(orders.pending, 'order', 'orders')} to confirm`,
-      ask: 'Show the orders I still need to confirm',
-      icon: <ShoppingBag />,
+      label: `${plural(needs.length, 'thing needs', 'things need')} you`,
+      ask: 'What needs me right now? Go through it with me, most urgent first.',
+      icon: <CircleAlert />,
     })
   const low = (products?.lowVariants ?? 0) + (products?.outVariants ?? 0)
   if (low)

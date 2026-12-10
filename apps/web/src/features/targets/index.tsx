@@ -6,7 +6,6 @@ import { Plus, Target } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { submitWith, useAppForm } from '@/components/form'
-import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
@@ -30,30 +29,20 @@ const amount = (t: TargetItem, n: number) =>
     : `${Math.round(n)} ${t.measure === 'orders' ? 'orders' : 'customers'}`
 
 /**
- * Targets: a number the shop wants to reach by a date, and how far it got, counted from orders (Salesforce's Marketing
- * Goals, Shopify's targets). The bar's mark is where it should be by today at an even pace.
+ * Reports›Targets: a number the shop wants to reach by a date, and how far it got, counted from orders (Salesforce's
+ * Marketing Goals, Shopify's targets). The bar's mark is where it should be by today at an even pace. Running ones
+ * also show on Home.
  */
-export function Targets({ selected }: { selected?: string }) {
+export function TargetsView({ selected }: { selected?: string }) {
   const { data: targets, isPending } = useQuery(targetsQuery)
   const canSet = useAbility().can('update', 'Workspace')
   const [adding, setAdding] = useState(false)
   const open = targets?.find((t) => t.id === selected) ?? targets?.[0]
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
-      <PageHeader
-        title="Targets"
-        actions={
-          canSet && (
-            <Button size="sm" onClick={() => setAdding(true)}>
-              <Plus data-icon="inline-start" />
-              New target
-            </Button>
-          )
-        }
-      />
+    <div className="flex flex-col">
       {isPending && <Skeleton className="m-6 h-40 rounded-xl" />}
       {targets?.length === 0 && (
-        <Empty className="m-6 border">
+        <Empty className="mx-4 border md:mx-7">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Target />
@@ -61,35 +50,51 @@ export function Targets({ selected }: { selected?: string }) {
             <EmptyTitle>No targets yet</EmptyTitle>
             <EmptyDescription>Set one like “Rs 3,00,000 in Dashain sales”.</EmptyDescription>
           </EmptyHeader>
+          {canSet && (
+            <Button size="sm" onClick={() => setAdding(true)}>
+              <Plus data-icon="inline-start" />
+              New target
+            </Button>
+          )}
         </Empty>
       )}
       {targets && targets.length > 0 && open && (
-        <div className="flex flex-col gap-6 p-4 md:flex-row md:p-6">
-          <ul aria-label="Targets" className="flex flex-col gap-1 md:w-72 md:shrink-0">
-            {targets.map((t) => (
-              <li key={t.id}>
-                <Link
-                  to="/targets"
-                  search={{ id: t.id }}
-                  aria-current={t.id === open.id ? 'page' : undefined}
-                  className={cn(
-                    'flex flex-col gap-1.5 rounded-lg px-3 py-2.5 hover:bg-accent/70',
-                    t.id === open.id && 'bg-accent',
-                  )}
-                >
-                  <span className="flex gap-2">
-                    <span className="flex-1 truncate font-medium text-foreground">{t.name}</span>
-                    <span className={cn('text-xs font-medium', STATE[t.state].className)}>{STATE[t.state].label}</span>
-                  </span>
-                  <Bar target={t} thin />
-                  <span className="text-xs text-muted-foreground">
-                    {amount(t, t.done)} of {amount(t, t.goal)}
-                    {t.daysLeft > 0 && t.state !== 'stopped' ? ` · ${t.daysLeft} days left` : ''}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <div className="flex flex-col gap-6 px-4 md:flex-row md:px-7">
+          <div className="flex flex-col gap-2 md:w-72 md:shrink-0">
+            <ul aria-label="Targets" className="flex flex-col gap-1">
+              {targets.map((t) => (
+                <li key={t.id}>
+                  <Link
+                    to="/reports"
+                    search={(s) => ({ ...s, view: 'targets', target: t.id })}
+                    aria-current={t.id === open.id ? 'page' : undefined}
+                    className={cn(
+                      'flex flex-col gap-1.5 rounded-lg px-3 py-2.5 hover:bg-accent/70',
+                      t.id === open.id && 'bg-accent',
+                    )}
+                  >
+                    <span className="flex gap-2">
+                      <span className="flex-1 truncate font-medium text-foreground">{t.name}</span>
+                      <span className={cn('text-xs font-medium', STATE[t.state].className)}>
+                        {STATE[t.state].label}
+                      </span>
+                    </span>
+                    <Bar target={t} thin />
+                    <span className="text-xs text-muted-foreground">
+                      {amount(t, t.done)} of {amount(t, t.goal)}
+                      {t.daysLeft > 0 && t.state !== 'stopped' ? ` · ${t.daysLeft} days left` : ''}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {canSet && (
+              <Button size="sm" variant="ghost" className="self-start" onClick={() => setAdding(true)}>
+                <Plus data-icon="inline-start" />
+                New target
+              </Button>
+            )}
+          </div>
           <TargetDetail target={open} canSet={canSet} />
         </div>
       )}
@@ -99,6 +104,38 @@ export function Targets({ selected }: { selected?: string }) {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+/** Running targets on Home, each a bar; opens Reports›Targets. Nothing when none are running. */
+export function TargetsCard({ targets }: { targets: TargetItem[] }) {
+  if (!targets.length) return null
+  return (
+    <section aria-labelledby="targets" className="flex flex-col gap-2">
+      <h2 id="targets" className="text-[11px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
+        Targets
+      </h2>
+      <ul className="flex flex-col gap-1">
+        {targets.map((t) => (
+          <li key={t.id}>
+            <Link
+              to="/reports"
+              search={{ view: 'targets', target: t.id }}
+              className="flex flex-col gap-1.5 rounded-lg border px-3 py-2.5 hover:bg-accent/40"
+            >
+              <span className="flex gap-2">
+                <span className="flex-1 truncate font-medium text-foreground">{t.name}</span>
+                <span className={cn('text-xs font-medium', STATE[t.state].className)}>{STATE[t.state].label}</span>
+              </span>
+              <Bar target={t} thin />
+              <span className="text-xs text-muted-foreground">
+                {amount(t, t.done)} of {amount(t, t.goal)} · {t.daysLeft} {t.daysLeft === 1 ? 'day' : 'days'} left
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

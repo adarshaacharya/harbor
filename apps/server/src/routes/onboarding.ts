@@ -8,11 +8,12 @@ import {
   getWorkspace,
   inboxes,
   members,
+  paymentMethods,
   products,
   sql,
   workspaceSettings,
 } from '@harbor/db'
-import type { OnboardingStatus } from '@harbor/shared'
+import { ONBOARDING_STEPS, type OnboardingStatus } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -29,6 +30,7 @@ export async function onboardingStatus(db: Db): Promise<OnboardingStatus> {
     db
       .select({
         products: sql<number>`(select count(*) from ${products})::int`,
+        payments: sql<number>`(select count(*) from ${paymentMethods} where ${paymentMethods.enabled})::int`,
         channels: sql<number>`(select count(*) from ${inboxes} where ${inboxes.config}->>'disconnectedAt' is null)::int`,
         team: sql<number>`(select count(*) from ${members} where ${members.organizationId} = current_setting('app.shop_id', true))::int`,
       })
@@ -40,7 +42,8 @@ export async function onboardingStatus(db: Db): Promise<OnboardingStatus> {
       // Signed in means the account exists; the photo and name are optional to change.
       you: true,
       shop: Boolean(business.category?.trim()),
-      selling: Boolean(business.delivery?.trim() && business.payments?.trim()),
+      // Payment ways come from the Payments page; older shops may have only typed them.
+      selling: Boolean(business.delivery?.trim() && ((counts?.payments ?? 0) > 0 || business.payments?.trim())),
       ai: aiModelReady(ai) && aiPhotoReady(ai),
       products: (counts?.products ?? 0) > 0,
       channel: (counts?.channels ?? 0) > 0,
@@ -102,10 +105,11 @@ export function onboardingRoutes({ db }: { db: Db }) {
     return c.json(await onboardingStatus(db))
   })
 
-  // The last step: AI replies go on and the shop opens on the inbox from now on. Every earlier step must be done.
+  // The last step: AI replies go on and the shop opens from now on. Every earlier step must be done; Try it,
+  // Tailor and Team wait on Home's "Finish setup" card.
   app.post('/complete', can('update', 'Workspace'), async (c) => {
     const status = await onboardingStatus(db)
-    const missing = Object.entries(status.done).filter(([step, done]) => step !== 'live' && !done)
+    const missing = ONBOARDING_STEPS.filter((step) => step !== 'live' && !status.done[step])
     if (missing.length) return c.json({ error: 'Finish the earlier steps first' }, 400)
     await db.update(aiSettings).set({ enabled: true })
     clearAiSettingsCache()

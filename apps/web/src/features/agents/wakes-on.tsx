@@ -7,12 +7,12 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { AiModeLabel } from '@/features/ai-switch'
 import { channelMeta } from '@/features/inbox/channel'
 import { TemplateGallery } from '@/features/routines/templates'
 import { TriggerIcon } from '@/features/routines/trigger-icon'
-import { AiModeSwitch } from '@/features/settings/channels'
 import { useAbility } from '@/hooks/use-ability'
-import { inboxesQuery, routinesQuery, updateRoutine } from '@/lib/api'
+import { aiSettingsQuery, inboxesQuery, routinesQuery, updateRoutine } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 /** Set in the app's code, so it can't be changed here. */
@@ -68,6 +68,8 @@ export function WakesOn({ agent }: { agent: AgentSummary }) {
 
 function CustomerMessages() {
   const { data: inboxes, isPending } = useQuery(inboxesQuery)
+  const { data: ai } = useQuery(aiSettingsQuery)
+  const paused = ai ? !ai.enabled : false
   if (isPending || !inboxes) return <Skeleton className="h-40 rounded-xl" />
   return (
     <Group
@@ -95,7 +97,7 @@ function CustomerMessages() {
             }
             title={meta.label}
             detail={inbox.name || inbox.externalAccountId}
-            end={<AiModeSwitch inbox={inbox} />}
+            end={<AiModeLabel inbox={inbox} paused={paused} />}
           />
         )
       })}

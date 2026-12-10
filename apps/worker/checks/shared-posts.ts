@@ -103,7 +103,10 @@ check(
 
 // 2. Matching, in the dev shop.
 const db = getDb()
-const { rows: shops } = await db.execute<{ id: string }>(sql`select shop_id as id from ai_settings limit 1`)
+// A shop with products: a second, empty test shop may sit beside the sample one.
+const { rows: shops } = await db.execute<{ id: string }>(
+  sql`select s.shop_id as id from ai_settings s where exists (select 1 from products p where p.shop_id = s.shop_id) limit 1`,
+)
 const shop = shops[0]
 if (!shop) throw new Error('No shop in the dev database')
 

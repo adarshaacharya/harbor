@@ -262,12 +262,19 @@ export function SuggestSetupButton() {
         <Lightbulb data-icon="inline-start" />
         <span className="max-md:hidden">Suggest setup</span>
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
-          {open && <SuggestSetup onDone={() => setOpen(false)} />}
-        </DialogContent>
-      </Dialog>
+      <SuggestSetupDialog open={open} onOpenChange={setOpen} />
     </>
+  )
+}
+
+/** The Suggest setup questions in a dialog: from Agents, and from Home's "Finish setup" card. */
+export function SuggestSetupDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
+        {open && <SuggestSetup onDone={() => onOpenChange(false)} />}
+      </DialogContent>
+    </Dialog>
   )
 }
 

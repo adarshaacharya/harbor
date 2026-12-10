@@ -1,6 +1,7 @@
 import {
   addHardCases,
   createTestChat,
+  createTestFromTurns,
   listTestChats,
   runRoutine,
   runTestChats,
@@ -32,6 +33,7 @@ import {
   createTestChatBody,
   type LearnedSkill,
   type Learning,
+  testFromTurnsBody,
   updateTestChatBody,
 } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
@@ -237,6 +239,15 @@ export function learningRoutes({ db }: { db: Db }) {
   app.post('/tests', can('update', 'Workspace'), zValidator('json', createTestChatBody), async (c) => {
     try {
       const row = await createTestChat(c.req.valid('json'), c.get('user').id)
+      return c.json({ id: row?.id }, 201)
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Could not save the test' }, 400)
+    }
+  })
+
+  app.post('/tests/from-chat', can('update', 'Workspace'), zValidator('json', testFromTurnsBody), async (c) => {
+    try {
+      const row = await createTestFromTurns(c.req.valid('json'), c.get('user').id)
       return c.json({ id: row?.id }, 201)
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Could not save the test' }, 400)

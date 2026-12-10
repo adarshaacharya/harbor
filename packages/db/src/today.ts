@@ -2,6 +2,7 @@ import {
   type ApprovalCard,
   type ApprovalKind,
   type AskRisk,
+  alwaysAllowKeyOf,
   formatMoney,
   hasEmptyValue,
   MONEY_APPROVALS,
@@ -9,7 +10,6 @@ import {
   type TodayData,
   type TodayItem,
   type TodayKind,
-  type TodayNumber,
 } from '@harbor/shared'
 import { sql } from 'drizzle-orm'
 import { customersOwing } from './balances.ts'
@@ -17,7 +17,7 @@ import { latestThemes, unmetDemand } from './demand.ts'
 import type { Db } from './index.ts'
 import { LOW_REVIEW } from './reviews.ts'
 import { getWorkspace } from './routing.ts'
-import { aiLimitCached } from './usage.ts'
+import { listTargets } from './targets.ts'
 
 /** Where the sales agent's tests live. */
 const TESTS_PAGE = '/agents/sales?tab=memory'
@@ -25,8 +25,11 @@ const TESTS_PAGE = '/agents/sales?tab=memory'
 /** Unmet demand looks back this far. */
 const DEMAND_DAYS = 7
 
-/** Handed-over chats older than this drop off Today (they're still in the inbox). */
+/** Handed-over chats, stopped replies and flagged chats older than this drop off (they're still in the inbox). */
 const HANDED_OVER_DAYS = 7
+
+/** Approved this often, an ask that doesn't move money offers "Always allow". */
+const TRUST_AFTER = 5
 
 /** The chip each kind of ask gets on Today. */
 const ASK_KIND: Record<ApprovalKind, TodayKind> = {
@@ -83,8 +86,8 @@ const isoNow = (v: string | Date) => new Date(v).toISOString()
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
-/** One ask as a Today item: what it is, the money at stake, its deadline and its one button. */
-function askItem(a: AskRow): TodayItem {
+/** One ask as a Today item: what it is, the money at stake, its deadline, its button, and "Always allow" once trusted. */
+function askItem(a: AskRow, approvedBefore: number): TodayItem {
   const who = a.name ?? 'a customer'
   const amount =
     a.kind === 'refund'
@@ -148,6 +151,13 @@ function askItem(a: AskRow): TodayItem {
     dueAt: iso(a.expires_at),
     since: isoNow(a.created_at),
     action,
+    more:
+      action.do === 'approve' &&
+      !(MONEY_APPROVALS as readonly string[]).includes(a.kind) &&
+      alwaysAllowKeyOf(a.kind) &&
+      approvedBefore >= TRUST_AFTER
+        ? [{ do: 'always_allow', askId: a.id, label: 'Always allow' }]
+        : [],
     href: chat ?? `/approve/${a.id}`,
     heldFromGroup: heldFromGroup(a, draft),
   }
@@ -177,13 +187,15 @@ export function rankToday(items: TodayItem[]) {
 }
 
 /**
- * Today: everything waiting for a person, ranked, with one button each; how the shop did since yesterday; unmet
- * demand and what customers talked about. The page and the morning brief read the same.
+ * Needs you: everything waiting for a person, ranked, with one button each (and quieter ones beside it). One list,
+ * read by Home, the nav badge, the Ask panel and the morning brief, so every count matches. With a person, chats
+ * assigned to someone else are left out: only what waits on *them* counts (Ramp's inbox rule).
  */
-export async function todayData(db: Db): Promise<TodayData> {
-  const { currency, salesTarget, timezone } = await getWorkspace(db)
-  const [asks, questions, posts, orders, handed, broken, lowReviews] = await Promise.all([
-    db.execute<AskRow>(sql`
+export async function needsYou(db: Db, { userId }: { userId?: string } = {}): Promise<TodayItem[]> {
+  const yours = userId ? sql`(c.assignee_user_id is null or c.assignee_user_id = ${userId})` : sql`true`
+  const [asks, questions, posts, orders, handed, broken, lowReviews, approved, stopped, flagged, gaps] =
+    await Promise.all([
+      db.execute<AskRow>(sql`
       select a.id, a.kind, a.summary, a.text, a.card, a.risk, a.expires_at, a.created_at, a.payload, a.conversation_id,
         ct.name, o.total::float as total, o.currency, o.number
       from approvals a
@@ -192,65 +204,101 @@ export async function todayData(db: Db): Promise<TodayData> {
       left join orders o on o.id::text = a.payload->>'orderId'
       where a.status = 'pending' and (a.expires_at is null or a.expires_at > now())
       order by a.created_at desc limit 200`),
-    db.execute<{ id: string; question: string; conversation_id: string; created_at: string; name: string | null }>(
-      sql`
+      db.execute<{ id: string; question: string; conversation_id: string; created_at: string; name: string | null }>(
+        sql`
       select q.id, q.question, q.conversation_id, q.created_at, ct.name
       from owner_questions q
       join conversations c on c.id = q.conversation_id
       left join contacts ct on ct.id = c.contact_id
       where q.status = 'pending' order by q.created_at limit 50`,
-    ),
-    db.execute<{ id: string; caption: string; note: string; scheduled_at: string | null; created_at: string }>(sql`
+      ),
+      db.execute<{ id: string; caption: string; note: string; scheduled_at: string | null; created_at: string }>(sql`
       select id, caption, note, scheduled_at, created_at from posts where status = 'approval'
       order by coalesce(scheduled_at, created_at) limit 30`),
-    db.execute<{
-      id: string
-      number: number
-      customer_name: string | null
-      total: number
-      currency: string
-      created_at: string
-      conversation_id: string | null
-    }>(sql`
+      db.execute<{
+        id: string
+        number: number
+        customer_name: string | null
+        total: number
+        currency: string
+        created_at: string
+        conversation_id: string | null
+      }>(sql`
       select id, number, customer_name, total::float as total, currency, created_at, conversation_id
       from orders where status = 'pending' order by created_at limit 50`),
-    // Handed over and still waiting: no teammate has written since.
-    db.execute<{ conversation_id: string; reason: string; at: string; name: string | null }>(sql`
+      // Handed over and still waiting: no teammate has written since.
+      db.execute<{ conversation_id: string; reason: string; at: string; name: string | null }>(sql`
       select distinct on (a.conversation_id) a.conversation_id, coalesce(a.data->>'reason', a.summary) as reason,
         a.created_at as at, ct.name
       from ai_activity a
       join conversations c on c.id = a.conversation_id
       left join contacts ct on ct.id = c.contact_id
       where a.kind = 'handed_over' and a.created_at > now() - make_interval(days => ${HANDED_OVER_DAYS})
-        and a.reviewed_at is null and c.status <> 'resolved'
+        and a.reviewed_at is null and c.status <> 'resolved' and ${yours}
         and not exists (select 1 from messages r where r.conversation_id = a.conversation_id
           and r.sender_type = 'user' and r.direction = 'outbound' and not r.is_private and r.created_at > a.created_at)
       order by a.conversation_id, a.created_at desc`),
-    // Tests that passed before and fail on their latest run: something the owner changed broke them.
-    db.execute<{ id: string; name: string; at: string }>(sql`
+      // Tests that passed before and fail on their latest run: something the owner changed broke them.
+      db.execute<{ id: string; name: string; at: string }>(sql`
         select t.id, t.name, last.created_at as at from test_chats t
         join lateral (select passed, created_at from test_chat_runs where test_id = t.id
           order by created_at desc limit 1) last on true
         join lateral (select passed from test_chat_runs where test_id = t.id
           order by created_at desc offset 1 limit 1) prev on true
         where not last.passed and prev.passed`),
-    // Low reviews from the last week: the owner may want to make it right.
-    db.execute<{
-      id: string
-      rating: number
-      text: string | null
-      name: string | null
-      conversation_id: string | null
-      created_at: string
-    }>(sql`
+      // Low reviews from the last week: the owner may want to make it right.
+      db.execute<{
+        id: string
+        rating: number
+        text: string | null
+        name: string | null
+        conversation_id: string | null
+        created_at: string
+      }>(sql`
         select r.id, r.rating, r.text, c.name, r.conversation_id, r.created_at
         from reviews r join contacts c on c.id = r.contact_id
         where r.rating <= ${LOW_REVIEW} and not r.hidden and r.created_at > now() - interval '7 days'
         order by r.created_at desc limit 10`),
-  ])
+      // How often each kind was approved by a person, for "Always allow".
+      db.execute<{ kind: ApprovalKind; n: number }>(sql`
+      select kind, count(*)::int as n from approvals
+      where status = 'approved' and decided_by_user_id is not null group by kind`),
+      // Replies the checks stopped, not looked at yet.
+      db.execute<{
+        id: string
+        conversation_id: string | null
+        summary: string
+        original: string | null
+        at: string
+        name: string | null
+      }>(sql`
+      select a.id, a.conversation_id, a.summary, a.data->>'original' as original, a.created_at as at, ct.name
+      from ai_activity a
+      left join conversations c on c.id = a.conversation_id
+      left join contacts ct on ct.id = c.contact_id
+      where a.kind = 'reply_stopped' and a.reviewed_at is null
+        and a.created_at > now() - make_interval(days => ${HANDED_OVER_DAYS})
+        and (c.id is null or ${yours})
+      order by a.created_at desc limit 20`),
+      // Chats the quality review flagged and nobody has judged.
+      db.execute<{ id: string; conversation_id: string; summary: string; at: string; name: string | null }>(sql`
+      select cr.id, cr.conversation_id, cr.summary, cr.created_at as at, ct.name
+      from chat_reviews cr
+      join conversations c on c.id = cr.conversation_id
+      left join contacts ct on ct.id = c.contact_id
+      where cr.flagged and cr.verdict is null
+        and cr.created_at > now() - make_interval(days => ${HANDED_OVER_DAYS}) and ${yours}
+      order by cr.created_at desc limit 20`),
+      // What customers keep asking that the AI didn't know.
+      db.execute<{ id: string; title: string; count: number; created_at: string }>(sql`
+      select id, title, count, created_at from learnings
+      where status = 'proposed' and kind in ('gap', 'knowledge') and count >= 2
+      order by count desc, created_at desc limit 3`),
+    ])
+  const approvedCount = new Map(approved.rows.map((r) => [r.kind, r.n]))
 
   const needs: TodayItem[] = [
-    ...asks.rows.map(askItem),
+    ...asks.rows.map((a) => askItem(a, approvedCount.get(a.kind) ?? 0)),
     ...questions.rows.map(
       (q): TodayItem => ({
         id: `question:${q.id}`,
@@ -264,6 +312,7 @@ export async function todayData(db: Db): Promise<TodayData> {
         dueAt: null,
         since: isoNow(q.created_at),
         action: { do: 'open', href: `/inbox/${q.conversation_id}`, label: 'Answer' },
+        more: [],
         heldFromGroup: null,
         href: `/inbox/${q.conversation_id}`,
       }),
@@ -281,6 +330,7 @@ export async function todayData(db: Db): Promise<TodayData> {
         dueAt: iso(p.scheduled_at),
         since: isoNow(p.created_at),
         action: { do: 'approve_post', postId: p.id, label: 'Approve' },
+        more: [],
         heldFromGroup: null,
         href: '/posts',
       }),
@@ -298,6 +348,7 @@ export async function todayData(db: Db): Promise<TodayData> {
         dueAt: null,
         since: isoNow(o.created_at),
         action: { do: 'confirm_order', orderId: o.id, label: 'Confirm' },
+        more: [],
         heldFromGroup: null,
         href: `/orders?order=${o.number}`,
       }),
@@ -315,6 +366,7 @@ export async function todayData(db: Db): Promise<TodayData> {
         dueAt: null,
         since: isoNow(h.at),
         action: { do: 'open', href: `/inbox/${h.conversation_id}`, label: 'Open chat' },
+        more: [],
         heldFromGroup: null,
         href: `/inbox/${h.conversation_id}`,
       }),
@@ -334,6 +386,7 @@ export async function todayData(db: Db): Promise<TodayData> {
         action: r.conversation_id
           ? { do: 'open', href: `/inbox/${r.conversation_id}`, label: 'Open chat' }
           : { do: 'open', href: '/customers', label: 'Open' },
+        more: [],
         heldFromGroup: null,
         href: r.conversation_id ? `/inbox/${r.conversation_id}` : null,
       }),
@@ -351,6 +404,7 @@ export async function todayData(db: Db): Promise<TodayData> {
         dueAt: null,
         since: isoNow(t.at),
         action: { do: 'open', href: TESTS_PAGE, label: 'See test' },
+        more: [],
         heldFromGroup: null,
         href: TESTS_PAGE,
       }),
@@ -365,9 +419,74 @@ export async function todayData(db: Db): Promise<TodayData> {
         from market_reports where status = 'ready' and created_at > now() - interval '14 days'
         order by created_at desc`),
     ),
+    ...stopped.rows.map(
+      (r): TodayItem => ({
+        id: `stopped:${r.id}`,
+        kind: 'stopped',
+        askKind: null,
+        title: `A reply to ${r.name ?? 'a customer'} was stopped`,
+        detail: r.original ? `“${r.original}”` : r.summary,
+        amount: null,
+        currency: null,
+        risk: 'medium',
+        dueAt: null,
+        since: isoNow(r.at),
+        action: r.conversation_id
+          ? { do: 'open', href: `/inbox/${r.conversation_id}`, label: 'What happened' }
+          : { do: 'looks_fine', what: 'stopped', id: r.id, label: 'Looks fine' },
+        more: r.conversation_id ? [{ do: 'looks_fine', what: 'stopped', id: r.id, label: 'Looks fine' }] : [],
+        heldFromGroup: null,
+        href: r.conversation_id ? `/inbox/${r.conversation_id}` : null,
+      }),
+    ),
+    ...flagged.rows
+      .filter((f) => !handed.rows.some((h) => h.conversation_id === f.conversation_id))
+      .map(
+        (f): TodayItem => ({
+          id: `flagged:${f.id}`,
+          kind: 'flagged',
+          askKind: null,
+          title: `Check the chat with ${f.name ?? 'a customer'}`,
+          detail: f.summary,
+          amount: null,
+          currency: null,
+          risk: 'low',
+          dueAt: null,
+          since: isoNow(f.at),
+          action: { do: 'open', href: `/inbox/${f.conversation_id}`, label: 'What happened' },
+          more: [{ do: 'looks_fine', what: 'flagged', id: f.id, label: 'Looks fine' }],
+          heldFromGroup: null,
+          href: `/inbox/${f.conversation_id}`,
+        }),
+      ),
+    ...gaps.rows.map(
+      (g): TodayItem => ({
+        id: `gap:${g.id}`,
+        kind: 'gap',
+        askKind: null,
+        title: `“${g.title}”`,
+        detail: `Asked ${g.count} times. Teach it the answer.`,
+        amount: null,
+        currency: null,
+        risk: 'low',
+        dueAt: null,
+        since: isoNow(g.created_at),
+        action: { do: 'open', href: '/agents/sales?tab=memory', label: 'Teach it' },
+        more: [],
+        heldFromGroup: null,
+        href: null,
+      }),
+    ),
   ]
 
-  const [sold, chats, customers, paid, cost, month] = await Promise.all([
+  return rankToday(needs)
+}
+
+/** The shop's side of Home and the morning brief's lead: sold since yesterday, the whole list, demand, bookings, targets. */
+export async function todayData(db: Db): Promise<TodayData> {
+  const { currency } = await getWorkspace(db)
+  const [needs, sold, targets] = await Promise.all([
+    needsYou(db),
     db.execute<{ total: number; orders: number; week_ago: number }>(sql`
       select
         coalesce(sum(total) filter (where created_at > now() - interval '1 day' and currency = ${currency}), 0)::float as total,
@@ -375,114 +494,20 @@ export async function todayData(db: Db): Promise<TodayData> {
         coalesce(sum(total) filter (where created_at > now() - interval '8 days'
           and created_at <= now() - interval '7 days' and currency = ${currency}), 0)::float as week_ago
       from orders where status <> 'cancelled' and created_at > now() - interval '8 days'`),
-    db.execute<{ chats: number; alone: number }>(sql`
-      with chats as (
-        select distinct conversation_id as id from messages
-        where direction = 'inbound' and created_at > now() - interval '1 day'
-      )
-      select (select count(*)::int from chats) as chats,
-        (select count(*)::int from chats ch
-          where exists (select 1 from messages r where r.conversation_id = ch.id and r.sender_type = 'ai'
-            and r.direction = 'outbound' and r.created_at > now() - interval '1 day')
-          and not exists (select 1 from messages r where r.conversation_id = ch.id and r.sender_type = 'user'
-            and r.direction = 'outbound' and not r.is_private and r.created_at > now() - interval '1 day')
-          and not exists (select 1 from ai_activity h where h.conversation_id = ch.id and h.kind = 'handed_over'
-            and h.created_at > now() - interval '1 day')) as alone`),
-    db.execute<{ n: number }>(sql`select count(*)::int as n from contacts where created_at > now() - interval '1 day'`),
-    db.execute<{ total: number }>(sql`
-      select coalesce(sum(e.amount) filter (where o.currency = ${currency}), 0)::float as total
-      from order_events e join orders o on o.id = e.order_id
-      where e.kind = 'paid' and e.created_at > now() - interval '1 day'`),
-    db.execute<{ usd: number }>(sql`
-      select coalesce(sum(cost_usd), 0)::float as usd from ai_usage where created_at > now() - interval '1 day'`),
-    aiLimitCached(db),
+    listTargets(db),
   ])
   const s = sold.rows[0] ?? { total: 0, orders: 0, week_ago: 0 }
-  const target = salesTarget ? await monthTarget(db, salesTarget, currency, timezone) : null
-  const ch = chats.rows[0] ?? { chats: 0, alone: 0 }
-  const usd = (n: number) => `US$${n.toFixed(2)}`
-  const all: (TodayNumber & { zero: boolean })[] = [
-    ...(target
-      ? [
-          {
-            key: 'month',
-            label: 'This month',
-            value: formatMoney(target.sold, currency),
-            note: targetNote(target),
-            zero: false,
-          },
-        ]
-      : []),
-    {
-      key: 'sold',
-      label: 'Sold',
-      value: formatMoney(s.total, currency),
-      note: `${s.orders} ${s.orders === 1 ? 'order' : 'orders'}`,
-      zero: s.orders === 0,
-    },
-    {
-      key: 'chats',
-      label: 'Chats',
-      value: String(ch.chats),
-      note: ch.chats ? `${ch.alone} solved by AI` : null,
-      zero: ch.chats === 0,
-    },
-    {
-      key: 'customers',
-      label: 'New customers',
-      value: String(customers.rows[0]?.n ?? 0),
-      note: null,
-      zero: !customers.rows[0]?.n,
-    },
-    {
-      key: 'paid',
-      label: 'Paid in',
-      value: formatMoney(paid.rows[0]?.total ?? 0, currency),
-      note: null,
-      zero: !paid.rows[0]?.total,
-    },
-    {
-      key: 'ai',
-      label: 'AI cost',
-      value: usd(cost.rows[0]?.usd ?? 0),
-      note: month.limit ? `${usd(month.spent)} of ${usd(month.limit)} this month` : null,
-      zero: !cost.rows[0]?.usd,
-    },
-  ]
   return {
     sold: { total: s.total, orders: s.orders, weekAgo: s.week_ago, currency },
-    needs: rankToday(needs),
-    numbers: all.filter((n) => !n.zero).map(({ zero: _, ...n }) => n),
-    hidden: all.filter((n) => n.zero).map((n) => n.label),
+    needs,
     demand: await unmetDemand(db, DEMAND_DAYS),
     themes: await latestThemes(db),
     bookings: await bookingsToday(db),
-    target,
+    targets: targets.filter((t) => t.state === 'on-track' || t.state === 'behind'),
   } satisfies TodayData
 }
 
 /** Sold this calendar month in the shop's time zone, and the days left in it counting today. */
-async function monthTarget(db: Db, target: number, currency: string, timezone: string) {
-  const { rows } = await db.execute<{ sold: number; days_left: number }>(sql`
-    with local as (select now() at time zone ${timezone} as now)
-    select
-      (select coalesce(sum(total), 0)::float from orders
-        where status <> 'cancelled' and currency = ${currency}
-          and created_at >= date_trunc('month', (select now from local)) at time zone ${timezone}) as sold,
-      extract(day from date_trunc('month', (select now from local)) + interval '1 month'
-        - date_trunc('day', (select now from local)))::int as days_left`)
-  const row = rows[0] ?? { sold: 0, days_left: 1 }
-  return { sold: row.sold, target, daysLeft: row.days_left, currency }
-}
-
-/** "40% of NPR 300,000 · NPR 12,000 a day to go", or that the target is met. */
-export function targetNote(t: NonNullable<TodayData['target']>) {
-  const pct = Math.floor((t.sold / t.target) * 100)
-  const of = `${pct}% of ${formatMoney(t.target, t.currency)}`
-  if (t.sold >= t.target) return `${of} · target met`
-  return `${of} · ${formatMoney(Math.ceil((t.target - t.sold) / Math.max(1, t.daysLeft)), t.currency)} a day to go`
-}
-
 /** The shop's bookings still on for the rest of its day, for Today and the morning brief. */
 async function bookingsToday(db: Db) {
   const { timezone } = await getWorkspace(db)
@@ -520,6 +545,7 @@ function lateToPay(owing: Awaited<ReturnType<typeof customersOwing>>): TodayItem
       dueAt: null,
       since: new Date().toISOString(),
       action: { do: 'open', href: '/money?tab=owe', label: 'See who' },
+      more: [],
       heldFromGroup: null,
       href: '/money?tab=owe',
     },
@@ -546,6 +572,7 @@ function trendIdeas({ rows }: { rows: { id: string; title: string; open: number;
       dueAt: null,
       since: new Date(newest.at).toISOString(),
       action: { do: 'open', href, label: 'See ideas' },
+      more: [],
       heldFromGroup: null,
       href,
     },

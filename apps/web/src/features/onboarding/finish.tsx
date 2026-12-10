@@ -10,7 +10,7 @@ import { inboxesQuery, productsQuery, teamQuery } from '@/lib/api'
 const ease = [0.22, 1, 0.36, 1] as const
 const rise = {
   hidden: { opacity: 0, y: 10 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.6, ease } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease } },
 }
 
 /** Triple Whale's kickoff: the owner's agent takes a first look at the shop, typed for the owner to send. */

@@ -254,7 +254,7 @@ export async function processComment(db: Db, adapters: Adapters, c: InboundComme
           } satisfies CommentContext)
         : fillCommentMessage(rule.message, values)
     if (!text) throw new Error('The message came out empty')
-    // Its rule says ask first: the reply waits on Today for a teammate to edit and send.
+    // Its rule says ask first: the reply waits on Home for a teammate to edit and send.
     if (rule.route === 'ask') {
       await requestApproval(db, {
         kind: 'comment_reply',

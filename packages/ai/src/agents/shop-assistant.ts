@@ -29,6 +29,7 @@ import {
   makeChanges,
   markOrderPaid,
   messages,
+  needsYou,
   OrderError,
   or,
   orders,
@@ -455,6 +456,42 @@ const findChats = createTool({
       left join lateral (select m.direction, m.content from messages m where m.conversation_id = c.id
         and m.sender_type <> 'system' and not m.is_private order by m.created_at desc limit 1) last on true
       where ${where} order by c.last_message_at desc nulls last limit ${limit}`)
+  },
+})
+
+/** The same "needs you" list as Home and the nav badge, so Ask's count and the app's always match. */
+const needsYouTool = createTool({
+  id: 'needs-you',
+  description:
+    'What is waiting on the person asking, ranked most urgent first: approvals, questions, orders to confirm, posts, chats handed over, stopped replies, flagged chats, gaps. Use for "what needs me", "anything waiting".',
+  inputSchema: z.object({}),
+  outputSchema: z.object({
+    total: z.number(),
+    items: z.array(
+      z.object({
+        what: z.string(),
+        title: z.string(),
+        detail: z.string().nullable(),
+        money: z.string().nullable(),
+        due: z.string().nullable().describe('YYYY-MM-DD HH:MM, when it closes'),
+        link: z.string().nullable(),
+      }),
+    ),
+  }),
+  outputValidation: 'warn',
+  execute: async (_input, context) => {
+    const items = await needsYou(db(), { userId: who(context).id || undefined })
+    return {
+      total: items.length,
+      items: items.slice(0, 15).map((n) => ({
+        what: n.kind,
+        title: n.title,
+        detail: n.detail?.slice(0, 160) ?? null,
+        money: n.amount != null && n.currency ? formatMoney(n.amount, n.currency) : null,
+        due: n.dueAt ? n.dueAt.slice(0, 16).replace('T', ' ') : null,
+        link: n.href,
+      })),
+    }
   },
 })
 
@@ -2123,6 +2160,7 @@ const readTools = {
   shareSandboxFile,
   whoToMessage,
   findChats,
+  needsYou: needsYouTool,
   stockLevels,
   recentChanges: recentChangesTool,
   checkChanges,
@@ -2470,6 +2508,7 @@ const codeMode = createCodeMode(
       findCustomers,
       customerInsights: customerInsightsTool,
       findChats,
+      needsYou: needsYouTool,
       stockLevels,
       whoToMessage,
       recentChanges: recentChangesTool,
@@ -2487,6 +2526,7 @@ const codeMode = createCodeMode(
 const outsideWords = new UntrustedInputLock(
   toolNames({
     findChats,
+    needsYou: needsYouTool,
     customerInsights: customerInsightsTool,
     queryShopData,
     readPhoto,
@@ -2688,6 +2728,7 @@ export const assistantTools = {
     customerInsightsTool,
     whoToMessage,
     findChats,
+    needsYou: needsYouTool,
     stockLevels,
     recentPosts: postTools.recentPosts,
     savePostIdea: postTools.savePostIdea,

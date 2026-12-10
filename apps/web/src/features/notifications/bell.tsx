@@ -70,10 +70,9 @@ export function NotificationBell({ className }: { className?: string }) {
           )}
         >
           <Bell className="size-4" />
+          {/* A dot, not a count: Home's number is the one that counts what waits on you. */}
           {unread > 0 && (
-            <span className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums ring-2 ring-background">
-              {unread > 99 ? '99+' : unread}
-            </span>
+            <span className="absolute end-1.5 top-1.5 size-2 rounded-full bg-primary ring-2 ring-background" />
           )}
         </button>
       </PopoverTrigger>

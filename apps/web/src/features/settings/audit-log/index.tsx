@@ -4,7 +4,7 @@ import { format, formatDistanceToNowStrict, isToday, isYesterday } from 'date-fn
 import { Eye } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { securityEventsQuery } from '@/lib/api'
-import { ContentSection, SettingsBox } from '../components/content-section'
+import { SettingsBox } from '../components/content-section'
 
 /** What each action reads as in a sentence: "Aadarsha viewed the WooCommerce consumer key". */
 const VERB: Record<string, string> = { 'secret.viewed': 'viewed' }
@@ -38,19 +38,19 @@ const dayOf = (at: string) => {
   return isToday(d) ? 'Today' : isYesterday(d) ? 'Yesterday' : format(d, 'd MMM yyyy')
 }
 
-/** Settings → Audit log: sensitive actions in the shop, newest first. Owners and admins. */
-export function SettingsAuditLog() {
+/** History's "Keys viewed": who looked at saved keys, newest first. Owners and admins. */
+export function KeyViews() {
   const { data, isPending } = useQuery(securityEventsQuery)
   const lines = fold(data ?? [])
   const days = new Map<string, Line[]>()
   for (const l of lines) days.set(dayOf(l.at), [...(days.get(dayOf(l.at)) ?? []), l])
 
   return (
-    <ContentSection title="Audit log" desc="Who looked at saved keys, and when.">
+    <>
       {isPending ? (
         <Skeleton className="h-40 rounded-xl" />
       ) : lines.length === 0 ? (
-        <p className="text-muted-foreground">Nothing yet.</p>
+        <p className="text-muted-foreground">No one has viewed a saved key.</p>
       ) : (
         <div className="flex flex-col gap-5">
           {[...days].map(([day, list]) => (
@@ -86,6 +86,6 @@ export function SettingsAuditLog() {
           ))}
         </div>
       )}
-    </ContentSection>
+    </>
   )
 }

@@ -12,7 +12,6 @@ const TOOL_LABELS: Record<string, string> = {
   sendCodeTool: 'Sent a one-time code',
   invoiceLinkTool: 'Got an invoice link',
   referralCodeTool: 'Gave a refer-a-friend code',
-  stampCardTool: 'Checked their stamp card',
   pointsTool: 'Looked up their points',
   sendPaymentLinkTool: 'Got a payment link',
   scheduleFollowUpTool: 'Planned a follow-up',

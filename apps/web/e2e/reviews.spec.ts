@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
 
 /**
- * Reviews customers gave in chat, on the sample data (a 5★ and a 2★ on the same product): the low one is on Today,
+ * Reviews customers gave in chat, on the sample data (a 5★ and a 2★ on the same product): the low one is on Home,
  * and both show on the product's page with their stars.
  */
-test('a low review is on Today, and reviews show on the product', async ({ page }) => {
-  await page.goto('/today')
+test('a low review is on Home, and reviews show on the product', async ({ page }) => {
+  await page.goto('/home')
   const needs = page.getByRole('region', { name: /Needs you/ })
   await needs.getByRole('listitem').first().waitFor()
   const more = needs.getByRole('button', { name: /\d+ more/ })

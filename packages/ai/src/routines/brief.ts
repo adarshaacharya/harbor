@@ -1,6 +1,6 @@
-import { type Db, getDb, getWorkspace, sql, targetNote, todayData } from '@harbor/db'
+import { type Db, getDb, getWorkspace, sql, todayData } from '@harbor/db'
 import { publicUrl } from '@harbor/env'
-import { formatMoney, type TodayData, type TodayItem } from '@harbor/shared'
+import { formatMoney, type TargetItem, type TodayData, type TodayItem } from '@harbor/shared'
 
 /** How many waiting items the brief lists, and how many get a one-tap button. */
 const LISTED = 5
@@ -46,6 +46,15 @@ async function lastWeek(db: Db) {
   return rows[0] ?? { total: 0, orders: 0, before: 0 }
 }
 
+/** "Dashain sales: NPR 120,000 of NPR 300,000 · behind · 12 days left." */
+function targetLine(t: TargetItem) {
+  const n = (v: number) =>
+    t.measure === 'sales'
+      ? formatMoney(v, t.currency)
+      : `${Math.round(v)} ${t.measure === 'orders' ? 'orders' : 'customers'}`
+  return `${t.name}: ${n(t.done)} of ${n(t.goal)}${t.state === 'behind' ? ' · behind' : ''} · ${t.daysLeft} ${t.daysLeft === 1 ? 'day' : 'days'} left.`
+}
+
 const change = (now: number, before: number) =>
   before > 0 && now !== before
     ? `, ${now > before ? 'up' : 'down'} ${Math.abs(Math.round(((now - before) / before) * 100))}%`
@@ -64,7 +73,7 @@ export function weeklyQuestion(data: TodayData) {
 }
 
 /**
- * The Today brief, built in code from the same data as the Today page: how yesterday went, what needs you (with
+ * The daily digest, built in code from the same data as Home: how yesterday went, what needs you (with
  * one-tap buttons on Telegram), and unmet demand. On Mondays it adds last week's numbers and one question worth
  * asking, with a link that opens the assistant with it.
  */
@@ -80,7 +89,7 @@ export async function buildBrief(db: Db = getDb(), now = new Date(), appUrl = pu
       ? `Since yesterday: ${formatMoney(total, currency)} from ${orders} ${orders === 1 ? 'order' : 'orders'}${change(total, weekAgo)}.`
       : 'No sales since yesterday.',
   ]
-  if (data.target) lines.push(`This month: ${formatMoney(data.target.sold, currency)}, ${targetNote(data.target)}.`)
+  lines.push(...data.targets.map(targetLine))
   if (weekly) {
     const week = await lastWeek(db)
     lines.push(
@@ -90,7 +99,7 @@ export async function buildBrief(db: Db = getDb(), now = new Date(), appUrl = pu
   const needs = data.needs
   lines.push('', needs.length ? `**Needs you · ${needs.length}**` : 'Nothing needs you right now.')
   lines.push(...needs.slice(0, LISTED).map((item, i) => `${i + 1}. ${line(item, now)}`))
-  if (needs.length > LISTED) lines.push(`…and ${needs.length - LISTED} more on Today.`)
+  if (needs.length > LISTED) lines.push(`…and ${needs.length - LISTED} more on Home.`)
   if (data.bookings.length) {
     const { timezone: tz } = await getWorkspace(db)
     const time = new Intl.DateTimeFormat('en-GB', {
@@ -127,7 +136,7 @@ export async function buildBrief(db: Db = getDb(), now = new Date(), appUrl = pu
     .slice(0, BUTTONS)
   const buttons: BriefButton[][] = [
     ...(taps.length ? [taps.slice(0, 2), ...(taps.length > 2 ? [taps.slice(2)] : [])] : []),
-    [{ text: 'Open Today', url: `${appUrl}/today` }],
+    [{ text: 'Open Home', url: `${appUrl}/home` }],
   ]
   return { report: lines.join('\n'), buttons, weekly, needsYou: needs.length }
 }

@@ -4,7 +4,6 @@ import {
   formatMoney,
   type PointsCard,
   type ReferralOffer,
-  type StampCard,
 } from '@harbor/shared'
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { requestApproval } from './approvals.ts'
@@ -303,7 +302,7 @@ export type RewardAsk = {
   off: ReferralOffer['reward']
   note: string
   message: string
-  reason: 'referral' | 'stamps' | 'points'
+  reason: 'referral' | 'points'
   /** The order that earned it; none for points a customer asked to use. */
   orderId?: string
   /** Points it uses, kept on the code it makes. */
@@ -312,38 +311,6 @@ export type RewardAsk = {
 
 const offText = (off: ReferralOffer['reward'], currency: string) =>
   off.kind === 'percent' ? `${off.value}% off` : `${formatMoney(off.value, currency)} off`
-
-/** A stamp card note starts every code it gives, so the stamps it used are counted from them. */
-const STAMP_NOTE = 'Stamp card'
-
-/** A customer's stamps: orders confirmed (not cancelled) less the ones already turned into thank-yous. */
-export async function stampsFor(db: Db | Tx, contactId: string) {
-  const card = await stampCard(db)
-  if (!card) return undefined
-  const [row] = await db
-    .select({
-      orders: sql<number>`(select count(*)::int from ${orders} o where o.contact_id = ${contactId} and o.status in ('confirmed', 'fulfilled'))`,
-      given: sql<number>`(select count(*)::int from ${discountCodes} d where d.contact_id = ${contactId} and d.note like ${`${STAMP_NOTE}%`})`,
-    })
-    .from(sql`(select 1) as one`)
-  const stamps = Math.max(0, (row?.orders ?? 0) - (row?.given ?? 0) * card.orders)
-  return { stamps, card }
-}
-
-export async function stampCard(db: Db | Tx) {
-  const [row] = await db.select({ stamps: workspaceSettings.stamps }).from(workspaceSettings)
-  return row?.stamps ?? null
-}
-
-export async function saveStampCard(db: Db, card: StampCard | null) {
-  await db
-    .insert(workspaceSettings)
-    .values({ stamps: card })
-    .onConflictDoUpdate({
-      target: workspaceSettings.shopId,
-      set: { stamps: card },
-    })
-}
 
 export async function pointsCard(db: Db | Tx) {
   const [row] = await db.select({ points: workspaceSettings.points }).from(workspaceSettings)
@@ -406,60 +373,6 @@ export async function askPointsUse(db: Db, input: { contactId: string; conversat
     } satisfies RewardAsk,
   })
   return { points, value: formatMoney(value, currency) }
-}
-
-/**
- * A confirmed order filled a customer's stamp card: their thank-you waits for the owner on Today, once (not while
- * one is already waiting), in the order's chat.
- */
-export async function askStampReward(db: Db | Tx, orderId: string) {
-  const [order] = await db
-    .select({
-      number: orders.number,
-      contactId: orders.contactId,
-      chat: orders.conversationId,
-      currency: orders.currency,
-    })
-    .from(orders)
-    .where(eq(orders.id, orderId))
-  if (!order) return
-  const status = await stampsFor(db, order.contactId)
-  if (!status || status.stamps < status.card.orders) return
-  const [waiting] = await db
-    .select({ id: approvals.id })
-    .from(approvals)
-    .where(
-      and(
-        eq(approvals.kind, 'reward'),
-        eq(approvals.status, 'pending'),
-        sql`${approvals.payload}->>'reason' = 'stamps' and ${approvals.payload}->>'contactId' = ${order.contactId}`,
-      ),
-    )
-  if (waiting) return
-  const [chat] = order.chat
-    ? [{ id: order.chat }]
-    : await db
-        .select({ id: conversations.id })
-        .from(conversations)
-        .where(eq(conversations.contactId, order.contactId))
-        .orderBy(desc(conversations.lastMessageAt))
-        .limit(1)
-  if (!chat) return
-  const [who] = await db.select({ name: contacts.name }).from(contacts).where(eq(contacts.id, order.contactId))
-  const off = offText(status.card.reward, order.currency)
-  await requestApproval(db as Db, {
-    kind: 'reward',
-    conversationId: chat.id,
-    summary: `${who?.name ?? 'A customer'} filled their stamp card (${status.card.orders} orders). Give ${off} their next order.`,
-    payload: {
-      contactId: order.contactId,
-      off: status.card.reward,
-      note: `${STAMP_NOTE}: ${status.card.orders} orders (#${order.number})`,
-      message: `That’s ${status.card.orders} orders, thank you! Here is ${off} your next one: {code}`,
-      reason: 'stamps',
-      orderId,
-    } satisfies RewardAsk,
-  })
 }
 
 /**

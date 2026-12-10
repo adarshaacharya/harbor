@@ -23,13 +23,15 @@ export const AGENT_META: Record<BuiltInAgentId, { name: string; job: string; whe
 export const AGENT_TABS = ['activity', 'instructions', 'skills', 'wakes', 'limits', 'memory', 'learned'] as const
 export type AgentTab = (typeof AGENT_TABS)[number]
 /** Opened beside an agent's page rather than as tabs. */
-export type AgentPanel = 'memory' | 'activity' | 'practice' | 'versions'
+export type AgentPanel = 'memory' | 'activity' | 'versions'
 export const panelOf = (tab: AgentTab | undefined): AgentPanel | undefined =>
   tab === 'memory' || tab === 'learned' ? 'memory' : tab === 'activity' ? 'activity' : undefined
 
-/** The Agents page: the agents, the Library to add more from, and the skills and knowledge they share. */
-export const AGENTS_PAGE_TABS = ['agents', 'library', 'test', 'discovery', 'skills', 'artifacts', 'knowledge'] as const
+/** The Agents page: the agents, and the skills (with their artifacts) and knowledge they share. */
+export const AGENTS_PAGE_TABS = ['agents', 'skills', 'knowledge'] as const
 export type AgentsPageTab = (typeof AGENTS_PAGE_TABS)[number]
+/** Tabs that moved: Library to Agents, Artifacts to Skills, Test and Discovery to Review. */
+export const OLD_AGENTS_TABS = ['library', 'artifacts', 'test', 'discovery'] as const
 
 /** The letter on an agent's avatar. */
 export const initialOf = (name: string) => name.trim().charAt(0).toUpperCase() || 'A'

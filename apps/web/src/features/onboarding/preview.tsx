@@ -1,4 +1,4 @@
-import { type Channel, formatMoney, type InboxItem, type ProductItem, type ShopTeammate } from '@harbor/shared'
+import { type Channel, formatMoney, type InboxItem, type ProductItem } from '@harbor/shared'
 import { Check, Globe } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
@@ -39,19 +39,32 @@ function Card({ className, children }: { className?: string; children: ReactNode
   )
 }
 
-/** The shop's logo, or its first letter until there is one. */
+/** The shop's logo, or its first letter until there is one; a new logo or letter settles in with a small scale. */
 function ShopMark({ logo, name, className }: { logo: string | null; name: string; className?: string }) {
-  if (logo) return <img src={logo} alt="" className={cn('shrink-0 rounded-full border object-cover', className)} />
-  if (!name.trim()) return <Logo className={cn('shrink-0 rounded-full [&_svg]:size-1/2', className)} />
+  const letter = name.trim().charAt(0)
   return (
-    <span
-      className={cn(
-        'flex shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground uppercase',
-        className,
-      )}
+    <motion.span
+      key={logo ?? (letter || 'none')}
+      initial={{ opacity: 0, scale: 0.85 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.3, ease }}
+      className="flex shrink-0"
     >
-      {name.trim().charAt(0)}
-    </span>
+      {logo ? (
+        <img src={logo} alt="" className={cn('shrink-0 rounded-full border object-cover', className)} />
+      ) : !letter ? (
+        <Logo className={cn('shrink-0 rounded-full [&_svg]:size-1/2', className)} />
+      ) : (
+        <span
+          className={cn(
+            'flex shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground uppercase',
+            className,
+          )}
+        >
+          {letter}
+        </span>
+      )}
+    </motion.span>
   )
 }
 
@@ -73,7 +86,12 @@ function Thread({ lines }: { lines: Line[] }) {
             transition={{ duration: 0.35, ease }}
             className={cn('flex max-w-[85%] flex-col gap-1', line.from === 'ai' ? 'items-end self-end' : 'self-start')}
           >
-            <p
+            {/* Filling a line in swaps its hint for the answer with a short fade; typing after that just updates it. */}
+            <motion.p
+              key={line.text ? 'filled' : 'empty'}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.25 }}
               className={cn(
                 'rounded-2xl px-3 py-2 break-words whitespace-pre-line',
                 line.from === 'ai' ? 'rounded-br-md bg-muted ring-1 ring-border ring-inset' : 'rounded-bl-md bg-muted',
@@ -81,7 +99,7 @@ function Thread({ lines }: { lines: Line[] }) {
               )}
             >
               {line.text || line.empty}
-            </p>
+            </motion.p>
             {line.from === 'ai' && line.text && <AiTag />}
           </motion.div>
         ))}
@@ -233,13 +251,19 @@ export function ProductsPreview({ products, currency }: { products: ProductItem[
           ]}
         />
         {first && (
-          <div className="mx-4 mb-4 flex items-center gap-3 rounded-xl border p-2.5">
+          <motion.div
+            key={first.id}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease }}
+            className="mx-4 mb-4 flex items-center gap-3 rounded-xl border p-2.5"
+          >
             <ProductThumb name={first.name} src={first.images[0]} className="size-11 rounded-lg" />
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="truncate text-sm font-medium">{first.name}</span>
               <span className="text-xs text-muted-foreground">{price}</span>
             </span>
-          </div>
+          </motion.div>
         )}
       </Card>
     </PreviewFrame>
@@ -305,49 +329,6 @@ export function ChannelPreview({ inboxes }: { inboxes: InboxItem[] }) {
             </div>
           )
         })}
-      </Card>
-    </PreviewFrame>
-  )
-}
-
-/** Step "Team": chats shared out, the AI on most and teammates on the rest. */
-export function TeamPreview({ team }: { team: ShopTeammate[] }) {
-  const people = team.slice(0, 3)
-  const rows = [
-    { customer: 'Maya Chen', channel: 'whatsapp' as const, text: 'Order confirmed, thank you!', who: null },
-    { customer: 'Priya Shah', channel: 'instagram' as const, text: 'Bulk order for a wedding', who: people[0] },
-    { customer: 'Daniel Kim', channel: 'widget' as const, text: 'Where is my parcel?', who: people[1] ?? null },
-  ]
-  return (
-    <PreviewFrame caption="Who's on each chat">
-      <Card>
-        {rows.map((row) => (
-          <div key={row.customer} className="flex items-center gap-3 border-b px-4 py-3 last:border-b-0">
-            <ContactAvatar name={row.customer} channel={row.channel} size="sm" />
-            <span className="flex min-w-0 flex-1 flex-col leading-tight">
-              <span className="truncate text-sm font-medium">{row.customer}</span>
-              <span className="truncate text-xs text-muted-foreground">{row.text}</span>
-            </span>
-            {row.who ? (
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                {row.who.image ? (
-                  <img src={row.who.image} alt="" className="size-5 rounded-full object-cover" />
-                ) : (
-                  <ContactAvatar
-                    name={row.who.name || row.who.email}
-                    size="sm"
-                    className="[&>span:first-child]:size-5"
-                  />
-                )}
-                {row.who.name.split(' ')[0]}
-              </span>
-            ) : (
-              <span className="rounded-[5px] bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                AI
-              </span>
-            )}
-          </div>
-        ))}
       </Card>
     </PreviewFrame>
   )

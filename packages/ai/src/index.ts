@@ -221,6 +221,7 @@ export {
   checkAgentSteps,
   checkSkillEdit,
   createTestChat,
+  createTestFromTurns,
   listTestChats,
   runAgentTests,
   runTestChats,

@@ -25,7 +25,6 @@ import {
   referralOffer,
   skillInForce,
   sql,
-  stampCard,
   workspaceSettings,
 } from '@harbor/db'
 import { type AiSellingStyle, type AiTone, agentWordsText, type Channel, shopStatus } from '@harbor/shared'
@@ -101,7 +100,6 @@ import {
   sendPaymentLinkTool,
   sendProductCardsTool,
   sendProductPhotosTool,
-  stampCardTool,
   storeCheckoutTool,
   updateCustomerProfileTool,
 } from '../tools.ts'
@@ -615,7 +613,6 @@ const salesConfig = {
       // Codes from the online store, or the shop's own (Settings → Discount codes).
       ...((await hasOnlineStore(db, 'coupons')) || (await hasDiscountCodes(db)) ? { checkCouponTool } : {}),
       ...((await referralOffer(db)) ? { referralCodeTool } : {}),
-      ...((await stampCard(db)) ? { stampCardTool } : {}),
       ...((await pointsCard(db)) ? { pointsTool } : {}),
       ...((await hasOnlineStore(db, 'delivery')) && (await storeDeliveryReadable(db)) ? { deliveryFeeTool } : {}),
       ...((await hasOnlineStore(db, 'refunds')) ? { requestRefundTool } : {}),

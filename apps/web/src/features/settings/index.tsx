@@ -3,19 +3,14 @@ import { Outlet, useLocation } from '@tanstack/react-router'
 import {
   Activity,
   Bell,
-  Bot,
   CircleUser,
-  Clock,
   Cpu,
   CreditCard,
-  FileText,
   History,
   Link2,
-  MessageSquareReply,
   Palette,
   Plug,
   Radio,
-  ScrollText,
   Send,
   Store,
   Tag,
@@ -31,7 +26,6 @@ import {
   inboxesQuery,
   labelsQuery,
   systemQuery,
-  templatesQuery,
   usersQuery,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -52,7 +46,6 @@ export function Settings() {
   const { data: labels } = useQuery(labelsQuery)
   const { data: fields } = useQuery(customerFieldsQuery)
   const { data: replies } = useQuery(cannedResponsesQuery)
-  const { data: templates } = useQuery(templatesQuery)
   const canManage = useAbility().can('update', 'Workspace')
   const { data: system } = useQuery({ ...systemQuery, enabled: canManage })
   const sections = [
@@ -61,33 +54,25 @@ export function Settings() {
       items: [
         { title: 'Shop', href: '/settings/shop', icon: Store },
         { title: 'Payments', href: '/settings/payments', icon: CreditCard },
-        { title: 'Discount codes', href: '/settings/discounts', icon: TicketPercent },
-        { title: 'Chat links', href: '/settings/chat-links', icon: Link2 },
+        { title: 'Discounts & rewards', href: '/settings/discounts', icon: TicketPercent },
+        { title: 'Links', href: '/settings/links', icon: Link2 },
         { title: 'Channels', href: '/settings/channels', icon: Radio, count: inboxes?.length },
-        { title: 'Team', href: '/settings/team', icon: Users, count: users?.length },
-        { title: 'Assignment & hours', href: '/settings/routing', icon: Clock },
-        ...(canManage
-          ? [
-              { title: 'Changes', href: '/settings/changes', icon: History },
-              { title: 'Audit log', href: '/settings/audit-log', icon: ScrollText },
-            ]
-          : []),
+      ],
+    },
+    {
+      title: 'Team',
+      items: [{ title: 'Team', href: '/settings/team', icon: Users, count: users?.length }],
+    },
+    {
+      title: 'Customers',
+      items: [
+        { title: 'Labels', href: '/settings/labels', icon: Tag, count: labels?.length },
+        { title: 'Customer fields', href: '/settings/customer-fields', icon: TextCursorInput, count: fields?.length },
       ],
     },
     {
       title: 'Replies',
-      items: [
-        { title: 'Saved replies', href: '/settings/saved-replies', icon: Zap, count: replies?.length },
-        {
-          title: 'WhatsApp templates',
-          href: '/settings/templates',
-          icon: FileText,
-          count: templates?.items.length,
-        },
-        { title: 'Comment replies', href: '/settings/comments', icon: MessageSquareReply },
-        { title: 'Labels', href: '/settings/labels', icon: Tag, count: labels?.length },
-        { title: 'Customer fields', href: '/settings/customer-fields', icon: TextCursorInput, count: fields?.length },
-      ],
+      items: [{ title: 'Saved replies', href: '/settings/saved-replies', icon: Zap, count: replies?.length }],
     },
     {
       title: 'AI',
@@ -97,8 +82,7 @@ export function Settings() {
       title: 'Connect',
       items: [
         { title: 'Connectors', href: '/settings/connectors', icon: Plug },
-        { title: 'Telegram', href: '/settings/telegram', icon: Send },
-        { title: 'Claude & ChatGPT', href: '/settings/ai-apps', icon: Bot },
+        { title: 'Other apps', href: '/settings/other-apps', icon: Send },
       ],
     },
     {
@@ -115,6 +99,7 @@ export function Settings() {
           {
             title: 'Advanced',
             items: [
+              { title: 'History', href: '/settings/history', icon: History },
               {
                 title: 'System',
                 href: '/settings/system',

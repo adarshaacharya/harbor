@@ -20,9 +20,9 @@ import { ViewTabs } from '@/components/data/view-tabs'
 import { PageHeader } from '@/components/layout/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ContactAvatar, channelMeta } from '@/features/inbox/channel'
-import { reportQuery } from '@/lib/api'
+import { TargetsView } from '@/features/targets'
+import { chatLinksQuery, reportQuery, salePagesQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { AiResultsView } from './ai-results'
 import { BarChart, type BarRow, HourHeatmap, Legend, type Series } from './charts'
 
 const route = getRouteApi('/_authenticated/reports/')
@@ -162,26 +162,28 @@ function summaryStats(r: ReportData): Stat[] {
 const dayLabel = (date: string, days: number) => format(parseISO(date), days > 7 ? 'd MMM' : 'EEE')
 
 export function Reports() {
-  const { days = 30, view } = route.useSearch()
+  const { days = 30, view, target } = route.useSearch()
   const navigate = route.useNavigate()
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const { data, isPending, isError, error } = useQuery({ ...reportQuery({ days, tz }), enabled: view !== 'ai' })
+  const { data, isPending, isError, error } = useQuery({ ...reportQuery({ days, tz }), enabled: view !== 'targets' })
   const views = (
     <ViewTabs
       label="Report"
       value={view ?? 'overview'}
-      onChange={(v) => void navigate({ search: (s) => ({ ...s, view: v === 'ai' ? 'ai' : undefined }), replace: true })}
+      onChange={(v) =>
+        void navigate({ search: (s) => ({ ...s, view: v === 'targets' ? 'targets' : undefined }), replace: true })
+      }
       tabs={[
         { value: 'overview', label: 'Overview' },
-        { value: 'ai', label: 'AI results' },
+        { value: 'targets', label: 'Targets' },
       ]}
     />
   )
-  if (view === 'ai')
+  if (view === 'targets')
     return (
-      <div className="@container/reports flex min-h-0 flex-1 flex-col overflow-y-auto pb-8 text-[13px]">
-        <PageHeader className="mb-4" title="Reports" description="What the AI did on its own." actions={views} />
-        <AiResultsView />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-8 text-[13px]">
+        <PageHeader className="mb-4" title="Reports" description="Numbers to reach by a date." actions={views} />
+        <TargetsView selected={target} />
       </div>
     )
 
@@ -482,8 +484,14 @@ function Deliveries({ report: r, days, currency }: { report: DeliveryReport; day
 /** "shop.com/sale/red-kurta": the address without the parts everyone has. */
 const linkLabel = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
 
-/** Links sent in chat: how many customers opened, and the orders placed within days of opening one. */
+/**
+ * Every link the shop uses: links sent in chat (how many opened, and orders within days of opening one), then chat
+ * links and sale pages since they were made. The only place their numbers show; Settings›Links lists them.
+ */
 function Links({ report: r, days, currency }: { report: LinkReport; days: number; currency: string }) {
+  const { data: chatLinks } = useQuery(chatLinksQuery)
+  const { data: salePages = [] } = useQuery(salePagesQuery)
+  const shared = chatLinks?.links ?? []
   const figures = [
     { label: 'Sent', value: String(r.sent) },
     { label: 'Opened', value: rate(r.opened, r.sent), note: `${r.opened} of ${r.sent}` },
@@ -497,7 +505,7 @@ function Links({ report: r, days, currency }: { report: LinkReport; days: number
       className="@5xl/reports:col-span-3"
     >
       {r.sent === 0 ? (
-        <p className="text-muted-foreground">No links sent in this range.</p>
+        <p className="text-muted-foreground">No links sent in chats in this range.</p>
       ) : (
         <>
           <dl className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-4">
@@ -538,7 +546,71 @@ function Links({ report: r, days, currency }: { report: LinkReport; days: number
           </table>
         </>
       )}
+      {shared.length > 0 && (
+        <SinceMade
+          label="Chat links"
+          head={['Chats', 'Orders', 'Sales']}
+          rows={shared.map((l) => ({
+            key: l.id,
+            name: l.name,
+            cells: [String(l.chats), String(l.orders), l.sales ? formatMoney(l.sales, currency) : '—'],
+          }))}
+        />
+      )}
+      {salePages.length > 0 && (
+        <SinceMade
+          label="Sale pages"
+          head={['Visits', 'Orders', 'Sales']}
+          rows={salePages.map((p) => ({
+            key: p.id,
+            name: p.title,
+            cells: [
+              String(p.opens),
+              p.orders === null ? '—' : String(p.orders),
+              p.sales ? formatMoney(p.sales, currency) : '—',
+            ],
+          }))}
+        />
+      )}
     </Panel>
+  )
+}
+
+/** Links counted since they were made, not for the period above. */
+function SinceMade({
+  label,
+  head,
+  rows,
+}: {
+  label: string
+  head: [string, string, string]
+  rows: { key: string; name: string; cells: string[] }[]
+}) {
+  return (
+    <table className="w-full table-fixed text-[13px]">
+      <thead className="text-xs text-muted-foreground">
+        <tr>
+          <th className="pb-2 text-start font-normal">
+            {label} <span className="text-faint-foreground">· since made</span>
+          </th>
+          <th className="w-16 pb-2 ps-3 text-end font-normal">{head[0]}</th>
+          <th className="w-16 pb-2 ps-3 text-end font-normal">{head[1]}</th>
+          <th className="w-28 pb-2 ps-3 text-end font-normal">{head[2]}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.key} className="border-t">
+            <td className="truncate py-2 font-medium text-foreground">{r.name}</td>
+            {r.cells.map((c, i) => (
+              <td key={head[i]} className="truncate py-2 ps-3 text-end tabular-nums">
+                {c}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 

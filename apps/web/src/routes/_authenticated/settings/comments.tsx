@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { SettingsComments } from '@/features/settings/comments'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// Comment replies live in Posts›Comments now.
 export const Route = createFileRoute('/_authenticated/settings/comments')({
-  component: SettingsComments,
+  beforeLoad: () => {
+    throw redirect({ to: '/posts', search: { tab: 'comments' }, replace: true })
+  },
 })

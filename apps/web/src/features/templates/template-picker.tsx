@@ -93,7 +93,7 @@ function ChooseTemplate({ onChoose, onClose }: { onChoose: (t: MessageTemplate) 
           <p className="font-medium">No approved templates yet</p>
           <p className="text-muted-foreground">Create one and WhatsApp will review it, usually within minutes.</p>
           <Button asChild variant="outline" size="sm" className="mt-2">
-            <Link to="/settings/templates" onClick={onClose}>
+            <Link to="/broadcasts" search={{ tab: 'templates' }} onClick={onClose}>
               Go to templates
             </Link>
           </Button>

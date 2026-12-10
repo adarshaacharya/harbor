@@ -38,11 +38,11 @@ const REPORT = {
 }
 
 /**
- * The Inspector: every AI chat checked, how many were right by agent and skill, and a flagged chat with what went
+ * Review: every AI chat checked, how many were right by agent and skill, and a flagged chat with what went
  * wrong in which reply. Fix it turns the owner's correction into a rule to keep; Keep as test and Not a problem work
  * from here. The report and those calls are mocked, so no AI is called and nothing is saved.
  */
-test('the Inspector shows what went wrong and fixes it from there', async ({ page }) => {
+test('Review shows what went wrong and fixes it from there', async ({ page }) => {
   let verdict: unknown = null
   let kept: unknown = null
   await page.route('**/api/quality/inspector*', (route) => route.fulfill({ json: REPORT }))
@@ -69,18 +69,15 @@ test('the Inspector shows what went wrong and fixes it from there', async ({ pag
   )
 
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/today')
-  await page
-    .getByRole('link', { name: /Inspector/ })
-    .first()
-    .click()
-  await expect(page).toHaveURL(/\/inspector/)
+  await page.goto('/home')
+  await page.getByRole('link', { name: 'Review', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/review/)
   await expect(page.getByText('94%')).toBeVisible()
   await expect(page.getByText('Sure! You can return it within 30 days of delivery 😊')).toBeVisible()
   await expect(page.getByText('Wrong price, stock or policy')).toBeVisible()
   await expect(page.getByText('Confirm cash on delivery')).toBeVisible()
   await expect(page.getByText('Delivery to Pokhara')).toBeVisible()
-  await page.screenshot({ path: test.info().outputPath('inspector.png') })
+  await page.screenshot({ path: test.info().outputPath('review.png') })
 
   // Fix it: what it should have said becomes a rule to keep.
   await page.getByRole('button', { name: 'Fix it' }).click()

@@ -19,7 +19,7 @@ import { users } from './auth-schema.ts'
 import { openOffers } from './bargain.ts'
 import { tagOrderFromChat } from './chat-links.ts'
 import { codChecks } from './cod-checks.ts'
-import { askReferralReward, askStampReward, checkDiscountCode, rediscount } from './discounts.ts'
+import { askReferralReward, checkDiscountCode, rediscount } from './discounts.ts'
 import type { Db } from './index.ts'
 import { addShopEvent } from './routines.ts'
 import {
@@ -887,10 +887,9 @@ export async function confirmOrder(db: Db, id: string, actor: OrderActor, option
     await addNote(tx, order.conversationId, `Order #${order.number} confirmed by ${actor.name}`)
     return order.id
   })
-  // A friend ordered with someone's referral code: their thank-you waits for the owner on Today.
+  // A friend ordered with someone's referral code: their thank-you waits for the owner on Home.
   if (confirmed) {
     await askReferralReward(db, confirmed)
-    await askStampReward(db, confirmed)
   }
   return confirmed
 }

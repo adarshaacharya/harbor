@@ -1,7 +1,7 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
-import { AiDayPage } from '@/features/ai-day'
 
+// Today and AI's day became Home.
 export const Route = createFileRoute('/_authenticated/ai-day/')({
   validateSearch: z.object({
     days: z
@@ -9,5 +9,7 @@ export const Route = createFileRoute('/_authenticated/ai-day/')({
       .optional()
       .catch(undefined),
   }),
-  component: AiDayPage,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: '/home', search, replace: true })
+  },
 })

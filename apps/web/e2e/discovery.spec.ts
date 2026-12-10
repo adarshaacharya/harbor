@@ -66,7 +66,7 @@ test('Discovery shows each product search step by step, the picking rules and wh
   await page.request.put('/api/discovery/rules', { data: { rules: [] } })
 
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/agents?tab=discovery')
+  await page.goto('/review?tab=search')
   await expect(page.getByText('91%')).toBeVisible()
   const funnel = page.getByLabel('Funnel')
   await expect(funnel).toContainText('412')

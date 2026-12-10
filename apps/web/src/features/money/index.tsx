@@ -187,7 +187,7 @@ export function Money() {
             ))}
           </Rows>
         ) : tab === 'expenses' ? (
-          <Expenses expenses={data.expenses} owed={data.owed} money={money} />
+          <Expenses expenses={data.expenses} aiUsd={data.aiCostUsd} owed={data.owed} money={money} />
         ) : (
           <Rows empty="No fees or refunds in this period.">
             {data.out.map((r) => (

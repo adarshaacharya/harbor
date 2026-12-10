@@ -63,7 +63,7 @@ export function ChatAskCard({ item }: { item: ApprovalItem }) {
   const [text, setText] = useState(item.text ?? '')
   const edited = draft && text !== item.text ? text : undefined
   const refresh = () => {
-    for (const key of ['approvals', 'messages', 'returns', 'today', 'ai-day'])
+    for (const key of ['approvals', 'messages', 'returns', 'needs', 'today', 'ai-day'])
       void queryClient.invalidateQueries({ queryKey: [key] })
   }
   const decide = useMutation({

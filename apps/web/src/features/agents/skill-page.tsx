@@ -33,7 +33,7 @@ import { useAgents } from './use-agents'
 
 /**
  * A skill on its own page (Manifest's skill card): its version and who approved it, how it's doing (right answers
- * from the Inspector, how often it's followed, its tests, chats that need a look), its words to edit, and Try it.
+ * from Review, how often it's followed, its tests, chats that need a look), its words to edit, and Try it.
  */
 export function SkillPage({ skillId }: { skillId: string }) {
   const { data: skills } = useQuery(playbooksQuery)
@@ -184,7 +184,7 @@ function SkillNumbers({ skill }: { skill: Playbook }) {
       value: own.length ? `${passing}/${own.length}` : '–',
       note: own.length ? 'Run when you save' : 'Uses its agents’ tests',
     },
-    { label: 'Need a look', value: String(report?.open ?? 0), note: 'From the Inspector' },
+    { label: 'Need a look', value: String(report?.open ?? 0), note: 'From Review' },
   ]
   return (
     <section aria-label="How it’s doing" className="grid grid-cols-2 rounded-[10px] border sm:grid-cols-4">
@@ -214,7 +214,7 @@ function SkillFlags({ skill }: { skill: Playbook }) {
           Need a look <span className="font-normal text-muted-foreground">· chats that followed it</span>
         </h2>
         <Button asChild size="sm" variant="ghost">
-          <Link to="/inspector">Open the Inspector</Link>
+          <Link to="/review">Open Review</Link>
         </Button>
       </div>
       <ul className="flex flex-col rounded-[10px] border">

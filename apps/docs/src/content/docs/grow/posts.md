@@ -47,7 +47,7 @@ The **Comments** tab collects the latest comments from Facebook and Instagram. *
 
 ### Comment rules
 
-"Price?" under a post is a customer. **Settings → Comment replies** turns those comments into chats automatically.
+"Price?" under a post is a customer. **Posts → Comments → Auto replies** turns those comments into chats automatically.
 
 | Field | |
 | --- | --- |

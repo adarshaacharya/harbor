@@ -9,18 +9,16 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { SettingsKnowledge } from '@/features/settings/knowledge'
 import { SettingsPlaybooks } from '@/features/settings/playbooks'
 import { useAbility } from '@/hooks/use-ability'
-import { agentsOverviewQuery, agentsQuery, knowledgeQuery, playbooksQuery, testChatsQuery } from '@/lib/api'
+import { agentsOverviewQuery, agentsQuery, knowledgeQuery, playbooksQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Abilities } from './abilities'
 import { useAgentFile } from './agent-file'
 import { ShopBasics } from './ai-profile'
 import { ArtifactsTab } from './artifacts/tab'
-import { DiscoveryTab } from './discovery-tab'
 import { WhatTheAiKnows } from './knows'
 import type { AgentsPageTab } from './meta'
 import { NewAgentButton } from './new-agent'
 import { SuggestSetupButton } from './setup'
-import { TestTab } from './test-tab'
 import { BuiltIn } from './wakes-on'
 
 /**
@@ -28,22 +26,15 @@ import { BuiltIn } from './wakes-on'
  * works, its last 7 days and its cost this month. Open one to change how it works.
  */
 export function AgentsPage() {
-  const { tab: asked = 'agents', skill } = getRouteApi('/_authenticated/agents/').useSearch()
-  // The Library is the abilities on the Agents tab now; old links land there.
-  const tab = asked === 'library' ? 'agents' : asked
+  const { tab = 'agents', skill } = getRouteApi('/_authenticated/agents/').useSearch()
   const { data: agents = [] } = useQuery(agentsQuery)
   const { data: playbooks = [] } = useQuery(playbooksQuery)
   const { data: knowledge = [] } = useQuery(knowledgeQuery)
-  const { data: tests = [] } = useQuery(testChatsQuery)
-  const failing = tests.filter((t) => t.last && !t.last.passed).length
   const canEdit = useAbility().can('update', 'Workspace')
   const agentFile = useAgentFile()
   const tabs: { id: AgentsPageTab; label: string; count?: number }[] = [
     { id: 'agents', label: 'Agents', count: agents.length },
-    { id: 'test', label: 'Test', count: failing },
-    { id: 'discovery', label: 'Discovery' },
     { id: 'skills', label: 'Skills', count: playbooks.length },
-    { id: 'artifacts', label: 'Artifacts' },
     { id: 'knowledge', label: 'Knowledge', count: knowledge.length },
   ]
   return (
@@ -91,14 +82,16 @@ export function AgentsPage() {
         </>
       )}
       {canEdit && agentFile.element}
-      {tab === 'test' && <TestTab />}
-      {tab === 'discovery' && <DiscoveryTab />}
       {tab === 'skills' && (
-        <div className="max-w-5xl px-4 pt-5 pb-12 md:px-6">
-          <SettingsPlaybooks openSkill={skill} />
-        </div>
+        <>
+          <div className="max-w-5xl px-4 pt-5 md:px-6">
+            <SettingsPlaybooks openSkill={skill} />
+          </div>
+          {/* Artifacts are made from skills, so they live with them. */}
+          <h2 className="px-4 pt-8 font-semibold text-foreground md:px-6">Artifacts</h2>
+          <ArtifactsTab />
+        </>
       )}
-      {tab === 'artifacts' && <ArtifactsTab />}
       {tab === 'knowledge' && (
         <div className="flex max-w-5xl flex-col gap-6 px-4 pt-5 pb-12 md:px-6">
           <WhatTheAiKnows />

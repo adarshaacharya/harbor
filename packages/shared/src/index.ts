@@ -628,6 +628,8 @@ export type MoneyOverview = {
   received: MoneyIn[]
   out: MoneyOut[]
   expenses: ExpenseItem[]
+  /** What the AI cost in the period, in US dollars; counted in `expenses` (under USD unless the shop sells in it). */
+  aiCostUsd: number
   /** Received orders to suppliers still to pay, oldest first. */
   owed: SupplierBill[]
   /** Profit on the period's orders in the shop's currency. */
@@ -1774,8 +1776,6 @@ export type WorkspaceSettings = {
   /** ISO 3166 code of the country the shop sells in, e.g. "NP"; picks which local payment apps are offered. */
   country: string | null
   deliveryFee: number
-  /** What the owner wants to sell each month, in the shop's currency; null when none is set. */
-  salesTarget: number | null
   /** IANA zone the shop works in, e.g. "Asia/Kathmandu". Opening hours use it. */
   timezone: string
   businessHours: BusinessHours
@@ -1905,7 +1905,6 @@ export const workspaceSettingsBody = z
       .regex(/^[A-Z]{2}$/, 'ISO 3166 code, e.g. NP')
       .nullable(),
     deliveryFee: z.number().min(0).max(1_000_000),
-    salesTarget: z.number().positive().max(1_000_000_000_000).nullable(),
     timezone: z
       .string()
       .max(64)
@@ -2336,13 +2335,6 @@ export const referralOfferBody = z.object({
   reward: z.object({ kind: z.enum(DISCOUNT_KINDS), value: z.number().positive().max(1_000_000) }),
 })
 export type ReferralOffer = z.infer<typeof referralOfferBody>
-
-/** A stamp card: every `orders`-th order, the customer gets `reward` once you approve. */
-export const stampCardBody = z.object({
-  orders: z.number().int().min(2).max(50),
-  reward: z.object({ kind: z.enum(DISCOUNT_KINDS), value: z.number().positive().max(1_000_000) }),
-})
-export type StampCard = z.infer<typeof stampCardBody>
 
 /**
  * Points (Manifest's Reward Point Finder): one point for every `per` spent on confirmed orders, each worth `worth`
@@ -4969,6 +4961,15 @@ export const createTestChatBody = z.object({
 })
 export type CreateTestChatBody = z.infer<typeof createTestChatBody>
 
+/** A test from a chat that never reached a customer (Try it, a practice chat): its turns, oldest first. */
+export const testFromTurnsBody = z.object({
+  turns: z
+    .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(4000) }))
+    .min(1)
+    .max(40),
+})
+export type TestFromTurnsBody = z.infer<typeof testFromTurnsBody>
+
 export const updateTestChatBody = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   expect: z.string().trim().min(5).max(300).optional(),
@@ -5278,23 +5279,17 @@ export type ConnectedAppItem = {
 
 // --- Onboarding ----------------------------------------------------------------------------------
 
-export const ONBOARDING_STEPS = [
-  'you',
-  'shop',
-  'selling',
-  'ai',
-  'products',
-  'channel',
-  'try',
-  'tailor',
-  'team',
-  'live',
-] as const
+/** Setup before the shop opens: only what the AI needs to give a first answer. */
+export const ONBOARDING_STEPS = ['you', 'shop', 'selling', 'ai', 'products', 'channel', 'live'] as const
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
+
+/** After the shop is open: the "Finish setup" card on Home, each optional. */
+export const SETUP_TASKS = ['try', 'tailor', 'team'] as const
+export type SetupTask = (typeof SETUP_TASKS)[number]
 
 /** Where a new shop's setup stands: each step is done when its data exists, never by ticking it off. */
 export type OnboardingStatus = {
-  done: Record<OnboardingStep, boolean>
+  done: Record<OnboardingStep | SetupTask, boolean>
   /** Set once the owner turned the AI on at the end; the shop then opens on the inbox. */
   completed: boolean
 }
@@ -5694,65 +5689,6 @@ export const aiDayQuery = z.object({
     .default(1),
   tz: z.string().min(1).max(64),
 })
-/** Something on the AI's day the owner should act on. */
-export type AiDayNeed =
-  | {
-      kind: 'waiting'
-      id: string
-      conversationId: string
-      name: string
-      channel: Channel | null
-      reason: string
-      waitingMinutes: number
-      at: string
-    }
-  | {
-      kind: 'stopped'
-      id: string
-      conversationId: string | null
-      name: string
-      channel: Channel | null
-      summary: string
-      original: string
-      sent: string | null
-      at: string
-    }
-  | { kind: 'gap'; id: string; title: string; question: string; count: number; at: string }
-  | {
-      /** The chat quality review thinks this chat went wrong. `id` is the review's. */
-      kind: 'flagged'
-      id: string
-      conversationId: string
-      name: string
-      channel: Channel | null
-      summary: string
-      at: string
-    }
-  | {
-      /** Something the AI wants to do that waits for the owner. `id` is the approval's. */
-      kind: 'approval'
-      id: string
-      approvalKind: ApprovalKind
-      conversationId: string
-      name: string
-      channel: Channel | null
-      summary: string
-      /** Moves money: always asks, never "Always allow". */
-      money: boolean
-      /** How often the owner approved this kind before, for "Let it run on its own?". */
-      approvedBefore: number
-      at: string
-    }
-  | {
-      /** A post the AI wrote, waiting for the owner's OK. `id` is the post's. */
-      kind: 'post'
-      id: string
-      title: string
-      /** When it's set to go out; null goes out as soon as it's approved. */
-      scheduledAt: string | null
-      note: string
-      at: string
-    }
 /** What a line of the day is about, for the timeline's filters. */
 export const AI_DAY_GROUPS = ['chats', 'orders', 'money', 'posts', 'routines'] as const
 export type AiDayGroup = (typeof AI_DAY_GROUPS)[number]
@@ -5801,13 +5737,13 @@ export type AiDay = {
   chats: number
   handledAlone: number
   handedOver: number
-  sales: { total: number; currency: string; orders: number; confirmed: number }
+  /** The whole shop's sales in the period; `byAi` is the AI's share, `confirmed` the AI's orders confirmed. */
+  sales: { total: number; currency: string; orders: number; confirmed: number; byAi: { orders: number; total: number } }
   /** Money received in the period, and payment slips the AI read and checked. */
   paidIn: { total: number; currency: string; payments: number; slipsChecked: number }
   costUsd: number
   /** This month's AI spend against the shop's monthly limit (none set: null). */
   month: { spentUsd: number; limitUsd: number | null }
-  needs: AiDayNeed[]
   reasons: { kind: HandoverKind; label: string; count: number }[]
   events: AiDayEvent[]
 }

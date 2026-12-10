@@ -9,7 +9,9 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAgents } from '@/features/agents/use-agents'
+import { useAbility } from '@/hooks/use-ability'
 import { shopChangesQuery, undoChange, undoSettingChange } from '@/lib/api'
+import { KeyViews } from '../audit-log'
 import { ContentSection, SettingsBox } from '../components/content-section'
 
 const dayOf = (at: string) => {
@@ -72,16 +74,19 @@ function Item({ change: c }: { change: ShopChange }) {
 }
 
 /**
- * Settings → Changes: what people and the AI changed in how the shop runs (routines, skills, rules, settings, the
- * catalogue), newest first, with why and an Undo that takes back only that change.
+ * Settings → History: what people and the AI changed in how the shop runs (routines, skills, rules, settings, the
+ * catalogue), newest first, with why and an Undo that takes back only that change; "Keys viewed" shows who looked at
+ * saved keys. Owners and admins.
  */
-export function SettingsChanges() {
-  const [actor, setActor] = useState<'all' | 'ai' | 'owner'>('all')
+export function SettingsHistory() {
+  const canManage = useAbility().can('update', 'Workspace')
+  const [actor, setActor] = useState<'all' | 'ai' | 'owner' | 'keys'>('all')
   const queryClient = useQueryClient()
   const { nameOf } = useAgents()
-  const { data, isPending, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery(
-    shopChangesQuery(actor === 'all' ? undefined : actor),
-  )
+  const { data, isPending, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
+    ...shopChangesQuery(actor === 'all' || actor === 'keys' ? undefined : actor),
+    enabled: canManage && actor !== 'keys',
+  })
   const changes = data?.pages.flat() ?? []
   const days = new Map<string, ShopChange[]>()
   for (const c of changes) days.set(dayOf(c.at), [...(days.get(dayOf(c.at)) ?? []), c])
@@ -112,9 +117,10 @@ export function SettingsChanges() {
         ? (c.userName ?? 'A teammate')
         : 'The app'
 
+  if (!canManage) return null
   return (
     <ContentSection
-      title="Changes"
+      title="History"
       desc="What you, your team and the AI changed. Undo any of it."
       action={
         <Tabs value={actor} onValueChange={(v) => setActor(v as typeof actor)}>
@@ -122,11 +128,14 @@ export function SettingsChanges() {
             <TabsTrigger value="all">All</TabsTrigger>
             <TabsTrigger value="ai">AI</TabsTrigger>
             <TabsTrigger value="owner">People</TabsTrigger>
+            <TabsTrigger value="keys">Keys viewed</TabsTrigger>
           </TabsList>
         </Tabs>
       }
     >
-      {isPending ? (
+      {actor === 'keys' ? (
+        <KeyViews />
+      ) : isPending ? (
         <Skeleton className="h-40 rounded-xl" />
       ) : changes.length === 0 ? (
         <p className="text-muted-foreground">Nothing changed yet.</p>

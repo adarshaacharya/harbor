@@ -89,6 +89,15 @@ export async function aiSpendThisMonth(db: Db, where: SQL) {
   return rows[0]?.spent ?? 0
 }
 
+/** What every AI call cost between two times, in US dollars, priced as on the bill: the Money page's AI expense. */
+export async function aiSpendBetween(db: Db, from: Date, to: Date) {
+  const { rows } = await db.execute<{ spent: number }>(sql`
+    ${withPrices}
+    select coalesce(sum(${cost}), 0)::float8 as spent from ai_usage u, p
+    where u.created_at >= ${from} and u.created_at < ${to}`)
+  return rows[0]?.spent ?? 0
+}
+
 const limitCache = new Map<string, { status: AiMonthStatus; at: number }>()
 const LIMIT_CACHE_MS = 60_000
 

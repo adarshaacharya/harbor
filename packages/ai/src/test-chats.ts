@@ -22,6 +22,7 @@ import {
   type TestChat,
   type TestChatRunSummary,
   type TestChatTurn,
+  type TestFromTurnsBody,
   type TestSource,
   testsForSkill,
 } from '@harbor/shared'
@@ -70,6 +71,33 @@ export async function createTestChat(body: CreateTestChatBody, userId: string | 
       conversationId: body.conversationId,
       learningId: learning?.id ?? null,
       playbookId: body.playbookId ?? null,
+      createdByUserId: userId,
+    })
+    .returning()
+  return row
+}
+
+/**
+ * Saves a chat that never reached a customer (Try it, a practice chat) as a test: its turns up to the customer's last
+ * message, and one line of what a good reply must do, written from the reply the AI gave there. Its lookups run for
+ * real in the test, as in a test the owner wrote.
+ */
+export async function createTestFromTurns(body: TestFromTurnsBody, userId: string | null) {
+  const db = getDb()
+  if ((await ownTestCount(db)) >= MAX_TEST_CHATS)
+    throw new Error(`Up to ${MAX_TEST_CHATS} tests. Delete one to add another.`)
+  const last = body.turns.findLastIndex((t) => t.role === 'user')
+  if (last < 0) throw new Error('That chat has no customer message to test')
+  const chat: TestChatTurn[] = body.turns.slice(0, last + 1)
+  const customer = chat[last]!.content
+  const reply = body.turns.slice(last + 1).find((t) => t.role === 'assistant')?.content ?? ''
+  const [row] = await db
+    .insert(testChats)
+    .values({
+      name: customer.slice(0, 80),
+      chat,
+      expect: await writeExpect(customer, reply),
+      source: 'own',
       createdByUserId: userId,
     })
     .returning()

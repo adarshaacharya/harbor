@@ -95,7 +95,6 @@ import type {
   ShopPage,
   ShopTax,
   SkillCheck,
-  StampCard,
   TargetMeasure,
   TargetPlan,
   TemplateComponent,
@@ -1097,8 +1096,6 @@ export const workspaceSettings = pgTable('workspace_settings', {
   country: text('country'),
   /** Suggested delivery charge when confirming an order. */
   deliveryFee: numeric('delivery_fee', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
-  /** What the owner wants to sell each month, in the shop's currency (StoreClaw's shop goals); null: none set. */
-  salesTarget: numeric('sales_target', { precision: 14, scale: 2, mode: 'number' }),
   timezone: text('timezone').notNull().default('UTC'),
   businessHours: jsonb('business_hours')
     .$type<BusinessHours>()
@@ -1131,8 +1128,6 @@ export const workspaceSettings = pgTable('workspace_settings', {
   quietHours: jsonb('quiet_hours').$type<QuietHours>().notNull().default({ from: '21:00', to: '08:00' }),
   /** Refer a friend: what a friend gets off a first order, and the thank-you the owner approves; null is off. */
   referral: jsonb('referral').$type<ReferralOffer>(),
-  /** Stamp card: every Nth order earns a thank-you the owner approves; null is off. */
-  stamps: jsonb('stamps').$type<StampCard>(),
   /** Points: one per amount spent, each worth an amount off later; null is off. */
   points: jsonb('points').$type<PointsCard>(),
   /** Ask "Was this helpful?" once a chat the AI handled alone goes quiet. */

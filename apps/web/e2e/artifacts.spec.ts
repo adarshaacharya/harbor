@@ -13,7 +13,7 @@ test('a ready artifact is added, tried on a real order, edited as JSON and appro
   for (const a of list.artifacts.filter((a) => a.key === 'returns_and_exchanges'))
     await page.request.delete(`/api/artifacts/${a.id}`)
 
-  await page.goto('/agents?tab=artifacts')
+  await page.goto('/agents?tab=skills')
   const ready = page.getByRole('region', { name: 'Ready to add' })
   await ready.getByRole('button', { name: 'Add' }).first().click()
   await expect(page).toHaveURL(/\/agents\/artifacts\//)
@@ -102,7 +102,7 @@ test('a ready artifact is added, tried on a real order, edited as JSON and appro
     // Approve: the waiting version becomes v1 and it's on.
     await page.getByRole('button', { name: 'Approve and turn on' }).click()
     await expect(page.getByText('v1 is on')).toBeVisible()
-    await page.goto('/agents?tab=artifacts')
+    await page.goto('/agents?tab=skills')
     await expect(page.getByRole('row', { name: /Return or exchange/ })).toContainText('On · v1')
     await page.screenshot({ path: test.info().outputPath('artifacts-tab.png') })
   } finally {
@@ -115,7 +115,7 @@ test('the ready "Track an order" shows where an order is, on a real order', asyn
   const list = (await page.request.get('/api/artifacts').then((r) => r.json())) as { artifacts: ArtifactItem[] }
   for (const a of list.artifacts.filter((a) => a.key === 'track_order'))
     await page.request.delete(`/api/artifacts/${a.id}`)
-  await page.goto('/agents?tab=artifacts')
+  await page.goto('/agents?tab=skills')
   const ready = page.getByRole('region', { name: 'Ready to add' })
   await expect(ready.getByText('Cancel an order', { exact: true })).toBeVisible()
   await expect(ready.getByText('Size guide', { exact: true })).toBeVisible()

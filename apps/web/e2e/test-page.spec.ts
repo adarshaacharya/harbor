@@ -24,7 +24,7 @@ test('the Test tab shows each agent’s tests, why one failed, and whether it ca
     .then((r) => r.json())) as { id: string }
 
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/agents?tab=test')
+  await page.goto('/review?tab=tests')
   const section = page.getByRole('region', { name: 'Test page check' })
   await expect(section.getByText('No tests yet')).toBeVisible()
   await section.getByRole('button', { name: 'Add hard cases' }).click()

@@ -1,7 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { InspectorPage } from '@/features/inspector'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-// Every AI chat checked: what went wrong and why, by agent and skill, and fixing it.
+// The Inspector is Review›Chats now.
 export const Route = createFileRoute('/_authenticated/inspector/')({
-  component: InspectorPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/review', replace: true })
+  },
 })

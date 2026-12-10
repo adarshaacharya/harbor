@@ -74,7 +74,6 @@ import {
   KNOWLEDGE_FILE_TYPES,
   MAX_AGENT_STEPS,
   MAX_KNOWLEDGE_FILE_BYTES,
-  pauseAgentBody,
   type RulesReading,
   readRulesBody,
   SKILL_FILE_MAX_BYTES,
@@ -867,18 +866,6 @@ export function agentRoutes({ db }: { db: Db }) {
       ...(cheapModel !== undefined ? { cheapModel: cheapModel || null } : {}),
       ...(monthlyLimitUsd !== undefined ? { monthlyLimit: monthlyLimitUsd } : {}),
     })
-    return c.body(null, 204)
-  })
-
-  // Pause or resume the sales agent: the shop's master AI switch (no replies on any channel). The operations agent
-  // acts when asked; routines pause on the Routines page.
-  app.post('/:id/pause', can('update', 'Workspace'), zValidator('json', pauseAgentBody), async (c) => {
-    const id = c.req.param('id')
-    const { paused } = c.req.valid('json')
-    await getAiSettings(db)
-    if (id !== 'sales') return c.json({ error: 'This agent can’t be paused' }, 400)
-    await db.update(aiSettings).set({ enabled: !paused })
-    clearAiSettingsCache()
     return c.body(null, 204)
   })
 

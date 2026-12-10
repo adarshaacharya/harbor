@@ -1,8 +1,39 @@
 import { ArrowLeft, ArrowRight, Eye } from 'lucide-react'
+import { animate } from 'motion/react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
+
+/** Wrappers that only group a step's fields: their children arrive one by one, not the wrapper as a whole. */
+const GROUPS = 'FORM, [data-slot="field-group"], [data-slot="field-set"]'
+/** Past this many, the rest come in with the last one: a long form shouldn't take long to appear. */
+const MOST = 10
+
+/** A step's fields and cards, in reading order, unwrapping forms and field groups. */
+function blocksOf(el: Element): Element[] {
+  return [...el.children].flatMap((child) => (child.matches(GROUPS) ? blocksOf(child) : [child]))
+}
+
+/**
+ * When a step opens, its heading, fields and cards arrive in a short stagger (Linear's onboarding), with opacity and
+ * a small rise only. A ref callback, so it runs once per step as the step mounts; skipped when the owner asks for
+ * less motion.
+ */
+function staggerIn(el: HTMLDivElement | null) {
+  if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const blocks = blocksOf(el) as HTMLElement[]
+  if (!blocks.length) return
+  // No hiding by hand first: the step itself enters from transparent, and each block's opacity fills backwards
+  // through its delay, so a run that never starts leaves nothing hidden.
+  const animation = animate(
+    blocks,
+    { opacity: [0, 1], y: [8, 0] },
+    { duration: 0.3, ease: [0.22, 1, 0.36, 1], delay: (i) => 0.08 + Math.min(i, MOST) * 0.04 },
+  )
+  // A step that changes fast (Back, Back) shouldn't leave fields half faded.
+  return () => animation.complete()
+}
 
 export type StepProps = {
   /** Done with this step: go to the next one. */
@@ -41,7 +72,7 @@ export function StepLayout({
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-8 sm:px-8 md:py-14">
+          <div ref={staggerIn} className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-8 sm:px-8 md:py-14">
             <header className="flex flex-col gap-1.5">
               <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
               <p className="text-[15px] text-muted-foreground text-pretty">{desc}</p>

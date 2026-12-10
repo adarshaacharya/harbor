@@ -9,10 +9,8 @@ import {
   saveDiscountCode,
   savePointsCard,
   saveReferralOffer,
-  saveStampCard,
-  stampCard,
 } from '@harbor/db'
-import { discountCodeBody, pointsCardBody, referralOfferBody, stampCardBody } from '@harbor/shared'
+import { discountCodeBody, pointsCardBody, referralOfferBody } from '@harbor/shared'
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -35,19 +33,6 @@ export function discountRoutes({ db }: { db: Db }) {
       const { offer } = c.req.valid('json')
       await saveReferralOffer(db, offer)
       return c.json({ offer })
-    },
-  )
-
-  // Stamp card: every Nth order earns a thank-you the owner approves; null when off.
-  app.get('/stamps', can('read', 'Order'), async (c) => c.json({ card: await stampCard(db) }))
-  app.put(
-    '/stamps',
-    can('update', 'Workspace'),
-    zValidator('json', z.object({ card: stampCardBody.nullable() })),
-    async (c) => {
-      const { card } = c.req.valid('json')
-      await saveStampCard(db, card)
-      return c.json({ card })
     },
   )
 

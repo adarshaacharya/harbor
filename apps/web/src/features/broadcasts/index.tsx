@@ -6,7 +6,7 @@ import {
   formatMoney,
 } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { getRouteApi, Link } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { Megaphone, MoreHorizontal, Plus, XCircle } from 'lucide-react'
 import { useState } from 'react'
@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
+import { MarketingSwitch } from '@/features/marketing/switch'
 import { templateLabel } from '@/features/templates/names'
 import { useAbility } from '@/hooks/use-ability'
 import {
@@ -31,6 +32,7 @@ import { cn } from '@/lib/utils'
 import { matchText } from './audience-builder'
 import { NewBroadcastDialog } from './new-broadcast'
 import { OptOutsButton } from './opt-outs'
+import { TemplatesTab } from './templates'
 
 const ROW_GRID =
   'grid items-center gap-x-4 grid-cols-[minmax(220px,1.5fr)_minmax(130px,1fr)_150px_80px_minmax(150px,1fr)_70px_28px]'
@@ -45,6 +47,7 @@ export function audienceText(a: BroadcastAudience, fields: CustomerFieldItem[] =
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0)
 
 export function Broadcasts() {
+  const { tab = 'broadcasts' } = getRouteApi('/_authenticated/broadcasts/').useSearch()
   const ability = useAbility()
   const { data: items = [], isPending } = useQuery(broadcastsQuery)
   const { data: inboxes = [] } = useQuery(inboxesQuery)
@@ -78,86 +81,121 @@ export function Broadcasts() {
   return (
     <div className="@container/broadcasts flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader
-        title="Broadcasts"
+        title={<MarketingSwitch />}
         description="Send an approved WhatsApp template to a group of customers. Anyone who replied STOP is left out."
         actions={
-          <>
-            <OptOutsButton />
-            {canCreate && ready && (
-              <Button onClick={() => setCreating(true)} className="max-md:h-10">
-                <Plus data-icon="inline-start" />
-                <span className="md:hidden">New</span>
-                <span className="max-md:hidden">New broadcast</span>
-              </Button>
-            )}
-          </>
+          tab === 'broadcasts' && (
+            <>
+              <OptOutsButton />
+              {canCreate && ready && (
+                <Button onClick={() => setCreating(true)} className="max-md:h-10">
+                  <Plus data-icon="inline-start" />
+                  <span className="md:hidden">New</span>
+                  <span className="max-md:hidden">New broadcast</span>
+                </Button>
+              )}
+            </>
+          )
         }
       />
-
-      {isPending && <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-7" />}
-      {items.length > 0 && <StatStrip stats={stats} />}
-
-      {!isPending && items.length === 0 && (
-        <div className="mx-4 my-1 flex flex-col items-center gap-4 rounded-[14px] border border-dashed px-6 pt-14 pb-12 text-center md:mx-7">
-          <span className="flex size-12 items-center justify-center rounded-xl bg-muted">
-            <Megaphone className="size-6" />
-          </span>
-          <div className="flex max-w-110 flex-col gap-1.5">
-            <span className="text-base font-semibold text-foreground">
-              {whatsapp.length === 0
-                ? 'Connect WhatsApp to send broadcasts'
-                : approved.length === 0
-                  ? 'Get a template approved first'
-                  : 'Send your first broadcast'}
-            </span>
-            <span className="text-pretty text-muted-foreground">
-              {whatsapp.length === 0
-                ? 'Broadcasts go out from your WhatsApp Business number.'
-                : approved.length === 0
-                  ? 'WhatsApp only sends approved templates in broadcasts. Review usually takes minutes.'
-                  : 'Tell buyers about new arrivals, remind leads about what they asked for, or announce a festival sale.'}
-            </span>
-          </div>
-          {whatsapp.length === 0 && (
-            <Button asChild>
-              <Link to="/settings/channels">Connect WhatsApp</Link>
-            </Button>
-          )}
-          {whatsapp.length > 0 && approved.length === 0 && (
-            <Button asChild variant="outline">
-              <Link to="/settings/templates">Make a template</Link>
-            </Button>
-          )}
-          {ready && canCreate && (
-            <Button onClick={() => setCreating(true)}>
-              <Plus data-icon="inline-start" />
-              New broadcast
-            </Button>
-          )}
+      <nav aria-label="Broadcasts" className="mb-4 flex shrink-0 gap-5 border-b px-4 md:px-7">
+        {(
+          [
+            ['broadcasts', 'Broadcasts', undefined],
+            ['templates', 'Templates', templates?.items.length],
+          ] as const
+        ).map(([id, label, count]) => (
+          <Link
+            key={id}
+            to="/broadcasts"
+            search={id === 'broadcasts' ? {} : { tab: id }}
+            aria-current={tab === id ? 'page' : undefined}
+            className={cn(
+              '-mb-px flex items-center gap-1.5 border-b-2 py-2.5 font-medium transition-colors',
+              tab === id
+                ? 'border-foreground text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {label}
+            {!!count && <span className="text-xs font-normal text-muted-foreground tabular-nums">{count}</span>}
+          </Link>
+        ))}
+      </nav>
+      {tab === 'templates' ? (
+        <div className="px-4 pb-10 md:px-7">
+          <TemplatesTab />
         </div>
-      )}
-
-      {items.length > 0 && (
+      ) : (
         <>
-          <div className="mt-4 hidden @min-[960px]/broadcasts:block">
-            <div className={cn(ROW_GRID, 'h-8.5 border-y px-7 text-xs text-muted-foreground')}>
-              <span>Broadcast</span>
-              <span>Audience</span>
-              <span>Status</span>
-              <span className="text-end">Sent to</span>
-              <span>Delivered · read</span>
-              <span className="text-end">Replies</span>
-              <span />
+          {isPending && <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-7" />}
+          {items.length > 0 && <StatStrip stats={stats} />}
+
+          {!isPending && items.length === 0 && (
+            <div className="mx-4 my-1 flex flex-col items-center gap-4 rounded-[14px] border border-dashed px-6 pt-14 pb-12 text-center md:mx-7">
+              <span className="flex size-12 items-center justify-center rounded-xl bg-muted">
+                <Megaphone className="size-6" />
+              </span>
+              <div className="flex max-w-110 flex-col gap-1.5">
+                <span className="text-base font-semibold text-foreground">
+                  {whatsapp.length === 0
+                    ? 'Connect WhatsApp to send broadcasts'
+                    : approved.length === 0
+                      ? 'Get a template approved first'
+                      : 'Send your first broadcast'}
+                </span>
+                <span className="text-pretty text-muted-foreground">
+                  {whatsapp.length === 0
+                    ? 'Broadcasts go out from your WhatsApp Business number.'
+                    : approved.length === 0
+                      ? 'WhatsApp only sends approved templates in broadcasts. Review usually takes minutes.'
+                      : 'Tell buyers about new arrivals, remind leads about what they asked for, or announce a festival sale.'}
+                </span>
+              </div>
+              {whatsapp.length === 0 && (
+                <Button asChild>
+                  <Link to="/settings/channels">Connect WhatsApp</Link>
+                </Button>
+              )}
+              {whatsapp.length > 0 && approved.length === 0 && (
+                <Button asChild variant="outline">
+                  <Link to="/broadcasts" search={{ tab: 'templates' }}>
+                    Make a template
+                  </Link>
+                </Button>
+              )}
+              {ready && canCreate && (
+                <Button onClick={() => setCreating(true)}>
+                  <Plus data-icon="inline-start" />
+                  New broadcast
+                </Button>
+              )}
             </div>
-            {items.map((b) => (
-              <BroadcastRow key={b.id} broadcast={b} />
-            ))}
-          </div>
-          <ul className="mt-3 flex flex-col divide-y border-y @min-[960px]/broadcasts:hidden">
-            {items.map((b) => (
-              <BroadcastCard key={b.id} broadcast={b} />
-            ))}
-          </ul>
+          )}
+
+          {items.length > 0 && (
+            <>
+              <div className="mt-4 hidden @min-[960px]/broadcasts:block">
+                <div className={cn(ROW_GRID, 'h-8.5 border-y px-7 text-xs text-muted-foreground')}>
+                  <span>Broadcast</span>
+                  <span>Audience</span>
+                  <span>Status</span>
+                  <span className="text-end">Sent to</span>
+                  <span>Delivered · read</span>
+                  <span className="text-end">Replies</span>
+                  <span />
+                </div>
+                {items.map((b) => (
+                  <BroadcastRow key={b.id} broadcast={b} />
+                ))}
+              </div>
+              <ul className="mt-3 flex flex-col divide-y border-y @min-[960px]/broadcasts:hidden">
+                {items.map((b) => (
+                  <BroadcastCard key={b.id} broadcast={b} />
+                ))}
+              </ul>
+            </>
+          )}
         </>
       )}
 

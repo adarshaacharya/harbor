@@ -27,7 +27,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
+import { AiModeLabel } from '@/features/ai-switch'
 import { channelMeta } from '@/features/inbox/channel'
 import { useAbility } from '@/hooks/use-ability'
 import {
@@ -37,8 +37,6 @@ import {
   disconnectInbox,
   inboxesQuery,
   metaAppQuery,
-  updateAiSettings,
-  updateInbox,
   updateWidgetInbox,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -65,56 +63,9 @@ const COLS = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-col
 
 export function SettingsChannels() {
   return (
-    <ContentSection
-      title="Channels"
-      desc="Where customers reach you. All of them land in one inbox; choose how the AI replies on each."
-    >
-      <AiPause />
+    <ContentSection title="Channels" desc="Where customers reach you. All of them land in one inbox.">
       <ChannelList />
     </ContentSection>
-  )
-}
-
-/**
- * The one switch that stops the AI on every channel at once, e.g. during a sale the team handles by hand. Each
- * channel's Off / Drafts / Auto stays as it was for when it's back on.
- */
-function AiPause() {
-  const queryClient = useQueryClient()
-  const canEdit = useAbility().can('update', 'Workspace')
-  const { data: settings } = useQuery(aiSettingsQuery)
-  const toggle = useMutation({
-    mutationFn: (enabled: boolean) => updateAiSettings({ enabled }),
-    onSuccess: (next) => {
-      queryClient.setQueryData(aiSettingsQuery.queryKey, next)
-      toast.success(next.enabled ? 'AI is back on' : 'AI paused on every channel')
-    },
-    onError: (err) => toast.error(err.message),
-  })
-  if (!settings) return null
-  const on = toggle.isPending ? Boolean(toggle.variables) : settings.enabled
-  return (
-    <SettingsBox className={cn(!on && 'border-warning/40 bg-warning/6')}>
-      <div className="flex items-center gap-4 px-4 py-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-center gap-2 font-medium text-foreground">
-            <span className={cn('size-2 rounded-full', on ? 'bg-success' : 'bg-warning')} />
-            {on ? 'AI is on' : 'AI is paused everywhere'}
-          </span>
-          <span className="text-muted-foreground">
-            {on
-              ? 'It follows each channel’s setting below.'
-              : 'Your team answers every chat until you turn it back on.'}
-          </span>
-        </div>
-        <Switch
-          aria-label="AI on"
-          checked={on}
-          disabled={!canEdit || toggle.isPending}
-          onCheckedChange={(value) => toggle.mutate(value)}
-        />
-      </div>
-    </SettingsBox>
   )
 }
 
@@ -471,57 +422,6 @@ function ConnectForm({
   )
 }
 
-type AiMode = 'off' | 'drafts' | 'auto'
-
-const AI_MODES: Record<AiMode, { label: string; hint: string; done: string }> = {
-  off: { label: 'Off', hint: 'Your team answers every message here', done: 'AI off' },
-  drafts: { label: 'Drafts', hint: 'The AI writes each reply; a teammate sends it', done: 'AI drafts replies' },
-  auto: { label: 'Auto', hint: 'The AI replies on its own', done: 'AI replies on its own' },
-}
-
-const modeOf = (inbox: InboxItem): AiMode => (!inbox.aiEnabled ? 'off' : inbox.aiDrafts ? 'drafts' : 'auto')
-
-/** Off · Drafts · Auto for one channel: whether the sales agent answers there. */
-export function AiModeSwitch({ inbox, paused, className }: { inbox: InboxItem; paused?: boolean; className?: string }) {
-  const queryClient = useQueryClient()
-  const canEdit = useAbility().can('update', 'Inbox')
-  const setMode = useMutation({
-    mutationFn: (mode: AiMode) => updateInbox(inbox.id, { aiEnabled: mode !== 'off', aiDrafts: mode === 'drafts' }),
-    onSuccess: (_saved, mode) => {
-      toast.success(`${inbox.name}: ${AI_MODES[mode].done}`)
-      void queryClient.invalidateQueries({ queryKey: ['inboxes'] })
-      void queryClient.invalidateQueries({ queryKey: ['agents'] })
-    },
-    onError: (err) => toast.error(err.message),
-  })
-  const mode: AiMode = setMode.isPending && setMode.variables ? setMode.variables : modeOf(inbox)
-  return (
-    <fieldset
-      aria-label={`AI on ${channelName[inbox.channel]} ${inbox.name}`}
-      className={cn('flex rounded-lg bg-muted p-0.5', paused && 'opacity-50', className)}
-    >
-      {(Object.keys(AI_MODES) as AiMode[]).map((m) => (
-        <button
-          key={m}
-          type="button"
-          aria-pressed={mode === m}
-          title={AI_MODES[m].hint}
-          disabled={!canEdit || setMode.isPending}
-          onClick={() => mode !== m && setMode.mutate(m)}
-          className={cn(
-            'h-6.5 rounded-md px-2.5 text-xs font-medium transition-colors',
-            mode === m
-              ? cn('bg-background shadow-xs', 'text-foreground')
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {AI_MODES[m].label}
-        </button>
-      ))}
-    </fieldset>
-  )
-}
-
 function ChannelRow({
   inbox,
   onConnect,
@@ -619,7 +519,7 @@ function ChannelRow({
           </div>
         </div>
         <span className="hidden text-end text-foreground tabular-nums md:block">{inbox.chats30d}</span>
-        <AiModeSwitch inbox={inbox} paused={paused} className="justify-self-end" />
+        <AiModeLabel inbox={inbox} paused={paused} className="justify-self-end" />
       </div>
       {email && canEdit && (
         <div className="flex flex-wrap gap-2 px-4 pb-3.5 md:ps-16">

@@ -76,7 +76,7 @@ async function emailOwners(db: Db, userIds: string[], subject: string, text: str
       subject,
       from: shop?.name ?? 'Your shop',
       lines: plainLines(text),
-      action: { label: 'Open Today', url: `${publicUrl()}/today` },
+      action: { label: 'Open Home', url: `${publicUrl()}/home` },
     }).catch((err) => log.warn('[routines] email', err instanceof Error ? err.message : err))
   }
 }

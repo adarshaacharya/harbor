@@ -1,5 +1,4 @@
 import {
-  aiActivity,
   aiLimitCached,
   aiMonthStatus,
   costByTrace,
@@ -19,10 +18,8 @@ import {
   type AiDay,
   type AiDayChat,
   type AiDayEvent,
-  type AiDayNeed,
   type AiDayRun,
   type AiDayStory,
-  type ApprovalKind,
   aiDayQuery,
   type BuyingIntent,
   type Channel,
@@ -56,9 +53,6 @@ const firstLine = (text: string) => {
       ?.trim() ?? ''
   return line.length > 60 ? `${line.slice(0, 59).trimEnd()}…` : line || 'Photo post'
 }
-
-/** Held actions that move money: they always ask the owner, however often they were approved. */
-const MONEY_KINDS: ApprovalKind[] = ['payment_link', 'payment_check', 'refund']
 
 const ORDER_WORDS: Record<string, { title: string; status: string; tone: AiDayEvent['tone'] }> = {
   placed: { title: 'New order', status: 'Placed', tone: 'plain' },
@@ -104,8 +98,7 @@ function orderEvent(e: {
 }
 
 /**
- * The AI's day for the owner, across the shop: what it's doing now, what it sold and took in, what needs them
- * (chats, held actions, posts), and one timeline of chats, orders, money, posts and routines. Reads the AI activity
+ * The AI's side of Home, across the shop: what it's doing now, what it sold and took in, and one timeline of chats, orders, money, posts and routines. Reads the AI activity
  * log, chats, orders, payments, posts, routine runs and costs for the period in the owner's time zone.
  */
 export function aiDayRoutes({ db }: { db: Db }) {
@@ -138,7 +131,7 @@ export function aiDayRoutes({ db }: { db: Db }) {
     const inDay = (column: ReturnType<typeof sql>) => sql`${column} >= ${from} and ${column} < ${to}`
     const { currency } = await getWorkspace(db)
 
-    const [counts, sales, cost, rows, waiting, gaps, runs, flagged, chatRows] = await Promise.all([
+    const [counts, sales, cost, rows, waiting, runs, chatRows] = await Promise.all([
       db.execute<{ chats: number; handled_alone: number; handed_over: number }>(sql`
         with chats as (
           select distinct m.conversation_id as id from messages m
@@ -157,11 +150,14 @@ export function aiDayRoutes({ db }: { db: Db }) {
             and not exists (select 1 from messages r where r.conversation_id = ch.id and r.sender_type = 'user'
               and r.direction = 'outbound' and not r.is_private and ${inDay(sql`r.created_at`)})
           ) as handled_alone`),
-      db.execute<{ orders: number; confirmed: number; total: number }>(sql`
+      // The whole shop's sales in the period, and the AI's share of them.
+      db.execute<{ orders: number; confirmed: number; total: number; ai_orders: number; ai_total: number }>(sql`
         select count(*)::int as orders,
-          count(*) filter (where status in ('confirmed', 'fulfilled'))::int as confirmed,
-          coalesce(sum(total) filter (where currency = ${currency}), 0)::float as total
-        from orders where created_by = 'ai' and status <> 'cancelled' and ${inDay(sql`created_at`)}`),
+          count(*) filter (where created_by = 'ai' and status in ('confirmed', 'fulfilled'))::int as confirmed,
+          coalesce(sum(total) filter (where currency = ${currency}), 0)::float as total,
+          count(*) filter (where created_by = 'ai')::int as ai_orders,
+          coalesce(sum(total) filter (where created_by = 'ai' and currency = ${currency}), 0)::float as ai_total
+        from orders where status <> 'cancelled' and ${inDay(sql`created_at`)}`),
       db.execute<{ usd: number }>(sql`
         select coalesce(sum(cost_usd), 0)::float as usd from ai_usage where ${inDay(sql`created_at`)}`),
       db.execute<Row>(sql`${activity(inDay(sql`a.created_at`))} order by a.created_at desc limit 400`),
@@ -180,10 +176,6 @@ export function aiDayRoutes({ db }: { db: Db }) {
           and not exists (select 1 from messages r where r.conversation_id = a.conversation_id
             and r.sender_type = 'user' and r.direction = 'outbound' and not r.is_private and r.created_at > a.created_at)
         order by a.conversation_id, a.created_at desc`),
-      db.execute<{ id: string; title: string; content: string; count: number; created_at: Date }>(sql`
-        select id, title, content, count, created_at from learnings
-        where status = 'proposed' and kind in ('gap', 'knowledge') and count >= 2
-        order by count desc, created_at desc limit 3`),
       db.execute<{
         id: string
         routine_id: string
@@ -199,20 +191,6 @@ export function aiDayRoutes({ db }: { db: Db }) {
         from routine_runs rr join routines r on r.id = rr.routine_id
         where rr.status in ('done', 'quiet', 'failed') and ${inDay(sql`rr.started_at`)}
         order by rr.started_at desc limit 50`),
-      db.execute<{
-        id: string
-        conversation_id: string
-        summary: string
-        at: string
-        name: string | null
-        channel: Channel | null
-      }>(sql`
-        select cr.id, cr.conversation_id, cr.summary, cr.created_at as at, ct.name, i.channel
-        from chat_reviews cr
-        join conversations c on c.id = cr.conversation_id
-        left join contacts ct on ct.id = c.contact_id left join inboxes i on i.id = c.inbox_id
-        where cr.flagged and cr.verdict is null and ${inDay(sql`cr.created_at`)}
-        order by cr.created_at desc limit 10`),
       db.execute<{
         id: string
         name: string | null
@@ -242,71 +220,49 @@ export function aiDayRoutes({ db }: { db: Db }) {
         order by day.at desc limit 300`),
     ])
 
-    const [now, paid, slips, held, approvedBefore, waitingPosts, orderEvents, postRows, settings, limit, month] =
-      await Promise.all([
-        // Chats the AI has been in during the last 10 minutes.
-        db.execute<{ chats: number }>(sql`
+    const [now, paid, slips, orderEvents, postRows, settings, limit, month] = await Promise.all([
+      // Chats the AI has been in during the last 10 minutes.
+      db.execute<{ chats: number }>(sql`
           select count(distinct conversation_id)::int as chats from (
             select conversation_id from ai_activity where created_at > now() - interval '10 minutes'
             union
             select conversation_id from messages where sender_type = 'ai' and direction = 'outbound'
               and created_at > now() - interval '10 minutes'
           ) a where conversation_id is not null`),
-        db.execute<{ total: number; payments: number }>(sql`
+      db.execute<{ total: number; payments: number }>(sql`
           select coalesce(sum(e.amount) filter (where o.currency = ${currency}), 0)::float as total,
             count(*)::int as payments
           from order_events e join orders o on o.id = e.order_id
           where e.kind = 'paid' and ${inDay(sql`e.created_at`)}`),
-        // Payment slips the AI read and checked against an order, for a teammate to confirm.
-        db.execute<{ n: number }>(sql`
+      // Payment slips the AI read and checked against an order, for a teammate to confirm.
+      db.execute<{ n: number }>(sql`
           select count(*)::int as n from approvals where kind = 'payment_check' and ${inDay(sql`created_at`)}`),
-        db.execute<{
-          id: string
-          kind: ApprovalKind
-          conversation_id: string
-          summary: string
-          created_at: string
-          name: string | null
-          channel: Channel | null
-        }>(sql`
-          select a.id, a.kind, a.conversation_id, a.summary, a.created_at, ct.name, i.channel
-          from approvals a
-          join conversations c on c.id = a.conversation_id
-          left join contacts ct on ct.id = c.contact_id left join inboxes i on i.id = c.inbox_id
-          where a.status = 'pending' and a.kind <> 'reply'
-          order by a.created_at desc limit 30`),
-        db.execute<{ kind: ApprovalKind; n: number }>(sql`
-          select kind, count(*)::int as n from approvals
-          where status = 'approved' and decided_by_user_id is not null group by kind`),
-        db.execute<{ id: string; caption: string; note: string; scheduled_at: string | null; created_at: string }>(sql`
-          select id, caption, note, scheduled_at, created_at from posts where status = 'approval'
-          order by coalesce(scheduled_at, created_at) limit 10`),
-        db.execute<{
-          id: string
-          order_id: string
-          kind: string
-          actor_type: string
-          detail: string | null
-          created_at: string
-          number: number
-          customer_name: string | null
-          conversation_id: string | null
-        }>(sql`
+      db.execute<{
+        id: string
+        order_id: string
+        kind: string
+        actor_type: string
+        detail: string | null
+        created_at: string
+        number: number
+        customer_name: string | null
+        conversation_id: string | null
+      }>(sql`
           select e.id, e.order_id, e.kind, e.actor_type, e.detail, e.created_at, o.number, o.customer_name,
             o.conversation_id
           from order_events e join orders o on o.id = e.order_id
           where ${inDay(sql`e.created_at`)} and e.kind not in ('updated', 'customer_confirmed')
           order by e.created_at desc limit 200`),
-        // Posts that went out in the period, and the AI's posts written in it.
-        db.execute<{
-          id: string
-          caption: string
-          status: string
-          source: string
-          at: string
-          likes: number
-          posted: boolean
-        }>(sql`
+      // Posts that went out in the period, and the AI's posts written in it.
+      db.execute<{
+        id: string
+        caption: string
+        status: string
+        source: string
+        at: string
+        likes: number
+        posted: boolean
+      }>(sql`
           with latest as (
             select distinct on (post_id, account_id) post_id, likes from post_days order by post_id, account_id, day desc)
           select p.id, p.caption, p.status, p.source,
@@ -317,101 +273,13 @@ export function aiDayRoutes({ db }: { db: Db }) {
           where (p.status = 'posted' and ${inDay(sql`p.scheduled_at`)})
             or (p.source = 'ai' and p.status <> 'posted' and ${inDay(sql`p.created_at`)})
           order by at desc limit 50`),
-        getAiSettingsCached(db),
-        aiLimitCached(db),
-        aiMonthStatus(db),
-      ])
+      getAiSettingsCached(db),
+      aiLimitCached(db),
+      aiMonthStatus(db),
+    ])
 
     // Raw queries return times as text.
     const all = rows.rows.map((r) => ({ ...r, created_at: new Date(r.created_at) }))
-    const sentAfter = (r: Row) =>
-      all
-        .filter(
-          (x) =>
-            x.conversation_id === r.conversation_id &&
-            (x.kind === 'replied' || x.kind === 'drafted') &&
-            x.created_at >= r.created_at,
-        )
-        .at(-1)?.summary ?? null
-    const approvedCount = new Map(approvedBefore.rows.map((r) => [r.kind, r.n]))
-    const heldNeed = (a: (typeof held.rows)[number]): AiDayNeed => ({
-      kind: 'approval',
-      id: a.id,
-      approvalKind: a.kind,
-      conversationId: a.conversation_id,
-      name: person(a.name),
-      channel: a.channel,
-      summary: a.summary,
-      money: MONEY_KINDS.includes(a.kind),
-      approvedBefore: approvedCount.get(a.kind) ?? 0,
-      at: new Date(a.created_at).toISOString(),
-    })
-    // Money first, then people waiting, posts to approve, other held actions, then things to look at.
-    const needs: AiDayNeed[] = [
-      ...held.rows.filter((a) => MONEY_KINDS.includes(a.kind)).map(heldNeed),
-      ...waiting.rows.map(
-        (w): AiDayNeed => ({
-          kind: 'waiting',
-          id: w.id,
-          conversationId: w.conversation_id,
-          name: person(w.name),
-          channel: w.channel,
-          reason: w.reason,
-          waitingMinutes: Math.max(0, Math.round((Date.now() - new Date(w.last_in ?? w.at).getTime()) / 60_000)),
-          at: new Date(w.at).toISOString(),
-        }),
-      ),
-      ...waitingPosts.rows.map(
-        (p): AiDayNeed => ({
-          kind: 'post',
-          id: p.id,
-          title: firstLine(p.caption),
-          scheduledAt: p.scheduled_at ? new Date(p.scheduled_at).toISOString() : null,
-          note: p.note,
-          at: new Date(p.created_at).toISOString(),
-        }),
-      ),
-      ...held.rows.filter((a) => !MONEY_KINDS.includes(a.kind)).map(heldNeed),
-      ...all
-        .filter((r) => r.kind === 'reply_stopped' && !r.reviewed_at)
-        .map(
-          (r): AiDayNeed => ({
-            kind: 'stopped',
-            id: r.id,
-            conversationId: r.conversation_id,
-            name: person(r.name),
-            channel: r.channel,
-            summary: r.summary,
-            original: r.data.original ?? '',
-            sent: sentAfter(r),
-            at: r.created_at.toISOString(),
-          }),
-        ),
-      ...flagged.rows
-        .filter((f) => !waiting.rows.some((w) => w.conversation_id === f.conversation_id))
-        .map(
-          (f): AiDayNeed => ({
-            kind: 'flagged',
-            id: f.id,
-            conversationId: f.conversation_id,
-            name: person(f.name),
-            channel: f.channel,
-            summary: f.summary,
-            at: new Date(f.at).toISOString(),
-          }),
-        ),
-      ...gaps.rows.map(
-        (g): AiDayNeed => ({
-          kind: 'gap',
-          id: g.id,
-          title: g.title,
-          question: g.content,
-          count: g.count,
-          at: new Date(g.created_at).toISOString(),
-        }),
-      ),
-    ]
-
     // Each chat: what the customer asked and how it ended. A sale beats a handover beats a reply.
     const waitingIds = new Set(waiting.rows.map((w) => w.conversation_id))
     const chatList: AiDayChat[] = chatRows.rows.map((ch) => {
@@ -471,7 +339,13 @@ export function aiDayRoutes({ db }: { db: Db }) {
       chats: n?.chats ?? 0,
       handledAlone: n?.handled_alone ?? 0,
       handedOver: n?.handed_over ?? 0,
-      sales: { total: sl?.total ?? 0, currency, orders: sl?.orders ?? 0, confirmed: sl?.confirmed ?? 0 },
+      sales: {
+        total: sl?.total ?? 0,
+        currency,
+        orders: sl?.orders ?? 0,
+        confirmed: sl?.confirmed ?? 0,
+        byAi: { orders: sl?.ai_orders ?? 0, total: sl?.ai_total ?? 0 },
+      },
       paidIn: {
         total: paid.rows[0]?.total ?? 0,
         currency,
@@ -480,7 +354,6 @@ export function aiDayRoutes({ db }: { db: Db }) {
       },
       costUsd: cost.rows[0]?.usd ?? 0,
       month: { spentUsd: month.spent, limitUsd: month.limit },
-      needs,
       reasons: [...reasonCounts]
         .map(([kind, count]) => ({ kind, label: HANDOVER_LABELS[kind], count }))
         .sort((a, b) => b.count - a.count),
@@ -589,15 +462,6 @@ export function aiDayRoutes({ db }: { db: Db }) {
       })),
     ].sort((a, b) => a.at.localeCompare(b.at))
     return c.json({ conversationId, name: person(h.name), channel: h.channel, items } satisfies AiDayStory)
-  })
-
-  // "Looks fine": a flagged item leaves Needs you.
-  app.post('/:id/reviewed', can('read', 'Report'), async (c) => {
-    await db
-      .update(aiActivity)
-      .set({ reviewedAt: new Date(), reviewedByUserId: c.get('user').id })
-      .where(eq(aiActivity.id, c.req.param('id')))
-    return c.json({ ok: true })
   })
 
   return app

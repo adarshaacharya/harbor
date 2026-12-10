@@ -6,11 +6,13 @@ import { useState } from 'react'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { MarketingSwitch } from '@/features/marketing/switch'
 import { useAbility } from '@/hooks/use-ability'
 import { postsQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { PostAccounts } from './accounts'
 import { PostCalendar } from './calendar'
+import { CommentRules } from './comment-rules'
 import { PostComments } from './comments'
 import { PostComposer } from './composer'
 import { PostInsightsView } from './insights'
@@ -53,7 +55,7 @@ export function Posts() {
   return (
     <div className="@container/posts flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px] *:shrink-0">
       <PageHeader
-        title="Posts"
+        title={<MarketingSwitch />}
         actions={
           canEdit &&
           accounts.length > 0 && (
@@ -107,7 +109,10 @@ export function Posts() {
           }
         />
       ) : tab === 'comments' ? (
-        <PostComments />
+        <div className="flex flex-col gap-6 pb-10">
+          <CommentRules />
+          <PostComments />
+        </div>
       ) : tab === 'insights' ? (
         <PostInsightsView
           range={search.range ?? '7d'}

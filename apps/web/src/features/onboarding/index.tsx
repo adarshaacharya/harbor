@@ -1,17 +1,19 @@
-import { ONBOARDING_STEPS, type OnboardingStatus, type OnboardingStep, type WorkspaceSettings } from '@harbor/shared'
+import {
+  ONBOARDING_STEPS,
+  type OnboardingStatus,
+  type OnboardingStep,
+  SETUP_TASKS,
+  type WorkspaceSettings,
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Check, LogOut } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { Logo } from '@/assets/logo'
 import { SignOutDialog } from '@/components/sign-out-dialog'
+import { StepTick } from '@/components/step-tick'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Field, FieldLabel } from '@/components/ui/field'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { LANGUAGES } from '@/features/agents/ai-profile'
-import { PlaygroundChat } from '@/features/agents/playground'
 import { ChannelList } from '@/features/settings/channels'
 import {
   aiSettingsQuery,
@@ -21,7 +23,6 @@ import {
   productsQuery,
   shopsQuery,
   teamQuery,
-  updateAiSettings,
   workspaceQuery,
 } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
@@ -35,8 +36,6 @@ import { AiStep } from './steps/ai'
 import { ProductsStep } from './steps/products'
 import { SellingStep } from './steps/selling'
 import { ShopStep } from './steps/shop'
-import { TailorStep } from './steps/tailor'
-import { TeamStep } from './steps/team'
 import { type OwnerProof, PLACEHOLDER_SHOP, YouStep } from './steps/you'
 import { Welcome } from './welcome'
 
@@ -48,15 +47,14 @@ const slide = {
 
 /** Before an account exists nothing is done yet. */
 const FRESH: OnboardingStatus = {
-  done: Object.fromEntries(ONBOARDING_STEPS.map((s) => [s, false])) as OnboardingStatus['done'],
+  done: Object.fromEntries([...ONBOARDING_STEPS, ...SETUP_TASKS].map((s) => [s, false])) as OnboardingStatus['done'],
   completed: false,
 }
 
-/** Setup in four parts, so ten steps read as a short path; only the part you're in shows its steps. */
+/** Setup in three parts, so seven steps read as a short path; only the part you're in shows its steps. */
 const PHASES: { title: string; steps: OnboardingStep[] }[] = [
   { title: 'Your shop', steps: ['you', 'shop', 'selling'] },
   { title: 'Set up selling', steps: ['ai', 'products', 'channel'] },
-  { title: 'Make it yours', steps: ['try', 'tailor', 'team'] },
   { title: 'Go live', steps: ['live'] },
 ]
 
@@ -67,15 +65,13 @@ const TITLES: Record<OnboardingStep, string> = {
   ai: 'Connect AI',
   products: 'Products',
   channel: 'Channel',
-  try: 'Try it',
-  tailor: 'Tailor',
-  team: 'Team',
   live: 'Go live',
 }
 
 /**
- * First-run setup for a new shop, one step at a time on its own page. Every step must be done before the
- * inbox opens; each counts as done when its data exists, so work done in Settings counts too.
+ * First-run setup for a new shop, one step at a time on its own page: only what the AI needs for a first answer.
+ * Each counts as done when its data exists, so work done in Settings counts too. Trying the AI, tailoring it and
+ * adding the team wait on Home's "Finish setup" card.
  */
 export function Onboarding({
   step: asked,
@@ -152,9 +148,11 @@ export function Onboarding({
           </span>
         </div>
         <div className="-mx-4 h-0.5 bg-border">
-          <div
-            className="h-full bg-primary transition-[width] duration-500 ease-out"
-            style={{ width: `${((index + 1) / steps.length) * 100}%` }}
+          <motion.div
+            className="h-full origin-left bg-primary"
+            initial={false}
+            animate={{ scaleX: (index + 1) / steps.length }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           />
         </div>
       </header>
@@ -190,7 +188,7 @@ export function Onboarding({
                     'focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
                   )}
                 >
-                  <StepMark state={done ? 'done' : current ? 'current' : 'later'} />
+                  <StepTick state={done ? 'done' : current ? 'current' : 'later'} />
                   {phase.title}
                   {!single && (
                     <span className="ms-auto text-xs font-normal text-muted-foreground tabular-nums">
@@ -217,7 +215,16 @@ export function Onboarding({
                           )}
                         >
                           {TITLES[s]}
-                          {status.done[s] && s !== step && <Check className="ms-auto size-3.5 text-muted-foreground" />}
+                          {status.done[s] && s !== step && (
+                            <motion.span
+                              initial={{ scale: 0.3, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              transition={{ type: 'spring', stiffness: 520, damping: 22 }}
+                              className="ms-auto flex"
+                            >
+                              <Check className="size-3.5 text-muted-foreground" />
+                            </motion.span>
+                          )}
                         </button>
                       </li>
                     ))}
@@ -233,9 +240,11 @@ export function Onboarding({
               {doneCount} of {steps.length} done
             </span>
             <div className="h-1 overflow-hidden rounded-full bg-border">
-              <div
-                className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
-                style={{ width: `${(doneCount / steps.length) * 100}%` }}
+              <motion.div
+                className="h-full origin-left rounded-full bg-primary"
+                initial={false}
+                animate={{ scaleX: doneCount / steps.length }}
+                transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
               />
             </div>
           </div>
@@ -291,9 +300,6 @@ export function Onboarding({
               <ProductsStep key="products" currency={workspace.currency} {...props} />
             )}
             {step === 'channel' && <ChannelStep done={status.done.channel} {...props} />}
-            {ai && workspace && step === 'try' && <TryStep done={status.done.try} language={ai.language} {...props} />}
-            {step === 'tailor' && <TailorStep key="tailor" {...props} />}
-            {step === 'team' && <TeamStep {...props} />}
             {step === 'live' && (
               <LiveStep
                 {...props}
@@ -306,24 +312,6 @@ export function Onboarding({
       </main>
       <SignOutDialog open={signingOut} onOpenChange={setSigningOut} />
     </div>
-  )
-}
-
-/** A part's state in the setup list: a quiet check when done, a coral dot where you are, an empty ring ahead. */
-function StepMark({ state }: { state: 'done' | 'current' | 'later' }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'flex size-4.5 shrink-0 items-center justify-center rounded-full',
-        state === 'done' && 'bg-foreground/8 text-foreground',
-        state === 'current' && 'border-[1.5px] border-primary',
-        state === 'later' && 'border-[1.5px] border-input',
-      )}
-    >
-      {state === 'done' && <Check className="size-2.5" strokeWidth={3} />}
-      {state === 'current' && <span className="size-1.5 rounded-full bg-primary" />}
-    </span>
   )
 }
 
@@ -357,44 +345,6 @@ function ChannelStep({ done, onNext, onBack }: StepProps & { done: boolean }) {
     >
       <InstallNote about={['address']} />
       <ChannelList quickFirst />
-    </StepLayout>
-  )
-}
-
-function TryStep({ done, language, onNext, onBack }: StepProps & { done: boolean; language: string }) {
-  const queryClient = useQueryClient()
-  const setLanguage = useMutation({
-    mutationFn: (next: string) => updateAiSettings({ language: next }),
-    onSuccess: (saved) => queryClient.setQueryData(aiSettingsQuery.queryKey, saved),
-    onError: (err) => toast.error(err.message),
-  })
-  return (
-    <StepLayout
-      title="Try your AI"
-      desc="Write as a customer would. It answers from your products and shop details. Nothing is sent."
-      onBack={onBack}
-      next={{ onClick: onNext, disabled: !done, hint: done ? undefined : 'Send one message first' }}
-    >
-      <Field orientation="horizontal" className="w-auto">
-        <FieldLabel htmlFor="reply-language" className="shrink-0">
-          AI replies in
-        </FieldLabel>
-        <Select value={setLanguage.variables ?? language} onValueChange={(v) => setLanguage.mutate(v)}>
-          <SelectTrigger id="reply-language" className="w-52">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {LANGUAGES.map((l) => (
-              <SelectItem key={l.value} value={l.value}>
-                {l.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      <div className="flex h-[min(30rem,60svh)] flex-col overflow-hidden rounded-xl border">
-        <PlaygroundChat onReply={() => void queryClient.invalidateQueries({ queryKey: onboardingQuery.queryKey })} />
-      </div>
     </StepLayout>
   )
 }

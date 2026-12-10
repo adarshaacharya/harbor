@@ -62,7 +62,7 @@ test('abilities switch on and off, an agent stays off when its tests fail, and o
     await page.keyboard.press('Escape')
     await grid.getByRole('button', { name: 'Product finder', exact: true }).click()
     await page.getByRole('dialog', { name: 'Product finder' }).getByRole('link', { name: 'See its searches' }).click()
-    await expect(page).toHaveURL(/tab=discovery/)
+    await expect(page).toHaveURL(/review\?tab=search/)
     await expect(page.getByRole('navigation', { name: 'Discovery' })).toBeVisible()
     await page.goto('/agents')
 

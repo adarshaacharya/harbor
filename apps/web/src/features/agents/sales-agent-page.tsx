@@ -6,12 +6,12 @@ import { SettingsAiPermissions } from '@/features/settings/ai-permissions'
 import { useAbility } from '@/hooks/use-ability'
 import { learningsQuery } from '@/lib/api'
 import { Status } from '.'
-import { Overview, PauseButton } from './agent-parts'
+import { Overview } from './agent-parts'
 import { AgentScreen, AgentSkills, Details, FixedIdentity, SidePanel } from './agent-screen'
 import { Personality } from './ai-profile'
+import { AskRating } from './ask-rating'
 import type { AgentPanel } from './meta'
 import { PlaygroundChat } from './playground'
-import { Practice } from './practice'
 import { SalesMemory } from './sales-memory'
 import { BuiltInInstructions } from './settings'
 import { SalesTools } from './tools'
@@ -20,7 +20,7 @@ import { BuiltIn, WakesOn } from './wakes-on'
 
 /**
  * The Sales agent: how it talks, its rules and what it never discusses, what it can do, where it answers, its skills
- * and cost on the left; Try it on the right. Memory, Activity and Practice chats open beside the page.
+ * and cost on the left; Try it on the right. Memory and Activity open beside the page; practice chats are in Review.
  */
 export function SalesAgentScreen({ agent, panel: initial }: { agent: AgentSummary; panel?: AgentPanel }) {
   const canEdit = useAbility().can('update', 'Workspace')
@@ -34,7 +34,6 @@ export function SalesAgentScreen({ agent, panel: initial }: { agent: AgentSummar
       actions={
         <>
           <Status on={agent.on} paused={agent.paused} working={agent.working} />
-          {canEdit && <PauseButton paused={agent.paused} />}
           <Button size="sm" variant="outline" onClick={() => setPanel('memory')}>
             Memory
             {waiting.length > 0 && (
@@ -44,11 +43,6 @@ export function SalesAgentScreen({ agent, panel: initial }: { agent: AgentSummar
           <Button size="sm" variant="outline" onClick={() => setPanel('activity')}>
             Activity
           </Button>
-          {canEdit && (
-            <Button size="sm" variant="outline" className="max-md:hidden" onClick={() => setPanel('practice')}>
-              Practice chats
-            </Button>
-          )}
           {canEdit && (
             <Button size="sm" variant="outline" onClick={() => setPanel('versions')}>
               Versions
@@ -63,6 +57,7 @@ export function SalesAgentScreen({ agent, panel: initial }: { agent: AgentSummar
       <SalesTools />
       <SettingsAiPermissions />
       <WakesOn agent={agent} />
+      <AskRating />
       <AgentSkills agent={agent} />
       <Details agent={agent} />
       <BuiltInInstructions agent={agent} />
@@ -75,7 +70,6 @@ export function SalesAgentScreen({ agent, panel: initial }: { agent: AgentSummar
       <SidePanel open={panel === 'versions'} onOpenChange={open('versions')} title="Versions">
         <Versions id={agent.id} />
       </SidePanel>
-      {canEdit && <Practice open={panel === 'practice'} onOpenChange={open('practice')} />}
     </AgentScreen>
   )
 }

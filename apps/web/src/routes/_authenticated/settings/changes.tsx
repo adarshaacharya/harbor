@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { SettingsChanges } from '@/features/settings/changes'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// Changes and the audit log are one History page now.
 export const Route = createFileRoute('/_authenticated/settings/changes')({
-  component: SettingsChanges,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/history', replace: true })
+  },
 })

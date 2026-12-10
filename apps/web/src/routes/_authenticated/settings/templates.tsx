@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { SettingsTemplates } from '@/features/settings/templates'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// WhatsApp templates live in Broadcasts›Templates now.
 export const Route = createFileRoute('/_authenticated/settings/templates')({
-  component: SettingsTemplates,
+  beforeLoad: () => {
+    throw redirect({ to: '/broadcasts', search: { tab: 'templates' }, replace: true })
+  },
 })

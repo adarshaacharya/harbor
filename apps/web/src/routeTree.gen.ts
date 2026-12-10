@@ -39,6 +39,7 @@ import { Route as AuthenticatedBookingsIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedBroadcastsIndexRouteImport } from './routes/_authenticated/broadcasts/index'
 import { Route as AuthenticatedCustomersIndexRouteImport } from './routes/_authenticated/customers/index'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
+import { Route as AuthenticatedHomeIndexRouteImport } from './routes/_authenticated/home/index'
 import { Route as AuthenticatedInboxIndexRouteImport } from './routes/_authenticated/inbox/index'
 import { Route as AuthenticatedInboxConversationIdRouteImport } from './routes/_authenticated/inbox/$conversationId'
 import { Route as AuthenticatedInspectorIndexRouteImport } from './routes/_authenticated/inspector/index'
@@ -51,6 +52,7 @@ import { Route as AuthenticatedProductsNewRouteImport } from './routes/_authenti
 import { Route as AuthenticatedProductsSuppliersRouteImport } from './routes/_authenticated/products/suppliers'
 import { Route as AuthenticatedProductsTrendsRouteImport } from './routes/_authenticated/products/trends'
 import { Route as AuthenticatedReportsIndexRouteImport } from './routes/_authenticated/reports/index'
+import { Route as AuthenticatedReviewIndexRouteImport } from './routes/_authenticated/review/index'
 import { Route as AuthenticatedRoutinesIndexRouteImport } from './routes/_authenticated/routines/index'
 import { Route as AuthenticatedRoutinesRoutineIdRouteImport } from './routes/_authenticated/routines/$routineId'
 import { Route as AuthenticatedRoutinesNewRouteImport } from './routes/_authenticated/routines/new'
@@ -70,9 +72,12 @@ import { Route as AuthenticatedSettingsChatLinksRouteImport } from './routes/_au
 import { Route as AuthenticatedSettingsCommentsRouteImport } from './routes/_authenticated/settings/comments'
 import { Route as AuthenticatedSettingsCustomerFieldsRouteImport } from './routes/_authenticated/settings/customer-fields'
 import { Route as AuthenticatedSettingsDiscountsRouteImport } from './routes/_authenticated/settings/discounts'
+import { Route as AuthenticatedSettingsHistoryRouteImport } from './routes/_authenticated/settings/history'
 import { Route as AuthenticatedSettingsKnowledgeRouteImport } from './routes/_authenticated/settings/knowledge'
 import { Route as AuthenticatedSettingsLabelsRouteImport } from './routes/_authenticated/settings/labels'
+import { Route as AuthenticatedSettingsLinksRouteImport } from './routes/_authenticated/settings/links'
 import { Route as AuthenticatedSettingsNotificationsRouteImport } from './routes/_authenticated/settings/notifications'
+import { Route as AuthenticatedSettingsOtherAppsRouteImport } from './routes/_authenticated/settings/other-apps'
 import { Route as AuthenticatedSettingsPaymentsRouteImport } from './routes/_authenticated/settings/payments'
 import { Route as AuthenticatedSettingsPlaybooksRouteImport } from './routes/_authenticated/settings/playbooks'
 import { Route as AuthenticatedSettingsProfileRouteImport } from './routes/_authenticated/settings/profile'
@@ -264,6 +269,11 @@ const AuthenticatedErrorsErrorRoute =
     path: '/errors/$error',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedHomeIndexRoute = AuthenticatedHomeIndexRouteImport.update({
+  id: '/home/',
+  path: '/home/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedInboxIndexRoute = AuthenticatedInboxIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -331,6 +341,12 @@ const AuthenticatedReportsIndexRoute =
   AuthenticatedReportsIndexRouteImport.update({
     id: '/reports/',
     path: '/reports/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedReviewIndexRoute =
+  AuthenticatedReviewIndexRouteImport.update({
+    id: '/review/',
+    path: '/review/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedRoutinesIndexRoute =
@@ -446,6 +462,12 @@ const AuthenticatedSettingsDiscountsRoute =
     path: '/discounts',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsHistoryRoute =
+  AuthenticatedSettingsHistoryRouteImport.update({
+    id: '/history',
+    path: '/history',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsKnowledgeRoute =
   AuthenticatedSettingsKnowledgeRouteImport.update({
     id: '/knowledge',
@@ -458,10 +480,22 @@ const AuthenticatedSettingsLabelsRoute =
     path: '/labels',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSettingsLinksRoute =
+  AuthenticatedSettingsLinksRouteImport.update({
+    id: '/links',
+    path: '/links',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
 const AuthenticatedSettingsNotificationsRoute =
   AuthenticatedSettingsNotificationsRouteImport.update({
     id: '/notifications',
     path: '/notifications',
+    getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
+const AuthenticatedSettingsOtherAppsRoute =
+  AuthenticatedSettingsOtherAppsRouteImport.update({
+    id: '/other-apps',
+    path: '/other-apps',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
 const AuthenticatedSettingsPaymentsRoute =
@@ -681,9 +715,12 @@ export interface FileRoutesByFullPath {
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/settings/customer-fields': typeof AuthenticatedSettingsCustomerFieldsRoute
   '/settings/discounts': typeof AuthenticatedSettingsDiscountsRoute
+  '/settings/history': typeof AuthenticatedSettingsHistoryRoute
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/settings/labels': typeof AuthenticatedSettingsLabelsRoute
+  '/settings/links': typeof AuthenticatedSettingsLinksRoute
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
+  '/settings/other-apps': typeof AuthenticatedSettingsOtherAppsRoute
   '/settings/payments': typeof AuthenticatedSettingsPaymentsRoute
   '/settings/playbooks': typeof AuthenticatedSettingsPlaybooksRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -701,6 +738,7 @@ export interface FileRoutesByFullPath {
   '/bookings/': typeof AuthenticatedBookingsIndexRoute
   '/broadcasts/': typeof AuthenticatedBroadcastsIndexRoute
   '/customers/': typeof AuthenticatedCustomersIndexRoute
+  '/home/': typeof AuthenticatedHomeIndexRoute
   '/inbox/': typeof AuthenticatedInboxIndexRoute
   '/inspector/': typeof AuthenticatedInspectorIndexRoute
   '/money/': typeof AuthenticatedMoneyIndexRoute
@@ -708,6 +746,7 @@ export interface FileRoutesByFullPath {
   '/posts/': typeof AuthenticatedPostsIndexRoute
   '/products/': typeof AuthenticatedProductsIndexRoute
   '/reports/': typeof AuthenticatedReportsIndexRoute
+  '/review/': typeof AuthenticatedReviewIndexRoute
   '/routines/': typeof AuthenticatedRoutinesIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/skills/': typeof AuthenticatedSkillsIndexRoute
@@ -773,9 +812,12 @@ export interface FileRoutesByTo {
   '/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/settings/customer-fields': typeof AuthenticatedSettingsCustomerFieldsRoute
   '/settings/discounts': typeof AuthenticatedSettingsDiscountsRoute
+  '/settings/history': typeof AuthenticatedSettingsHistoryRoute
   '/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/settings/labels': typeof AuthenticatedSettingsLabelsRoute
+  '/settings/links': typeof AuthenticatedSettingsLinksRoute
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
+  '/settings/other-apps': typeof AuthenticatedSettingsOtherAppsRoute
   '/settings/payments': typeof AuthenticatedSettingsPaymentsRoute
   '/settings/playbooks': typeof AuthenticatedSettingsPlaybooksRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -793,6 +835,7 @@ export interface FileRoutesByTo {
   '/bookings': typeof AuthenticatedBookingsIndexRoute
   '/broadcasts': typeof AuthenticatedBroadcastsIndexRoute
   '/customers': typeof AuthenticatedCustomersIndexRoute
+  '/home': typeof AuthenticatedHomeIndexRoute
   '/inbox': typeof AuthenticatedInboxIndexRoute
   '/inspector': typeof AuthenticatedInspectorIndexRoute
   '/money': typeof AuthenticatedMoneyIndexRoute
@@ -800,6 +843,7 @@ export interface FileRoutesByTo {
   '/posts': typeof AuthenticatedPostsIndexRoute
   '/products': typeof AuthenticatedProductsIndexRoute
   '/reports': typeof AuthenticatedReportsIndexRoute
+  '/review': typeof AuthenticatedReviewIndexRoute
   '/routines': typeof AuthenticatedRoutinesIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/skills': typeof AuthenticatedSkillsIndexRoute
@@ -869,9 +913,12 @@ export interface FileRoutesById {
   '/_authenticated/settings/comments': typeof AuthenticatedSettingsCommentsRoute
   '/_authenticated/settings/customer-fields': typeof AuthenticatedSettingsCustomerFieldsRoute
   '/_authenticated/settings/discounts': typeof AuthenticatedSettingsDiscountsRoute
+  '/_authenticated/settings/history': typeof AuthenticatedSettingsHistoryRoute
   '/_authenticated/settings/knowledge': typeof AuthenticatedSettingsKnowledgeRoute
   '/_authenticated/settings/labels': typeof AuthenticatedSettingsLabelsRoute
+  '/_authenticated/settings/links': typeof AuthenticatedSettingsLinksRoute
   '/_authenticated/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
+  '/_authenticated/settings/other-apps': typeof AuthenticatedSettingsOtherAppsRoute
   '/_authenticated/settings/payments': typeof AuthenticatedSettingsPaymentsRoute
   '/_authenticated/settings/playbooks': typeof AuthenticatedSettingsPlaybooksRoute
   '/_authenticated/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -889,6 +936,7 @@ export interface FileRoutesById {
   '/_authenticated/bookings/': typeof AuthenticatedBookingsIndexRoute
   '/_authenticated/broadcasts/': typeof AuthenticatedBroadcastsIndexRoute
   '/_authenticated/customers/': typeof AuthenticatedCustomersIndexRoute
+  '/_authenticated/home/': typeof AuthenticatedHomeIndexRoute
   '/_authenticated/inbox/': typeof AuthenticatedInboxIndexRoute
   '/_authenticated/inspector/': typeof AuthenticatedInspectorIndexRoute
   '/_authenticated/money/': typeof AuthenticatedMoneyIndexRoute
@@ -896,6 +944,7 @@ export interface FileRoutesById {
   '/_authenticated/posts/': typeof AuthenticatedPostsIndexRoute
   '/_authenticated/products/': typeof AuthenticatedProductsIndexRoute
   '/_authenticated/reports/': typeof AuthenticatedReportsIndexRoute
+  '/_authenticated/review/': typeof AuthenticatedReviewIndexRoute
   '/_authenticated/routines/': typeof AuthenticatedRoutinesIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/skills/': typeof AuthenticatedSkillsIndexRoute
@@ -965,9 +1014,12 @@ export interface FileRouteTypes {
     | '/settings/comments'
     | '/settings/customer-fields'
     | '/settings/discounts'
+    | '/settings/history'
     | '/settings/knowledge'
     | '/settings/labels'
+    | '/settings/links'
     | '/settings/notifications'
+    | '/settings/other-apps'
     | '/settings/payments'
     | '/settings/playbooks'
     | '/settings/profile'
@@ -985,6 +1037,7 @@ export interface FileRouteTypes {
     | '/bookings/'
     | '/broadcasts/'
     | '/customers/'
+    | '/home/'
     | '/inbox/'
     | '/inspector/'
     | '/money/'
@@ -992,6 +1045,7 @@ export interface FileRouteTypes {
     | '/posts/'
     | '/products/'
     | '/reports/'
+    | '/review/'
     | '/routines/'
     | '/settings/'
     | '/skills/'
@@ -1057,9 +1111,12 @@ export interface FileRouteTypes {
     | '/settings/comments'
     | '/settings/customer-fields'
     | '/settings/discounts'
+    | '/settings/history'
     | '/settings/knowledge'
     | '/settings/labels'
+    | '/settings/links'
     | '/settings/notifications'
+    | '/settings/other-apps'
     | '/settings/payments'
     | '/settings/playbooks'
     | '/settings/profile'
@@ -1077,6 +1134,7 @@ export interface FileRouteTypes {
     | '/bookings'
     | '/broadcasts'
     | '/customers'
+    | '/home'
     | '/inbox'
     | '/inspector'
     | '/money'
@@ -1084,6 +1142,7 @@ export interface FileRouteTypes {
     | '/posts'
     | '/products'
     | '/reports'
+    | '/review'
     | '/routines'
     | '/settings'
     | '/skills'
@@ -1152,9 +1211,12 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/comments'
     | '/_authenticated/settings/customer-fields'
     | '/_authenticated/settings/discounts'
+    | '/_authenticated/settings/history'
     | '/_authenticated/settings/knowledge'
     | '/_authenticated/settings/labels'
+    | '/_authenticated/settings/links'
     | '/_authenticated/settings/notifications'
+    | '/_authenticated/settings/other-apps'
     | '/_authenticated/settings/payments'
     | '/_authenticated/settings/playbooks'
     | '/_authenticated/settings/profile'
@@ -1172,6 +1234,7 @@ export interface FileRouteTypes {
     | '/_authenticated/bookings/'
     | '/_authenticated/broadcasts/'
     | '/_authenticated/customers/'
+    | '/_authenticated/home/'
     | '/_authenticated/inbox/'
     | '/_authenticated/inspector/'
     | '/_authenticated/money/'
@@ -1179,6 +1242,7 @@ export interface FileRouteTypes {
     | '/_authenticated/posts/'
     | '/_authenticated/products/'
     | '/_authenticated/reports/'
+    | '/_authenticated/review/'
     | '/_authenticated/routines/'
     | '/_authenticated/settings/'
     | '/_authenticated/skills/'
@@ -1431,6 +1495,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedErrorsErrorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/home/': {
+      id: '/_authenticated/home/'
+      path: '/home'
+      fullPath: '/home/'
+      preLoaderRoute: typeof AuthenticatedHomeIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/inbox/': {
       id: '/_authenticated/inbox/'
       path: '/'
@@ -1513,6 +1584,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports/'
       preLoaderRoute: typeof AuthenticatedReportsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/review/': {
+      id: '/_authenticated/review/'
+      path: '/review'
+      fullPath: '/review/'
+      preLoaderRoute: typeof AuthenticatedReviewIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/routines/': {
@@ -1648,6 +1726,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsDiscountsRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/history': {
+      id: '/_authenticated/settings/history'
+      path: '/history'
+      fullPath: '/settings/history'
+      preLoaderRoute: typeof AuthenticatedSettingsHistoryRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/knowledge': {
       id: '/_authenticated/settings/knowledge'
       path: '/knowledge'
@@ -1662,11 +1747,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsLabelsRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/settings/links': {
+      id: '/_authenticated/settings/links'
+      path: '/links'
+      fullPath: '/settings/links'
+      preLoaderRoute: typeof AuthenticatedSettingsLinksRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
     '/_authenticated/settings/notifications': {
       id: '/_authenticated/settings/notifications'
       path: '/notifications'
       fullPath: '/settings/notifications'
       preLoaderRoute: typeof AuthenticatedSettingsNotificationsRouteImport
+      parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
+    '/_authenticated/settings/other-apps': {
+      id: '/_authenticated/settings/other-apps'
+      path: '/other-apps'
+      fullPath: '/settings/other-apps'
+      preLoaderRoute: typeof AuthenticatedSettingsOtherAppsRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
     '/_authenticated/settings/payments': {
@@ -1908,9 +2007,12 @@ interface AuthenticatedSettingsRouteRouteChildren {
   AuthenticatedSettingsCommentsRoute: typeof AuthenticatedSettingsCommentsRoute
   AuthenticatedSettingsCustomerFieldsRoute: typeof AuthenticatedSettingsCustomerFieldsRoute
   AuthenticatedSettingsDiscountsRoute: typeof AuthenticatedSettingsDiscountsRoute
+  AuthenticatedSettingsHistoryRoute: typeof AuthenticatedSettingsHistoryRoute
   AuthenticatedSettingsKnowledgeRoute: typeof AuthenticatedSettingsKnowledgeRoute
   AuthenticatedSettingsLabelsRoute: typeof AuthenticatedSettingsLabelsRoute
+  AuthenticatedSettingsLinksRoute: typeof AuthenticatedSettingsLinksRoute
   AuthenticatedSettingsNotificationsRoute: typeof AuthenticatedSettingsNotificationsRoute
+  AuthenticatedSettingsOtherAppsRoute: typeof AuthenticatedSettingsOtherAppsRoute
   AuthenticatedSettingsPaymentsRoute: typeof AuthenticatedSettingsPaymentsRoute
   AuthenticatedSettingsPlaybooksRoute: typeof AuthenticatedSettingsPlaybooksRoute
   AuthenticatedSettingsProfileRoute: typeof AuthenticatedSettingsProfileRoute
@@ -1951,10 +2053,13 @@ const AuthenticatedSettingsRouteRouteChildren: AuthenticatedSettingsRouteRouteCh
     AuthenticatedSettingsCustomerFieldsRoute:
       AuthenticatedSettingsCustomerFieldsRoute,
     AuthenticatedSettingsDiscountsRoute: AuthenticatedSettingsDiscountsRoute,
+    AuthenticatedSettingsHistoryRoute: AuthenticatedSettingsHistoryRoute,
     AuthenticatedSettingsKnowledgeRoute: AuthenticatedSettingsKnowledgeRoute,
     AuthenticatedSettingsLabelsRoute: AuthenticatedSettingsLabelsRoute,
+    AuthenticatedSettingsLinksRoute: AuthenticatedSettingsLinksRoute,
     AuthenticatedSettingsNotificationsRoute:
       AuthenticatedSettingsNotificationsRoute,
+    AuthenticatedSettingsOtherAppsRoute: AuthenticatedSettingsOtherAppsRoute,
     AuthenticatedSettingsPaymentsRoute: AuthenticatedSettingsPaymentsRoute,
     AuthenticatedSettingsPlaybooksRoute: AuthenticatedSettingsPlaybooksRoute,
     AuthenticatedSettingsProfileRoute: AuthenticatedSettingsProfileRoute,
@@ -2013,12 +2118,14 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBookingsIndexRoute: typeof AuthenticatedBookingsIndexRoute
   AuthenticatedBroadcastsIndexRoute: typeof AuthenticatedBroadcastsIndexRoute
   AuthenticatedCustomersIndexRoute: typeof AuthenticatedCustomersIndexRoute
+  AuthenticatedHomeIndexRoute: typeof AuthenticatedHomeIndexRoute
   AuthenticatedInspectorIndexRoute: typeof AuthenticatedInspectorIndexRoute
   AuthenticatedMoneyIndexRoute: typeof AuthenticatedMoneyIndexRoute
   AuthenticatedOrdersIndexRoute: typeof AuthenticatedOrdersIndexRoute
   AuthenticatedPostsIndexRoute: typeof AuthenticatedPostsIndexRoute
   AuthenticatedProductsIndexRoute: typeof AuthenticatedProductsIndexRoute
   AuthenticatedReportsIndexRoute: typeof AuthenticatedReportsIndexRoute
+  AuthenticatedReviewIndexRoute: typeof AuthenticatedReviewIndexRoute
   AuthenticatedRoutinesIndexRoute: typeof AuthenticatedRoutinesIndexRoute
   AuthenticatedSkillsIndexRoute: typeof AuthenticatedSkillsIndexRoute
   AuthenticatedTargetsIndexRoute: typeof AuthenticatedTargetsIndexRoute
@@ -2056,12 +2163,14 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBookingsIndexRoute: AuthenticatedBookingsIndexRoute,
   AuthenticatedBroadcastsIndexRoute: AuthenticatedBroadcastsIndexRoute,
   AuthenticatedCustomersIndexRoute: AuthenticatedCustomersIndexRoute,
+  AuthenticatedHomeIndexRoute: AuthenticatedHomeIndexRoute,
   AuthenticatedInspectorIndexRoute: AuthenticatedInspectorIndexRoute,
   AuthenticatedMoneyIndexRoute: AuthenticatedMoneyIndexRoute,
   AuthenticatedOrdersIndexRoute: AuthenticatedOrdersIndexRoute,
   AuthenticatedPostsIndexRoute: AuthenticatedPostsIndexRoute,
   AuthenticatedProductsIndexRoute: AuthenticatedProductsIndexRoute,
   AuthenticatedReportsIndexRoute: AuthenticatedReportsIndexRoute,
+  AuthenticatedReviewIndexRoute: AuthenticatedReviewIndexRoute,
   AuthenticatedRoutinesIndexRoute: AuthenticatedRoutinesIndexRoute,
   AuthenticatedSkillsIndexRoute: AuthenticatedSkillsIndexRoute,
   AuthenticatedTargetsIndexRoute: AuthenticatedTargetsIndexRoute,

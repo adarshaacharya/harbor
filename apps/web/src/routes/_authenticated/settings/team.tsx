@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { SettingsTeam } from '@/features/settings/team'
+import { SettingsTeamPage } from '@/features/settings/merged'
 
 export const Route = createFileRoute('/_authenticated/settings/team')({
-  component: SettingsTeam,
+  component: SettingsTeamPage,
 })

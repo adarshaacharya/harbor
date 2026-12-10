@@ -2,7 +2,7 @@ import type { AgentId, AgentSummary } from '@harbor/shared'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { format, formatDistanceToNowStrict } from 'date-fns'
-import { MoreHorizontal, Pause, Pencil, Play, Trash2 } from 'lucide-react'
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import {
@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { VersionHistory } from '@/features/changes/history'
 import { BarChart, type BarRow, Legend, type Series } from '@/features/reports/charts'
 import { useAbility } from '@/hooks/use-ability'
-import { agentActivityQuery, agentsQuery, aiSettingsQuery, deleteAgent, pauseAgent, playbooksQuery } from '@/lib/api'
+import { agentActivityQuery, agentsQuery, aiSettingsQuery, deleteAgent, playbooksQuery } from '@/lib/api'
 import { IdentityEditor } from './settings'
 
 /** The name and job of an agent the owner made, edited where they're shown. */
@@ -166,8 +166,8 @@ function Activity({ id }: { id: AgentId }) {
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-[13px] font-semibold text-foreground">Recent</h3>
         {id === 'sales' && (
-          <Link to="/ai-day" className="text-xs font-medium text-primary hover:underline">
-            Open AI’s day →
+          <Link to="/home" className="text-xs font-medium text-primary hover:underline">
+            See all on Home →
           </Link>
         )}
       </div>
@@ -219,48 +219,6 @@ function Activity({ id }: { id: AgentId }) {
         </ol>
       )}
     </section>
-  )
-}
-
-export function PauseButton({ paused }: { paused: boolean }) {
-  const queryClient = useQueryClient()
-  const [asking, setAsking] = useState(false)
-  const toggle = useMutation({
-    mutationFn: (next: boolean) => pauseAgent('sales', next),
-    onSuccess: (_, next) => {
-      void queryClient.invalidateQueries({ queryKey: agentsQuery.queryKey })
-      void queryClient.invalidateQueries({ queryKey: aiSettingsQuery.queryKey })
-      toast.success(next ? 'Paused' : 'Resumed')
-    },
-    onError: (err) => toast.error(err.message),
-  })
-  return (
-    <>
-      <Button
-        size="sm"
-        variant={paused ? 'default' : 'ghost'}
-        className="h-6 gap-1 px-1.5 text-xs [&_svg]:size-3"
-        disabled={toggle.isPending}
-        onClick={() => (paused ? toggle.mutate(false) : setAsking(true))}
-      >
-        {paused ? <Play data-icon="inline-start" /> : <Pause data-icon="inline-start" />}
-        {paused ? 'Resume' : 'Pause'}
-      </Button>
-      <AlertDialog open={asking} onOpenChange={setAsking}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Pause the shop assistant?</AlertDialogTitle>
-            <AlertDialogDescription>
-              It stops replying on every channel; new messages wait for your team. Resume any time.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep it on</AlertDialogCancel>
-            <AlertDialogAction onClick={() => toggle.mutate(true)}>Pause</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
   )
 }
 

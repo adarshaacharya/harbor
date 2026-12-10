@@ -1,9 +1,8 @@
 import {
-  Activity,
   BrainCircuit,
   CalendarDays,
   ChartColumn,
-  Images,
+  House,
   Inbox,
   ListChecks,
   Megaphone,
@@ -13,8 +12,6 @@ import {
   ScanSearch,
   Settings,
   ShoppingBag,
-  Sunrise,
-  Target,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -25,8 +22,8 @@ export const sidebarData: SidebarData = {
     {
       title: '',
       items: [
-        // Everything waiting for a person, ranked, and how the shop did since yesterday.
-        { title: 'Today', url: '/today', icon: Sunrise },
+        // What needs you, ranked, and what the AI and the shop did.
+        { title: 'Home', url: '/home', icon: House },
         { title: 'Inbox', url: '/inbox', icon: Inbox },
         // The owner's own assistant (customers' chats are in Inbox). Desktop opens it from Ask in the top bar.
         { title: 'Assistant', url: '/assistant', icon: MessageSquareText, phoneOnly: true },
@@ -44,19 +41,16 @@ export const sidebarData: SidebarData = {
         { title: 'Agents', url: '/agents', icon: BrainCircuit },
         // What the agents are doing: background jobs and routine runs, live.
         { title: 'Tasks', url: '/tasks', icon: ListChecks },
-        // Every AI chat checked: what went wrong, by agent and skill, and the fixes (Manifest's Auditor).
-        { title: 'Inspector', url: '/inspector', icon: ScanSearch },
-        { title: 'AI’s day', url: '/ai-day', icon: Activity },
+        // How the AI is doing and what to fix: chats checked, tests, product search, results.
+        { title: 'Review', url: '/review', icon: ScanSearch },
         { title: 'Routines', url: '/routines', icon: Repeat },
       ],
     },
     {
       title: 'Grow',
       items: [
-        { title: 'Posts', url: '/posts', icon: Images },
-        { title: 'Broadcasts', url: '/broadcasts', icon: Megaphone },
-        // Numbers the shop wants to reach by a date, and how far it got.
-        { title: 'Targets', url: '/targets', icon: Target },
+        // Posting and broadcasting to customers; the page title switches between the two.
+        { title: 'Marketing', url: '/posts', icon: Megaphone, also: ['/broadcasts'] },
         { title: 'Reports', url: '/reports', icon: ChartColumn },
       ],
     },

@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { TodayPage } from '@/features/today'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// Today and AI's day became Home.
 export const Route = createFileRoute('/_authenticated/today/')({
-  component: TodayPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/home', replace: true })
+  },
 })

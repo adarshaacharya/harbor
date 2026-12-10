@@ -85,7 +85,7 @@ export function FixedIdentity({ agent, end }: { agent: AgentSummary; end?: React
   )
 }
 
-/** Memory, Activity, Practice: opened beside the page instead of as tabs. */
+/** Memory, Activity, Versions: opened beside the page instead of as tabs. */
 export function SidePanel({
   open,
   onOpenChange,

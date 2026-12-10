@@ -2,13 +2,11 @@ import type { InspectorFixes, Learning, Playbook } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**
- * Suggested fixes in the Inspector (Manifest's suggested improvements): the weekly suggestions, hand-overs grouped by
+ * Suggested fixes in Review (Manifest's suggested improvements): the weekly suggestions, hand-overs grouped by
  * the AI's reason and skills with flagged chats, ranked by how many chats each touched, each saying where it came
  * from. The list is mocked (the sample data may have none); "Teach the AI" really adds a skill, removed after.
  */
-test('the Inspector ranks suggested fixes with their source, and a hand-over can be taught as a skill', async ({
-  page,
-}) => {
+test('Review ranks suggested fixes with their source, and a hand-over can be taught as a skill', async ({ page }) => {
   // The real endpoint answers (the page's calls below are mocked).
   const real = await page.request.get('/api/quality/fixes?days=30')
   expect(real.ok()).toBe(true)
@@ -55,7 +53,7 @@ test('the Inspector ranks suggested fixes with their source, and a hand-over can
     dismissed.push((route.request().postDataJSON() as { key: string }).key)
     return route.fulfill({ json: { ok: true } })
   })
-  await page.goto('/inspector')
+  await page.goto('/review')
   const list = page.getByRole('list', { name: 'Suggested fixes' })
   const rows = list.getByRole('listitem')
   // Ranked by chats: 12 hand-overs, then 5 questions, then 2 flagged chats.

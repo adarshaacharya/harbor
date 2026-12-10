@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
  * The app's look: Geist everywhere, the one main action in dark ink (not coral), and dark mode with light ink. Each
  * main page is captured in light and dark as the record of how the app looks.
  */
-const PAGES = ['/today', '/inbox', '/orders', '/products', '/customers', '/agents', '/settings/appearance']
+const PAGES = ['/home', '/inbox', '/orders', '/products', '/customers', '/agents', '/settings/appearance']
 
 test('the app uses the quiet look in light and dark', async ({ page }) => {
   await page.goto('/settings/appearance')

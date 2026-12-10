@@ -8,6 +8,7 @@ import {
   catalogSourceQuery,
   conversationCountsQuery,
   inboxesQuery,
+  needsQuery,
   orderCountsQuery,
   qualitySummaryQuery,
   tasksQuery,
@@ -20,18 +21,28 @@ const CHANNEL_NAMES: Record<string, string> = {
   email: 'Email',
 }
 
-/** Unread conversations next to Inbox, tasks waiting on the owner or unread next to Tasks, orders waiting for approval next to Orders. */
+/**
+ * Counts only where the number is the work: what needs you next to Home (the same list Home shows) and unread chats
+ * next to Inbox. Everything else gets a dot (Multica: one count, dots for the rest).
+ */
 export function useNavBadges(): Record<string, number> {
-  const { data: orderCounts } = useQuery(orderCountsQuery)
+  const { data: needs } = useQuery(needsQuery)
   const { data: conversationCounts } = useQuery(conversationCountsQuery('active'))
+  return {
+    '/home': needs?.length ?? 0,
+    '/inbox': conversationCounts?.unread ?? 0,
+  }
+}
+
+/** A dot where something waits but the number isn't the point: orders to confirm, tasks to look at, chats to check. */
+export function useNavDots(): Record<string, boolean> {
+  const { data: orderCounts } = useQuery(orderCountsQuery)
   const { data: tasks = [] } = useQuery(tasksQuery)
   const { data: quality } = useQuery(qualitySummaryQuery)
   return {
-    '/tasks': tasks.filter((t) => t.status === 'needs' || t.unread).length,
-    // Flagged chats nobody has looked at yet.
-    '/inspector': quality?.open ?? 0,
-    '/inbox': conversationCounts?.unread ?? 0,
-    '/orders': orderCounts?.pending ?? 0,
+    '/orders': (orderCounts?.pending ?? 0) > 0,
+    '/tasks': tasks.some((t) => t.status === 'needs' || t.unread),
+    '/review': (quality?.open ?? 0) > 0,
   }
 }
 

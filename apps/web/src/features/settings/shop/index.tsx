@@ -14,7 +14,6 @@ import { ContentSection } from '../components/content-section'
 import { BrandColorPick } from './brand-color-pick'
 import { CountryPicker } from './country-picker'
 import { CurrencyPicker } from './currency-picker'
-import { SalePagesCard } from './sale-pages'
 import { ShopPageCard } from './shop-page'
 import { ShopTaxCard } from './tax'
 import { browserZone, TimezonePicker } from './timezone-picker'
@@ -32,11 +31,6 @@ const shopForm = z.object({
     .string()
     .transform((v) => Number(v) || 0)
     .pipe(rules.deliveryFee.unwrap()),
-  // Empty means no target.
-  salesTarget: z
-    .string()
-    .transform((v) => Number(v) || null)
-    .pipe(rules.salesTarget.unwrap()),
   timezone: rules.timezone.unwrap(),
   quietHours: rules.quietHours.unwrap(),
   sendingCap: z
@@ -53,7 +47,6 @@ export function SettingsShop() {
       {data ? <ShopForm key={JSON.stringify(data)} settings={data} /> : <Skeleton className="h-56 w-full" />}
       <ShopTaxCard canEdit={canEdit} />
       {data && <ShopPageCard settings={data} canEdit={canEdit} />}
-      {data && <SalePagesCard settings={data} canEdit={canEdit} />}
     </ContentSection>
   )
 }
@@ -79,7 +72,6 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
       currency: settings.currency,
       country: settings.country,
       deliveryFee: String(settings.deliveryFee),
-      salesTarget: settings.salesTarget ? String(settings.salesTarget) : '',
       timezone: settings.timezone,
       quietHours: settings.quietHours,
       sendingCap: String(settings.sendingCap),
@@ -93,7 +85,6 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
         currency: value.currency,
         country: value.country,
         deliveryFee: Number(value.deliveryFee) || 0,
-        salesTarget: Number(value.salesTarget) || null,
         timezone: value.timezone,
         quietHours: value.quietHours,
         sendingCap: Number(value.sendingCap) || 0,
@@ -186,25 +177,6 @@ function ShopForm({ settings }: { settings: WorkspaceSettings }) {
                   inputMode="decimal"
                   disabled={!canEdit}
                   description="Filled in when you confirm an order. You can change it per order."
-                />
-              )}
-            </form.AppField>
-            <form.AppField
-              name="salesTarget"
-              listeners={{
-                onChange: ({ value, fieldApi }) => {
-                  const target = value.replace(/[^\d.]/g, '')
-                  if (target !== value) fieldApi.setValue(target)
-                },
-              }}
-            >
-              {(field) => (
-                <field.TextField
-                  label="Monthly sales target"
-                  inputMode="decimal"
-                  placeholder="None"
-                  disabled={!canEdit}
-                  description="Today shows how the month is going."
                 />
               )}
             </form.AppField>

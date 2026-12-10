@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { SettingsTelegram } from '@/features/settings/telegram'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// Telegram, Claude and ChatGPT are one Other apps page now.
 export const Route = createFileRoute('/_authenticated/settings/telegram')({
-  component: SettingsTelegram,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/other-apps', replace: true })
+  },
 })

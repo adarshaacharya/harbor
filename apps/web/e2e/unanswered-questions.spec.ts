@@ -10,7 +10,7 @@ const script = (...args: string[]) =>
 
 /**
  * Questions the AI couldn't answer (Rep AI's "Missing information"): two customers asked the same thing in other
- * words and the AI couldn't answer, so it shows once in the Inspector's suggested fixes, asked twice. The owner types the
+ * words and the AI couldn't answer, so it shows once in Review's suggested fixes, asked twice. The owner types the
  * answer once; it is saved to the AI's knowledge under the question and the question leaves the list. The chats,
  * question and knowledge are removed afterwards.
  */
@@ -20,7 +20,7 @@ test('the owner answers a question the AI couldn’t, once', async ({ page }) =>
   const answer = `Yes, we deliver to Gaptown ${run} in 3 days for NPR 250.`
   script('seed', run)
   try {
-    await page.goto('/inspector')
+    await page.goto('/review')
     const item = page.getByRole('listitem').filter({ hasText: question })
     await expect(item).toHaveCount(1)
     await expect(item.getByText('asked 2×')).toBeVisible()
