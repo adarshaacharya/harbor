@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { MessageSquareText, Search, Zap } from 'lucide-react'
+import { MessageSquareText, Search } from 'lucide-react'
+import { Logo } from '@/assets/logo'
 import { useSearch } from '@/context/search-provider'
 import { AssistantSheet } from '@/features/assistant/assistant-sheet'
 import { useAskPanel } from '@/features/assistant/use-ask-panel'
@@ -21,9 +22,7 @@ export function TopBar() {
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2.5 border-b px-4 md:gap-4 md:ps-6 md:pe-5">
-      <span className="flex size-6.5 items-center justify-center rounded-md bg-primary text-primary-foreground md:hidden">
-        <Zap className="size-3.25" fill="currentColor" />
-      </span>
+      <Logo className="size-6.5 shrink-0 rounded-md md:hidden [&_svg]:size-3.75" />
       <div className="min-w-0 flex-1 md:hidden">
         <ShopSwitcher />
       </div>

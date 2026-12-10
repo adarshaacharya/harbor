@@ -1,5 +1,5 @@
 import { type Channel, formatMoney, type InboxItem, type ProductItem, type ShopTeammate } from '@harbor/shared'
-import { Check } from 'lucide-react'
+import { Check, Globe } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { InstagramIcon, MessengerIcon, WhatsAppIcon } from '@/assets/brand-icons'
@@ -263,7 +263,7 @@ const CHANNEL_MARKS: { channel: Channel; label: string; mark: ReactNode; on: str
   {
     channel: 'widget',
     label: 'Website',
-    mark: <Logo className="size-5 bg-transparent" />,
+    mark: <Globe className="size-5" />,
     on: 'bg-primary text-white',
   },
   {
