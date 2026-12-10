@@ -12,8 +12,16 @@ export function notificationTarget(n: NotificationItem) {
       ? ({ to: '/routines/$routineId', params: { routineId: n.routineId } } as const)
       : ({ to: '/routines' } as const)
   if (n.kind === 'usage') return { to: '/settings/ai-model', search: { tab: 'usage' } } as const
+  if (n.kind === 'ai_failing') return { to: '/settings/ai-model' } as const
+  if (n.kind === 'setup') return { to: '/settings' } as const
   if (n.kind === 'post') return { to: '/posts' } as const
   if (n.kind === 'trends') return { to: '/products/trends', search: { report: n.taskId ?? undefined } } as const
+  if (n.kind === 'target') return { to: '/targets' } as const
+  if (n.kind === 'job' && n.taskId) return { to: '/tasks', search: { task: `job:${n.taskId}` } } as const
+  if (n.kind === 'job' && n.chatId) return { to: '/assistant/$chatId', params: { chatId: n.chatId } } as const
+  // A held reply opens in its chat; anything else held opens on its own approve screen.
+  if (n.kind === 'approval' && !n.conversation && n.approvalId)
+    return { to: '/approve/$approvalId', params: { approvalId: n.approvalId } } as const
   if (n.conversation) return { to: '/inbox/$conversationId', params: { conversationId: n.conversation.id } } as const
   return { to: '/inbox' } as const
 }

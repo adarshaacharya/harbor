@@ -971,6 +971,8 @@ export type NotificationItem = {
   chatId: string | null
   /** A specialist's background task; the bell opens it on Tasks. */
   taskId: string | null
+  /** The held draft or action an approval item asks about. */
+  approvalId: string | null
   body: string
   read: boolean
   createdAt: string

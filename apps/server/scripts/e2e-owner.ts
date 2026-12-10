@@ -4,23 +4,29 @@
  *
  *   npx tsx --env-file=../../.env scripts/e2e-owner.ts
  */
-import { accounts, eq, getDb, members, sql, users } from '@harbor/db'
+import { accounts, eq, getDb, members, or, sql, users } from '@harbor/db'
 import { hashPassword } from 'better-auth/crypto'
 
 export const E2E_EMAIL = 'e2e-owner@harbor.test'
 export const E2E_PASSWORD = process.env.E2E_PASSWORD ?? 'e2e-owner-local-only'
 
+const id = 'e2e-owner'
 const db = getDb()
 const { rows } = await db.execute<{ shop_id: string }>(sql`
   select m.organization_id as shop_id from members m join users u on u.id = m.user_id
-  where m.role = 'owner' and u.email <> ${E2E_EMAIL} order by m.created_at limit 1`)
+  where m.role = 'owner' and u.id <> ${id} and u.email <> ${E2E_EMAIL} order by m.created_at limit 1`)
 const shopId = rows[0]?.shop_id
 if (!shopId) throw new Error('The dev database needs a shop with an owner')
 
-const id = 'e2e-owner'
-const [found] = await db.select({ id: users.id }).from(users).where(eq(users.email, E2E_EMAIL))
+// By id too: an older run may have saved the owner under an earlier email.
+const [found] = await db
+  .select({ id: users.id, email: users.email })
+  .from(users)
+  .where(or(eq(users.id, id), eq(users.email, E2E_EMAIL)))
 if (!found) {
   await db.insert(users).values({ id, name: 'Test Owner', email: E2E_EMAIL, emailVerified: true })
+} else if (found.email !== E2E_EMAIL) {
+  await db.update(users).set({ email: E2E_EMAIL }).where(eq(users.id, found.id))
 }
 const password = await hashPassword(E2E_PASSWORD)
 await db.delete(accounts).where(eq(accounts.userId, found?.id ?? id))

@@ -70,6 +70,7 @@ export async function loadNotifications(db: Db, where: SQL | undefined, limit: n
     routineId: n.routineId,
     chatId: n.chatId,
     taskId: n.taskId,
+    approvalId: n.approvalId,
     body: n.body,
     read: n.readAt !== null,
     createdAt: n.createdAt.toISOString(),

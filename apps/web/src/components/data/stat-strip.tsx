@@ -39,11 +39,11 @@ export function StatStrip({ stats, className }: { stats: Stat[]; className?: str
             type={stat.onClick ? 'button' : undefined}
             onClick={stat.onClick}
             className={cn(
-              'flex min-w-[42%] flex-1 shrink-0 items-start gap-3 px-3.5 py-2.5 text-start md:min-w-0 md:px-4.5 md:py-3.5',
-              // Phones: a line before each tile. Tablets: two by two. Desktop: one row.
-              i > 0 && 'border-s',
-              i === 2 && 'md:border-s-0 lg:border-s',
-              i >= 2 && 'md:border-t lg:border-t-0',
+              'flex min-w-[42%] flex-[1_0_auto] items-start gap-3 px-3.5 py-2.5 text-start md:min-w-0 md:px-4.5 md:py-3.5',
+              // Phones: a line before each tile. Wider, a grid of any shape: every tile draws its start and top line,
+              // pulled 1px out so the card's edge clips the ones on its outer rows and columns.
+              i > 0 && 'max-md:border-s',
+              'md:-ms-px md:-mt-px md:border-s md:border-t',
               stat.onClick && 'transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none',
             )}
           >

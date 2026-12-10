@@ -21,6 +21,7 @@ import {
   EyeOff,
   FileText,
   ListChecks,
+  type LucideIcon,
   Minus,
   MoreHorizontal,
   Package,
@@ -238,30 +239,18 @@ export function Products() {
         }
         actions={
           <>
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/products/trends">
-                <TrendingUp data-icon="inline-start" />
-                Trends
-              </Link>
-            </Button>
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/products/suppliers">
-                <Truck data-icon="inline-start" />
-                Suppliers
-              </Link>
-            </Button>
-            {canUpdate && total > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => setFilling(true)}>
-                <ListChecks data-icon="inline-start" />
-                Fill in details
-              </Button>
-            )}
-            {canUpdate && total > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => setCounting(true)}>
-                <ClipboardList data-icon="inline-start" />
-                Count stock
-              </Button>
-            )}
+            <PageLinks
+              links={[
+                { label: 'Trends', icon: TrendingUp, to: '/products/trends' },
+                { label: 'Suppliers', icon: Truck, to: '/products/suppliers' },
+                ...(canUpdate && total > 0
+                  ? [
+                      { label: 'Fill in details', icon: ListChecks, onSelect: () => setFilling(true) },
+                      { label: 'Count stock', icon: ClipboardList, onSelect: () => setCounting(true) },
+                    ]
+                  : []),
+              ]}
+            />
             {sheet ? (
               <SheetActions sheet={sheet} />
             ) : (
@@ -574,6 +563,65 @@ function BrandNew({ canCreate, onAdd }: { canCreate: boolean; onAdd: () => void 
 }
 
 /** Open the sheet the products come from, or sync it now. */
+type PageLink = { label: string; icon: LucideIcon } & (
+  | { to: '/products/trends' | '/products/suppliers'; onSelect?: never }
+  | { onSelect: () => void; to?: never }
+)
+
+/** The page's lesser actions: in a row when the page is wide, under one menu when it isn't. */
+function PageLinks({ links }: { links: PageLink[] }) {
+  return (
+    <>
+      <span className="flex items-center gap-2 @max-[1100px]/products:hidden">
+        {links.map(({ label, icon: Icon, to, onSelect }) =>
+          to ? (
+            <Button key={label} variant="ghost" size="sm" asChild>
+              <Link to={to}>
+                <Icon data-icon="inline-start" />
+                {label}
+              </Link>
+            </Button>
+          ) : (
+            <Button key={label} variant="ghost" size="sm" onClick={onSelect}>
+              <Icon data-icon="inline-start" />
+              {label}
+            </Button>
+          ),
+        )}
+      </span>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="More actions"
+            className="max-md:size-10 @min-[1100px]/products:hidden"
+          >
+            <MoreHorizontal />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {links.map(({ label, icon: Icon, to, onSelect }) =>
+            to ? (
+              <DropdownMenuItem key={label} asChild>
+                <Link to={to}>
+                  <Icon />
+                  {label}
+                </Link>
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem key={label} onClick={onSelect}>
+                <Icon />
+                {label}
+              </DropdownMenuItem>
+            ),
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  )
+}
+
 function SheetActions({ sheet }: { sheet: CatalogSourceItem }) {
   const queryClient = useQueryClient()
   const canSync = useAbility().can('update', 'Workspace')

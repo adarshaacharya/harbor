@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, Outlet, useLocation } from '@tanstack/react-router'
+import { Outlet, useLocation } from '@tanstack/react-router'
 import {
   Activity,
   Bell,
   Bot,
-  ChartColumn,
   CircleUser,
   Clock,
   Cpu,
@@ -130,16 +129,8 @@ export function Settings() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px] md:flex-row md:overflow-hidden">
-      <div className="flex items-center justify-between gap-4 px-4 pt-4 pb-1 md:hidden">
+      <div className="flex items-center px-4 pt-4 pb-1 md:hidden">
         <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground">Settings</h1>
-        {/* The phone tab bar has no room for Reports, so it lives here. */}
-        <Link
-          to="/reports"
-          className="flex h-9 items-center gap-1.5 rounded-full border px-3 font-medium text-foreground"
-        >
-          <ChartColumn className="size-4" />
-          Reports
-        </Link>
       </div>
       <aside className="sticky top-0 z-10 shrink-0 bg-background md:static md:flex md:w-58 md:flex-col md:overflow-y-auto md:border-e">
         {/* The same bar as every page's title (PageHeader), above the section list. */}

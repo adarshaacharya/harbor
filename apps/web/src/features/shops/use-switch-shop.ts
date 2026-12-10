@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import { shopsQuery } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
 import { setShopId } from '@/lib/shop'
 
@@ -14,8 +15,12 @@ export function useSwitchShop() {
   return async (shopId: string, { setup = false, open }: { setup?: boolean; open?: () => Promise<unknown> } = {}) => {
     setShopId(shopId)
     queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'shops' })
-    void queryClient.invalidateQueries({ queryKey: ['shops'] })
-    void authClient.organization.setActive({ organizationId: shopId })
+    // The route guards read `current` from the cached shop list and move the tab back to it, so the list
+    // must already answer for the new shop before navigating.
+    await Promise.all([
+      queryClient.fetchQuery({ ...shopsQuery, staleTime: 0 }),
+      authClient.organization.setActive({ organizationId: shopId }),
+    ])
     if (open) await open()
     else await (setup ? navigate({ to: '/onboarding', search: { step: 'shop' } }) : navigate({ to: '/inbox' }))
   }

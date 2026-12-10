@@ -141,7 +141,12 @@ export function Money() {
       <div className="px-4 pb-3 md:px-7">
         <ViewTabs label="Period" tabs={PERIODS} value={period} onChange={(p) => set({ period: p })} className="w-fit" />
       </div>
-      {data ? <StatStrip stats={stats} /> : <Skeleton className="mx-4 h-20 rounded-[10px] md:mx-7" />}
+      {data ? (
+        // Seven totals are too many for one row: four, then three.
+        <StatStrip stats={stats} className="lg:grid-flow-row lg:grid-cols-4 lg:auto-cols-auto" />
+      ) : (
+        <Skeleton className="mx-4 h-20 rounded-[10px] md:mx-7" />
+      )}
 
       <div className="flex flex-col gap-3 px-4 pt-5 pb-8 md:px-7">
         <ViewTabs
