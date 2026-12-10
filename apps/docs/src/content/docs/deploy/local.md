@@ -3,37 +3,27 @@ title: Run locally
 description: Try Harbor on your own Mac, Windows or Linux computer with Docker Desktop.
 ---
 
-The quickest way to try it. It costs nothing but the AI you use, and the shop goes quiet when the computer is off or asleep. To keep it running for real customers, [put it on a server](/deploy/server/).
-
-Want to change the code instead? See [Run it locally](/developers/run-locally/) for developers.
-
-## What you need
-
-- **[Docker Desktop](https://docs.docker.com/desktop/)** on a Mac, Windows or Linux. On Windows, turn on WSL 2 when Docker asks, and run the commands below in an Ubuntu (WSL) terminal.
-- **About 2 GB of free memory.**
-- **An AI key** from any provider. See [AI models and costs](/team/ai-models/).
-
-## 1. Start Docker
-
-Open Docker Desktop and wait until it says it's running. Check it from a terminal:
-
-```bash
-docker compose version
-```
-
-## 2. Install
+With **[Docker Desktop](https://docs.docker.com/desktop/)** open, run this in a terminal, with your own email:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --url http://localhost:3000 --email you@example.com
 ```
 
-Use your own email. It installs into `~/harbor`, makes the secrets, downloads the app and starts it. The first time takes a few minutes. An `http://` address skips HTTPS, which a computer doesn't need.
+When it says it's running, open `http://localhost:3000`, create your account with that email and paste an AI key. That's it.
 
-## 3. Open it
+The shop goes quiet when the computer is off or asleep. For real customers, [put it on a server](/deploy/server/). To change the code, see [Run it locally](/developers/run-locally/) for developers.
 
-Go to `http://localhost:3000` and create the owner account with the same email. Then paste your AI key in **Connect your AI**, and follow [Quick start](/start/quick-start/).
+## What you need
 
-The inbox, website chat and email work straight away.
+- **Docker Desktop** on a Mac, Windows or Linux. On Windows, turn on WSL 2 when Docker asks, and run the command in an Ubuntu (WSL) terminal.
+- **About 2 GB of free memory.**
+- **An AI key** from any provider. See [AI models and costs](/team/ai-models/).
+
+## What the command does
+
+It installs into `~/harbor`, makes the secrets, downloads the app and starts it. The first time, the download takes a few minutes. An `http://` address skips HTTPS, which a computer doesn't need.
+
+Then follow [Quick start](/start/quick-start/). The inbox, website chat and email work straight away.
 
 ## Stop and start
 

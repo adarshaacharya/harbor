@@ -61,7 +61,7 @@ export default defineConfig({
             link: '/deploy/',
             icon: 'laptop',
             items: [
-              { label: 'Start here', items: ['deploy', 'deploy/install'] },
+              { label: 'Start here', items: ['deploy', 'deploy/local', 'deploy/install'] },
               {
                 label: 'Where to run it',
                 items: [
@@ -72,7 +72,6 @@ export default defineConfig({
                   'deploy/hosted',
                   'deploy/dokploy',
                   'deploy/coolify',
-                  'deploy/local',
                 ],
               },
               {

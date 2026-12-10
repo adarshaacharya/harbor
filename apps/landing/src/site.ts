@@ -13,7 +13,8 @@ export const site = {
   // The maker. A link left empty is not shown.
   author: { name: 'Adarsha', site: 'https://adarsha.dev', youtube: 'https://www.youtube.com/@ad4rsha' },
   docs: 'https://docs.getharbor.fyi',
-  selfHost: 'https://docs.getharbor.fyi/deploy/',
+  // Every Get started button: the fastest way to try it, on your own computer.
+  getStarted: 'https://docs.getharbor.fyi/deploy/local/',
   licence: `${repo}/blob/main/LICENSE`,
   app: import.meta.env.PUBLIC_APP_URL || '/self-host',
   install: 'curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh',

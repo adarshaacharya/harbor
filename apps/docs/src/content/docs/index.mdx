@@ -6,8 +6,8 @@ hero:
   title: Your shop. On autopilot.
   tagline: AI agents that sell, support customers and run your shop. You set the rules. Harbor handles the work.
   actions:
-    - text: Install in two minutes
-      link: /deploy/install/
+    - text: Try it on your computer
+      link: /deploy/local/
       icon: right-arrow
     - text: See how it works
       link: /start/how-it-works/
@@ -17,7 +17,7 @@ hero:
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --url http://localhost:3000 --email you@example.com
 ```
 
 ## Where do you want to start?

@@ -35,7 +35,7 @@ const menus = [
         {stars && <span class="stars"><Icon name="star" size={13} />{stars}</span>}
       </a>
       <a class="btn btn--secondary btn--sm signin" href={site.app}>Sign in</a>
-      <a class="btn btn--primary btn--sm" href={site.selfHost}>Get started</a>
+      <a class="btn btn--primary btn--sm" href={site.getStarted}>Get started</a>
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Open menu" data-menu>
         <Icon name="menu" size={22} />
       </button>
@@ -89,7 +89,7 @@ const menus = [
     <a href="/pricing" data-close>Pricing</a>
     {resources.map((i) => <a href={i.href} data-close>{i.name}</a>)}
     <a href={site.app} data-close>Sign in</a>
-    <a class="btn btn--primary" href={site.selfHost} data-close>Get started</a>
+    <a class="btn btn--primary" href={site.getStarted} data-close>Get started</a>
   </nav>
 </header>
 

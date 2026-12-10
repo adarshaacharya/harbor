@@ -9,13 +9,13 @@ By the end of this page the AI is answering a test customer from your own produc
 
 ## 1. Install it
 
-On a server or your own computer with Docker:
+To try it on your own computer, with Docker Desktop open:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --url http://localhost:3000 --email you@example.com
 ```
 
-It asks for your address and your email, then prints a link to open. No server yet? [Put it on a server](/deploy/server/) walks through renting one from about $5 a month. [Hosted platforms](/deploy/hosted/) covers Render, Railway and Fly.io.
+More in [Run locally](/deploy/local/). On a server, leave out the options: it asks for your address and your email, then prints a link to open. No server yet? [Put it on a server](/deploy/server/) walks through renting one from about $5 a month. [Hosted platforms](/deploy/hosted/) covers Render, Railway and Fly.io.
 
 ## 2. Create your account
 

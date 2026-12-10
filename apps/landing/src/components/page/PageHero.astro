@@ -18,7 +18,7 @@ const { label, lead, more } = Astro.props
     <h1 id="phero-h"><slot name="title" /></h1>
     <p class="lead">{lead}</p>
     <div class="ctas">
-      <a class="btn btn--primary" href={site.selfHost}>Get started</a>
+      <a class="btn btn--primary" href={site.getStarted}>Get started</a>
       {more && <a class="btn btn--secondary" href={more.href}>{more.label}</a>}
     </div>
   </div>
