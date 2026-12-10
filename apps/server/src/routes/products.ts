@@ -46,7 +46,7 @@ import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AuthEnv } from '../auth.ts'
-import { can } from '../authorize.ts'
+import { can, forbidden } from '../authorize.ts'
 import { modelError } from './ai.ts'
 
 /** Products drafted from photos at once: each is one photo-model call. */
@@ -143,13 +143,44 @@ export function productRoutes({ db }: { db: Db }) {
     return c.json({ products: items.length, photos, photosSkipped: links - photos }, 201)
   })
 
+  // The product page's one Save: the product's fields and its variants' together, as one change the owner can undo.
+  // Adding and removing variants ride along, outside the change log as on their own routes.
   app.patch('/:id', can('update', 'Product'), zValidator('json', updateProductBody), async (c) => {
-    const { supplierId, pairsWith, details, ...body } = c.req.valid('json')
-    // A synced product's details come from its sheet; photos, on/off and its supplier are still the shop's here.
-    const sheetOwned = Object.keys(body).some((k) => k !== 'active' && k !== 'images')
-    if (sheetOwned && (await isSyncedProduct(db, c.req.param('id'))))
-      return c.json({ error: SYNCED_PRODUCT_ERROR }, 409)
+    const {
+      supplierId,
+      pairsWith,
+      details,
+      variants = [],
+      addVariants = [],
+      removeVariants = [],
+      ...body
+    } = c.req.valid('json')
     const id = c.req.param('id')
+    const product = await getProduct(db, id)
+    if (!product) return c.json({ error: 'Product not found' }, 404)
+    const ability = c.get('ability')
+    if (
+      (addVariants.length && !ability.can('create', 'Product')) ||
+      (removeVariants.length && !ability.can('delete', 'Product'))
+    )
+      return forbidden(c)
+    // A synced product's details and variants come from its sheet; photos, on/off, costs and its supplier are still
+    // the shop's here.
+    const sheetOwned =
+      Object.keys(body).some((k) => k !== 'active' && k !== 'images') ||
+      variants.some((v) => Object.keys(v).some((k) => k !== 'id' && k !== 'image' && k !== 'cost')) ||
+      addVariants.length > 0 ||
+      removeVariants.length > 0
+    if (sheetOwned && product.synced) return c.json({ error: SYNCED_PRODUCT_ERROR }, 409)
+    const own = new Set(product.variants.map((v) => v.id))
+    if ([...variants.map((v) => v.id), ...removeVariants].some((v) => !own.has(v)))
+      return c.json({ error: 'Variant not found' }, 404)
+    const images = body.images ?? product.images
+    if ([...variants, ...addVariants].some((v) => v.image && !images.includes(v.image)))
+      return c.json({ error: 'Pick one of the product’s photos' }, 400)
+    if (product.variants.length - new Set(removeVariants).size + addVariants.length < 1)
+      return c.json({ error: 'Keep at least one variant' }, 400)
+
     // Who the shop buys it from is a buying detail, kept outside the change log customers' details go through.
     if (supplierId !== undefined) await db.update(products).set({ supplierId }).where(eq(products.id, id))
     // What goes well with it is the shop's selling choice, so a synced product can have it too.
@@ -164,11 +195,37 @@ export function productRoutes({ db }: { db: Db }) {
     }
     // What it is (fabric, fit, care) is the shop's own selling detail too, kept on synced products as well.
     if (details !== undefined) await db.update(products).set({ details }).where(eq(products.id, id))
-    const made = await makeChanges(db, [{ kind: 'product', id, set: body }], { userId: c.get('user').id, via: 'app' })
-    const product = await getProduct(db, id)
-    if (!product) return c.json({ error: 'Product not found' }, 404)
+    const made = await makeChanges(
+      db,
+      [
+        { kind: 'product', id, set: body },
+        ...variants.map(({ id: variantId, label, sku, price, compareAtPrice, stock }) => ({
+          kind: 'variant' as const,
+          id: variantId,
+          set: { label, sku, price, compareAtPrice, stock },
+        })),
+      ],
+      { userId: c.get('user').id, via: 'app' },
+    )
+    // A variant's photo and cost are the shop's own numbers, kept outside the change log as on their own routes.
+    for (const { id: variantId, image, cost } of variants)
+      if (image !== undefined || cost !== undefined)
+        await db
+          .update(productVariants)
+          .set({ ...(image !== undefined ? { image } : {}), ...(cost !== undefined ? { costPrice: cost } : {}) })
+          .where(and(eq(productVariants.id, variantId), eq(productVariants.productId, id)))
+    if (removeVariants.length)
+      await db
+        .delete(productVariants)
+        .where(and(eq(productVariants.productId, id), inArray(productVariants.id, removeVariants)))
+    if (addVariants.length)
+      await db
+        .insert(productVariants)
+        .values(addVariants.map(({ cost, ...v }) => ({ ...v, costPrice: cost, productId: id })))
+    const saved = await getProduct(db, id)
+    if (!saved) return c.json({ error: 'Product not found' }, 404)
     // The save's batch, for its Undo.
-    return c.json({ ...product, ...(made.changed ? { changeId: made.batchId } : {}) })
+    return c.json({ ...saved, ...(made.changed ? { changeId: made.batchId } : {}) })
   })
 
   // "Fill in details": the AI reads the product's words and first photo and suggests its details; nothing is saved.

@@ -23,7 +23,7 @@ export function ReviewPage() {
   const failing = tests.filter((t) => t.last && !t.last.passed).length
   const tabs: { id: ReviewTab; label: string; count?: number }[] = [
     { id: 'chats', label: 'Chats', count: quality?.open },
-    { id: 'tests', label: 'Practice', count: failing },
+    { id: 'tests', label: 'Tests', count: failing },
     { id: 'search', label: 'Product search' },
     { id: 'results', label: 'Results' },
   ]

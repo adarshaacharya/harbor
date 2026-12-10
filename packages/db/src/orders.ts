@@ -585,53 +585,74 @@ export async function queryOrders(
   }
 }
 
-/** The Orders page's headline numbers over every order, in the shop's currency. */
+/** The Orders page's headline numbers over every order; money is added up per currency, never across. */
 export async function ordersSummary(db: Db): Promise<OrdersSummary> {
   const [settings] = await db.select({ currency: workspaceSettings.currency }).from(workspaceSettings)
   const currency = settings?.currency ?? 'USD'
   const week = sql`${orders.createdAt} > now() - interval '7 days'`
   const sold = sql`${week} and ${orders.status} in ('confirmed', 'fulfilled')`
-  const inCurrency = sql`${orders.currency} = ${currency}`
-  const [[totals], daily, byStatus] = await Promise.all([
+  const [[counts], money, daily, byStatus] = await Promise.all([
     db
       .select({
         pendingCount: sql<number>`count(*) filter (where ${orders.status} = 'pending')::int`,
-        pendingTotal: sql<number>`coalesce(sum(${orders.total}) filter (where ${orders.status} = 'pending' and ${inCurrency}), 0)::float`,
         pendingOldest: sql<string | null>`min(${orders.createdAt}) filter (where ${orders.status} = 'pending')`,
         shipCount: sql<number>`count(*) filter (where ${orders.status} = 'confirmed')::int`,
-        shipTotal: sql<number>`coalesce(sum(${orders.total}) filter (where ${orders.status} = 'confirmed' and ${inCurrency}), 0)::float`,
         weekCount: sql<number>`count(*) filter (where ${week} and ${orders.status} <> 'cancelled')::int`,
         weekAi: sql<number>`count(*) filter (where ${week} and ${orders.status} <> 'cancelled' and ${orders.createdBy} = 'ai')::int`,
         soldCount: sql<number>`count(*) filter (where ${sold})::int`,
-        soldTotal: sql<number>`coalesce(sum(${orders.total}) filter (where ${sold} and ${inCurrency}), 0)::float`,
       })
       .from(orders),
     db
       .select({
+        currency: orders.currency,
+        pending: sql<number>`coalesce(sum(${orders.total}) filter (where ${orders.status} = 'pending'), 0)::float`,
+        toShip: sql<number>`coalesce(sum(${orders.total}) filter (where ${orders.status} = 'confirmed'), 0)::float`,
+        sold: sql<number>`coalesce(sum(${orders.total}) filter (where ${sold}), 0)::float`,
+        soldCount: sql<number>`count(*) filter (where ${sold})::int`,
+      })
+      .from(orders)
+      .where(inArray(orders.status, ['pending', 'confirmed', 'fulfilled']))
+      .groupBy(orders.currency),
+    db
+      .select({
+        currency: orders.currency,
         daysAgo: sql<number>`least(6, floor(extract(epoch from now() - ${orders.createdAt}) / 86400))::int`,
         total: sql<number>`sum(${orders.total})::float`,
       })
       .from(orders)
-      .where(and(sold, inCurrency))
-      .groupBy(sql`1`),
+      .where(sold)
+      .groupBy(orders.currency, sql`2`),
     countOrdersByStatus(db),
   ])
+  const per = (key: 'pending' | 'toShip' | 'sold') =>
+    Object.fromEntries(money.filter((m) => m[key] !== 0).map((m) => [m.currency, m[key]]))
+  // The chart shows one currency: the shop's, or the one most sales were in when it had none this week.
+  const busiest = money.filter((m) => m.soldCount > 0).sort((a, b) => b.soldCount - a.soldCount)[0]
+  const dailyCurrency = money.some((m) => m.currency === currency && m.soldCount > 0)
+    ? currency
+    : (busiest?.currency ?? currency)
   const days = Array.from({ length: 7 }, () => 0)
-  for (const d of daily) days[6 - d.daysAgo] = (days[6 - d.daysAgo] ?? 0) + d.total
+  for (const d of daily.filter((d) => d.currency === dailyCurrency)) days[6 - d.daysAgo] = d.total
+  const pending = per('pending')
+  const toShip = per('toShip')
+  const soldTotals = per('sold')
   return {
     currency,
     pending: {
-      count: totals?.pendingCount ?? 0,
-      total: totals?.pendingTotal ?? 0,
-      oldestAt: totals?.pendingOldest ? new Date(totals.pendingOldest).toISOString() : null,
+      count: counts?.pendingCount ?? 0,
+      total: pending[currency] ?? 0,
+      totals: pending,
+      oldestAt: counts?.pendingOldest ? new Date(counts.pendingOldest).toISOString() : null,
     },
-    toShip: { count: totals?.shipCount ?? 0, total: totals?.shipTotal ?? 0 },
+    toShip: { count: counts?.shipCount ?? 0, total: toShip[currency] ?? 0, totals: toShip },
     week: {
-      count: totals?.weekCount ?? 0,
-      byAi: totals?.weekAi ?? 0,
-      sold: totals?.soldCount ?? 0,
-      soldTotal: totals?.soldTotal ?? 0,
+      count: counts?.weekCount ?? 0,
+      byAi: counts?.weekAi ?? 0,
+      sold: counts?.soldCount ?? 0,
+      soldTotal: soldTotals[currency] ?? 0,
+      soldTotals,
       daily: days,
+      dailyCurrency,
     },
     byStatus,
   }

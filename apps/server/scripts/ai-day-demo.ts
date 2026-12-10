@@ -153,7 +153,13 @@ await inShop(shopId, async () => {
       .returning({ id: contacts.id })
     const [conversation] = await db
       .insert(conversations)
-      .values({ inboxId: await inboxOf(channel), contactId: contact?.id as string, status: 'open' })
+      .values({
+        inboxId: await inboxOf(channel),
+        contactId: contact?.id as string,
+        status: 'open',
+        // As a real chat has it, so the inbox and Settings › Channels show when it last talked.
+        lastMessageAt: lines.length ? new Date(Math.max(...lines.map((l) => l.at.getTime()))) : null,
+      })
       .returning({ id: conversations.id })
     for (const l of lines)
       await db.insert(messages).values({

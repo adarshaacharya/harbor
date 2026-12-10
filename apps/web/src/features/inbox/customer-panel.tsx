@@ -9,6 +9,7 @@ import {
   updateContactBody,
 } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { Ban, Bell, Brain, CalendarClock, Check, HandCoins, Link2, Lock, Pencil, ShoppingBag } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -178,7 +179,13 @@ function ProfileView({
           <ContactAvatar name={name} size="lg" />
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="flex items-center gap-2 truncate text-sm font-semibold">
-              {name}
+              <Link
+                to="/customers"
+                search={{ segment: 'all', customer: profile.id }}
+                className="truncate hover:underline"
+              >
+                {name}
+              </Link>
               {profile.blocked && <Badge variant="destructive">Blocked</Badge>}
             </span>
             <span className="truncate text-xs text-muted-foreground">{channels.join(', ')}</span>

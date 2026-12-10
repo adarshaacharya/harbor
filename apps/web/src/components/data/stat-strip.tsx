@@ -27,7 +27,7 @@ export function StatStrip({ stats, className }: { stats: Stat[]; className?: str
   return (
     <ScrollRow
       className={cn(
-        'mx-4 mt-3 flex shrink-0 rounded-[10px] border md:mx-7 md:mt-0 md:grid md:grid-cols-2 md:overflow-hidden lg:grid-flow-col lg:grid-cols-none lg:auto-cols-fr',
+        'mx-4 mt-3 flex shrink-0 rounded-[10px] border md:mx-6 md:grid md:grid-cols-2 md:overflow-hidden lg:grid-flow-col lg:grid-cols-none lg:auto-cols-fr',
         className,
       )}
     >

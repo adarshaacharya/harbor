@@ -38,8 +38,9 @@ test('the AI suggests a product’s details, the team checks and saves them', as
     await page.goto(`/products/${product.id}`)
     const details = page.getByRole('region', { name: 'Details' })
     await details.getByRole('textbox', { name: 'Fabric value' }).fill('Linen')
-    await details.getByRole('button', { name: 'Save details' }).click()
-    await expect(page.getByText('Details saved')).toBeVisible()
+    const saving = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().includes(product.id))
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    expect((await saving).ok()).toBe(true)
     const after = await one(page, product.id)
     expect(after?.details.Fabric).toBe('Linen')
   } finally {

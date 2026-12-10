@@ -740,12 +740,14 @@ export const stopAssistantJob = (chatId: string, jobId: string) =>
 export const pinAssistantChat = (id: string, pinned: boolean) =>
   request<void>(`/ai/assistant/chats/${id}`, { method: 'PATCH', body: JSON.stringify({ pinned }) })
 export const deleteAssistantChat = (id: string) => request<void>(`/ai/assistant/chats/${id}`, { method: 'DELETE' })
-/** Ends the chat's reply on the server too: closing the stream alone doesn't stop the assistant. */
-/** The Tasks page: background jobs and routine runs, kept fresh while any is running. */
+/**
+ * The teammate's background jobs (each from one of their chats) and the shop's routine runs: the marks on chats in
+ * Assistant, a hand-off's card in its chat, and the nav's live dots. Kept fresh while any is running.
+ */
 export const tasksQuery = queryOptions({
   queryKey: ['tasks'],
   queryFn: () => request<TaskItem[]>('/ai/tasks'),
-  // Tasks hears changes live (/ai/tasks/stream); polling only covers a dropped stream.
+  // The Assistant page hears changes live (/ai/tasks/stream); polling covers everywhere else.
   refetchInterval: (query) => (query.state.data?.some((t) => t.status === 'running') ? 15_000 : 30_000),
 })
 
@@ -753,6 +755,7 @@ export const tasksQuery = queryOptions({
 export const answerTask = (taskId: string, answer: { approved: boolean; reason?: string }) =>
   request<void>(`/ai/tasks/${taskId}/answer`, { method: 'POST', body: JSON.stringify(answer) })
 
+/** Ends the chat's reply on the server too: closing the stream alone doesn't stop the assistant. */
 export const stopAssistantChat = (id: string) => request<void>(`/ai/assistant/chats/${id}/stop`, { method: 'POST' })
 
 /** A message sent while the reply is still being written: it reads it at its next step. 409 once it has finished. */
@@ -781,7 +784,7 @@ export function uploadFile(file: File) {
 
 export const templatesQuery = queryOptions({
   queryKey: ['templates'],
-  queryFn: () => request<{ connected: boolean; items: MessageTemplate[] }>('/templates'),
+  queryFn: () => request<{ items: MessageTemplate[] }>('/templates'),
 })
 
 export const syncTemplates = () => request<{ synced: number }>('/templates/sync', { method: 'POST' })
@@ -1547,8 +1550,6 @@ export const routineHealthQuery = (routineId: string) =>
   })
 
 export const markRoutineRunSeen = (runId: string) => request<void>(`/routines/runs/${runId}/seen`, { method: 'POST' })
-/** Every routine run's report counts as opened (Mark all read on Tasks). */
-export const markRoutineUpdatesSeen = () => request<void>('/routines/updates/seen', { method: 'POST' })
 
 export const createRoutine = (body: RoutineBody | { templateKey: string }) =>
   request<RoutineItem>('/routines', { method: 'POST', body: JSON.stringify(body) })
@@ -2019,12 +2020,14 @@ export const writePost = (body: {
 
 // --- Bookings --------------------------------------------------------------------------------------
 
-/** Bookings that start in a window (a week), earliest first. */
-export const bookingsQuery = (from: Date, to: Date) =>
+/** Bookings that start in a window (a week), earliest first; only one customer's when `contactId` is set. */
+export const bookingsQuery = (from: Date, to: Date, contactId?: string) =>
   queryOptions({
-    queryKey: ['bookings', from.toISOString(), to.toISOString()],
+    queryKey: ['bookings', from.toISOString(), to.toISOString(), contactId ?? null],
     queryFn: () =>
-      request<BookingItem[]>(`/bookings?${new URLSearchParams({ from: from.toISOString(), to: to.toISOString() })}`),
+      request<BookingItem[]>(
+        `/bookings?${new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), ...(contactId ? { contactId } : {}) })}`,
+      ),
   })
 /** Products with a duration: what customers can book. */
 export const bookingServicesQuery = queryOptions({

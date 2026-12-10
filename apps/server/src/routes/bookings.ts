@@ -30,10 +30,18 @@ export function bookingRoutes({ db }: { db: Db }) {
   app.get(
     '/',
     can('read', 'Order'),
-    zValidator('query', z.object({ from: z.iso.datetime({ offset: true }), to: z.iso.datetime({ offset: true }) })),
+    zValidator(
+      'query',
+      z.object({
+        from: z.iso.datetime({ offset: true }),
+        to: z.iso.datetime({ offset: true }),
+        // One customer's bookings: their visits on the booking panel.
+        contactId: z.uuid().optional(),
+      }),
+    ),
     async (c) => {
-      const { from, to } = c.req.valid('query')
-      return c.json(await listBookings(db, { from: new Date(from), until: new Date(to) }))
+      const { from, to, contactId } = c.req.valid('query')
+      return c.json(await listBookings(db, { from: new Date(from), until: new Date(to) }, contactId))
     },
   )
 

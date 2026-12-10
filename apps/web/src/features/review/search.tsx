@@ -46,12 +46,12 @@ export function SearchTab() {
           aside: 'orders',
           hint: stats.ordered ? formatMoney(stats.orderedTotal, stats.currency) : undefined,
         },
-        { label: 'Must-haves broken', value: 0, hint: 'Checked in every search' },
+        { label: 'Shown but didn’t fit', value: 0, hint: 'Checked in every search' },
       ]
     : []
   const views: { id: View; label: string; count?: number }[] = [
     { id: 'searches', label: 'Searches' },
-    { id: 'rules', label: 'Picking rules', count: rules?.rules.length },
+    { id: 'rules', label: 'How it picks', count: rules?.rules.length },
     { id: 'not-found', label: 'Not found', count: misses.length },
   ]
   return (
@@ -192,7 +192,7 @@ function SearchDetail({ search: s }: { search: DiscoverySearch }) {
         )}
       </div>
 
-      <Step n="01" title="Must-haves" note="never broken · nothing outside them is shown">
+      <Step n="01" title="What they need" note="always kept · nothing else is shown">
         <ul className="divide-y rounded-[10px] border">
           {rows.map((r) => (
             <li key={`${r.tag}-${r.value}`} className="flex items-center gap-3 px-3 py-2">
@@ -210,12 +210,12 @@ function SearchDetail({ search: s }: { search: DiscoverySearch }) {
         </ul>
       </Step>
 
-      <Step n="02" title="Search" note="by words and meaning, then the must-haves">
+      <Step n="02" title="Search" note="by words and meaning, then what they need">
         <section aria-label="Funnel" className="flex flex-col gap-2 rounded-[10px] border p-3.5">
           {[
             { label: 'Active products', n: f.active },
             { label: 'Match what they asked', n: f.matched },
-            { label: 'Fit every must-have', n: f.fit },
+            { label: 'Fit all they need', n: f.fit },
             { label: 'Shown', n: f.shown, strong: true },
           ].map((row) => (
             <div key={row.label} className="grid grid-cols-[170px_1fr_48px] items-center gap-3">
@@ -303,7 +303,7 @@ function PickingRules() {
   const dirty = draft !== null && draft.join('\n') !== data.rules.join('\n')
   return (
     <div className="flex max-w-2xl flex-col gap-3 px-4 pt-4 md:px-6">
-      <p className="text-muted-foreground">In your words. The AI follows them after the customer’s must-haves.</p>
+      <p className="text-muted-foreground">In your words. The AI follows them after what the customer needs.</p>
       <StepsEditor
         label="Rule"
         numbered={false}

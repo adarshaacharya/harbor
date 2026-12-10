@@ -40,9 +40,13 @@ test('customers who owe: list, remind, draft, statement', async ({ page, context
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
     expect((await page.request.put(`/api/orders/${order.id}/pay-by`, { data: { payBy: yesterday } })).ok()).toBe(true)
 
-    // Today: one line for everyone late to pay.
+    // Home: one line for everyone late to pay (past the top few, under "N more").
     await page.goto('/')
-    await expect(page.getByText(/customers? (is|are) late to pay/)).toBeVisible()
+    const late = page.getByText(/customers? (is|are) late to pay/)
+    const more = page.getByRole('button', { name: /^\d+ more$/ })
+    await expect(late.or(more).first()).toBeVisible()
+    if (await more.isVisible()) await more.click()
+    await expect(late).toBeVisible()
 
     // Money → Customers owe: they're late.
     let reminded: string[] = []

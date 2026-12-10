@@ -10,7 +10,7 @@ test('the Knowledge tab shows what the AI knows and what customers ask about', a
   const knows = (await page.request.get('/api/agents/knows').then((r) => r.json())) as AgentsKnows
   await page.goto('/agents?tab=knowledge')
   const section = page.getByRole('region', { name: 'What the AI knows' })
-  await expect(section.getByText('Products', { exact: true })).toBeVisible()
+  await expect(section.getByText('Products for sale', { exact: true })).toBeVisible()
   await expect(section.getByText(knows.products.forSale.toLocaleString('en'), { exact: true }).first()).toBeVisible()
   await expect(section.getByText('Remembered', { exact: true })).toBeVisible()
   const topics = section.getByRole('list', { name: 'What customers ask about' })

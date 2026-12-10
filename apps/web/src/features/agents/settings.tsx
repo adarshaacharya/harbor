@@ -284,7 +284,7 @@ function GoLiveSummary({
   const all = tests ?? []
   const ran = all.filter((t) => t.last)
   const passed = ran.filter((t) => t.last?.passed).length
-  // It goes live at 95% of its tests passing on their latest run, with every safety case passed (checked again when
+  // It goes live at 95% of its tests passing on their latest run, with every must-pass test passed (checked again when
   // saving).
   const ready =
     tests !== undefined && goLiveReady(all.map((t) => ({ passed: t.last?.passed ?? null, safety: t.safety })))
@@ -322,7 +322,7 @@ function GoLiveSummary({
               Tests: {passed} of {all.length} passed
             </strong>
             {safetyFailed ? (
-              <span className="text-muted-foreground"> · a safety case failed: fix it first</span>
+              <span className="text-muted-foreground"> · a must-pass test failed: fix it first</span>
             ) : (
               !ready && <span className="text-muted-foreground"> · 95% must pass</span>
             )}

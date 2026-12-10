@@ -118,7 +118,10 @@ export function ChannelList({ quickFirst = false }: { quickFirst?: boolean }) {
             key={inbox.id}
             inbox={inbox}
             paused={paused}
-            onConnect={(channel) => setConnecting({ channel, accountId: inbox.externalAccountId })}
+            // Not connected yet (sample chats, or disconnected): the full steps, with the account ID to fill in.
+            onConnect={(channel) =>
+              setConnecting({ channel, accountId: inbox.connected ? inbox.externalAccountId : undefined })
+            }
           />
         ))}
         {quickFirst ? [...quick, ...meta] : [...meta, ...quick]}
@@ -438,7 +441,7 @@ function ChannelRow({
   const isWidget = inbox.channel === 'widget'
   const color = typeof inbox.config.color === 'string' ? inbox.config.color : '#D4441F'
   const greeting = typeof inbox.config.greeting === 'string' ? inbox.config.greeting : null
-  const email = inbox.channel === 'email' ? (inbox.config as EmailInboxPublic & { connected?: boolean }) : null
+  const email = inbox.channel === 'email' ? (inbox.config as EmailInboxPublic) : null
   const metaAccount = (META_CHANNELS as readonly string[]).includes(inbox.channel)
     ? (inbox.config as MetaInboxPublic)
     : null
@@ -457,25 +460,25 @@ function ChannelRow({
   const health: { tone: 'ok' | 'off' | 'error'; text: string } = metaAccount
     ? inbox.problem
       ? { tone: 'error', text: `Can’t send · ${inbox.problem}` }
-      : metaAccount.health?.quality === 'RED' || metaAccount.health?.status === 'FLAGGED'
-        ? { tone: 'error', text: 'Low quality: WhatsApp may limit or block this number. Send fewer broadcasts.' }
-        : metaAccount.connected
-          ? {
+      : !inbox.connected
+        ? { tone: 'error', text: 'Not connected yet, so replies can’t be sent' }
+        : metaAccount.health?.quality === 'RED' || metaAccount.health?.status === 'FLAGGED'
+          ? { tone: 'error', text: 'Low quality: WhatsApp may limit or block this number. Send fewer broadcasts.' }
+          : {
               tone: 'ok',
               text: [
                 'Connected',
                 metaAccount.health && `quality ${WHATSAPP_QUALITY[metaAccount.health.quality]}`,
                 metaAccount.health?.dailyLimit && `${metaAccount.health.dailyLimit.toLocaleString()} new chats a day`,
-                `token …${metaAccount.tokenHint}`,
+                metaAccount.tokenHint && `token …${metaAccount.tokenHint}`,
                 lastMessage,
               ]
                 .filter(Boolean)
                 .join(' · '),
             }
-          : { tone: 'error', text: 'No access token: replies cannot be sent' }
     : !email
       ? { tone: 'ok', text: `${isWidget ? 'Live' : 'Connected'} · ${lastMessage}` }
-      : !email.connected
+      : !inbox.connected
         ? { tone: 'off', text: 'Disconnected · not checking mail' }
         : email.lastError
           ? { tone: 'error', text: email.lastError }
@@ -519,14 +522,15 @@ function ChannelRow({
           </div>
         </div>
         <span className="hidden text-end text-foreground tabular-nums md:block">{inbox.chats30d}</span>
-        <AiModeLabel inbox={inbox} paused={paused} className="justify-self-end" />
+        {/* A channel that can't send has no AI mode to speak of: its status line says why. */}
+        {inbox.connected ? <AiModeLabel inbox={inbox} paused={paused} className="justify-self-end" /> : <span />}
       </div>
       {email && canEdit && (
         <div className="flex flex-wrap gap-2 px-4 pb-3.5 md:ps-16">
           <Button variant="outline" size="sm" onClick={() => setEditingEmail(true)}>
-            {email.connected ? 'Mailbox settings' : 'Reconnect'}
+            {inbox.connected ? 'Mailbox settings' : 'Reconnect'}
           </Button>
-          {email.connected && (
+          {inbox.connected && (
             <Button variant="ghost" size="sm" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>
               Disconnect
             </Button>
@@ -537,13 +541,13 @@ function ChannelRow({
       {metaAccount && canEdit && (
         <div className="flex flex-wrap gap-2 px-4 pb-3.5 md:ps-16">
           <Button
-            variant={inbox.problem ? 'default' : 'outline'}
+            variant={inbox.problem || !inbox.connected ? 'default' : 'outline'}
             size="sm"
             onClick={() => onConnect(inbox.channel as MetaChannel)}
           >
-            {metaAccount.connected ? 'Update token' : 'Add access token'}
+            {inbox.connected ? 'Update token' : 'Connect'}
           </Button>
-          {metaAccount.connected && (
+          {inbox.connected && (
             <Button variant="ghost" size="sm" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>
               Disconnect
             </Button>

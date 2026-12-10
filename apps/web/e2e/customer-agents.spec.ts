@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 /**
  * The shop makes an agent that talks to customers: it starts as a draft with its "when it steps in" words, goes
- * live, and shows among the abilities, under "Your own". Its page is one screen with a test chat beside it. It starts able only to
+ * live, and shows as a card among the agents that talk to customers. Its page is one screen with a test chat beside it. It starts able only to
  * look things up; the owner switches on more. Which chats it gets is the Decisions model's call (checked without a
  * model in route-check); this covers the owner's side. The agent is removed at the end.
  */
@@ -14,7 +14,8 @@ test('a customer agent starts as a draft and goes live', async ({ page }) => {
   }
   await page.goto('/agents')
   // New agent opens the Architect's start screen; the form is one click away.
-  await page.getByRole('link', { name: 'New agent' }).click()
+  await page.getByRole('button', { name: 'New' }).click()
+  await page.getByRole('menuitem', { name: 'Agent', exact: true }).click()
   await page.getByRole('button', { name: 'Fill in a form instead' }).click()
   await page.getByRole('radio', { name: /Talks to customers/ }).check()
   await page.getByLabel('Name').fill('Order tracking')
@@ -48,16 +49,15 @@ test('a customer agent starts as a draft and goes live', async ({ page }) => {
     .first()
     .click()
   await expect(trying.getByText('Priya Rai')).toBeVisible()
-  // Among the abilities (under "Your own", beside the Library's own Order tracking), a draft tried with one customer.
+  // Its card among the agents that talk to customers says it's a draft.
   const own = async () => {
     await page.goto('/agents')
-    await page.getByRole('navigation', { name: 'Ability sections' }).getByRole('button', { name: 'Your own' }).click()
     return page
-      .getByRole('region', { name: 'Abilities' })
-      .getByRole('listitem')
-      .filter({ has: page.getByRole('button', { name: 'Order tracking', exact: true }) })
+      .getByRole('region', { name: /Talks to customers/ })
+      .getByRole('link')
+      .filter({ hasText: 'Order tracking' })
   }
-  await expect(await own()).toContainText('A draft · trying with 1 customer')
+  await expect(await own()).toContainText('Draft')
   await page.goto('/agents/order-tracking')
 
   // Going live shows what it will do first: what it looks up, what it changes, what it never does, its tests.
@@ -73,8 +73,8 @@ test('a customer agent starts as a draft and goes live', async ({ page }) => {
   await expect(page.getByLabel('When it steps in')).toHaveValue('Where an order is, delivery time and tracking')
 
   const card = await own()
-  await expect(card.getByRole('switch', { name: 'Order tracking on' })).toBeChecked()
-  await expect(card).toContainText('0 chats this week')
+  await expect(card).toContainText('On')
+  await expect(card).not.toContainText('Draft')
   await page.screenshot({ path: test.info().outputPath('agents.png') })
 
   await page.goto('/agents/order-tracking')

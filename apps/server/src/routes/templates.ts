@@ -75,7 +75,8 @@ export function templateRoutes({ db }: { db: Db }) {
 
   app.get('/', can('read', 'Template'), async (c) => {
     const rows = await db.select().from(messageTemplates).orderBy(asc(messageTemplates.name))
-    return c.json({ connected: (await shopTemplates()).configured, items: rows.map(toItem) })
+    // Whether WhatsApp can send them is the inbox's to say (`whatsAppStep`), as on every other screen.
+    return c.json({ items: rows.map(toItem) })
   })
 
   // Pulls every template from Meta; ones deleted there disappear here too.

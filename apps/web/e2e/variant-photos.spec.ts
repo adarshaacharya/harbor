@@ -17,6 +17,7 @@ test('an option gets its own photo, picked from the product’s photos', async (
     await page.goto(`/products/${product.id}`)
     await page.getByRole('button', { name: `Photo for ${variant.label}` }).click()
     await page.getByRole('menuitem', { name: 'Photo 2' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
     await expect
       .poll(async () => {
         const all = (await page.request.get('/api/products').then((r) => r.json())) as Product[]

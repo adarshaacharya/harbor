@@ -1,4 +1,10 @@
-import type { AdReferral, ConversationListItem, MessageItem, ReturnSummary, UpdateConversationBody } from '@harbor/shared'
+import type {
+  AdReferral,
+  ConversationListItem,
+  MessageItem,
+  ReturnSummary,
+  UpdateConversationBody,
+} from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { format, isToday, isYesterday } from 'date-fns'
@@ -45,6 +51,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useAiReplying } from '@/context/ai-replying'
 import { useAgents } from '@/features/agents/use-agents'
 import { ArtifactCardView } from '@/features/artifacts/card'
 import { SendArtifactDialog } from '@/features/artifacts/send-dialog'
@@ -68,6 +75,7 @@ import { cn } from '@/lib/utils'
 import { GiveGoalDialog } from '../goals/give-goal-dialog'
 import { CustomerOrders } from '../orders/customer-orders'
 import { TemplatePicker } from '../templates/template-picker'
+import { AiWritingBubble } from './ai-writing'
 import { MessageAttachments } from './attachments'
 import { ContactAvatar, channelMeta, contactLabel } from './channel'
 import { ChatBars } from './chat-bars'
@@ -372,6 +380,9 @@ export function ConversationView() {
                     ))}
                   </Fragment>
                 ))}
+                <MessageScrollerItem messageId="ai-writing">
+                  <AiWritingBubble conversationId={conversationId} name={agentName} />
+                </MessageScrollerItem>
               </MessageScrollerContent>
             </MessageScrollerViewport>
             <MessageScrollerButton />
@@ -548,6 +559,7 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
   const colorFor = useLabelColors()
   const { nameOf } = useAgents()
   const { update } = useConversationActions(conversation.id)
+  const writing = useAiReplying(conversation.id)
   const setLabels = (labels: string[]) => update.mutate({ labels })
   const canUpdate = ability.can('update', 'Conversation')
 
@@ -570,13 +582,17 @@ function DetailsPanel({ conversation }: { conversation: ConversationListItem }) 
             {statusText[conversation.status]}
             <span className="text-faint-foreground">
               ·{' '}
-              {conversation.aiEnabled && conversation.aiPausedUntil
-                ? `${nameOf(conversation.agentKey ?? 'sales')} back at ${format(new Date(conversation.aiPausedUntil), 'HH:mm')}`
-                : conversation.aiEnabled
-                  ? `${nameOf(conversation.agentKey ?? 'sales')} replying`
-                  : conversation.assignee
-                    ? `${conversation.assignee.name} has it`
-                    : 'Handed over'}
+              {conversation.aiEnabled && conversation.aiPausedUntil ? (
+                `${nameOf(conversation.agentKey ?? 'sales')} back at ${format(new Date(conversation.aiPausedUntil), 'HH:mm')}`
+              ) : conversation.aiEnabled && writing ? (
+                <span className="shimmer">{nameOf(conversation.agentKey ?? 'sales')} is writing…</span>
+              ) : conversation.aiEnabled ? (
+                `${nameOf(conversation.agentKey ?? 'sales')} replying`
+              ) : conversation.assignee ? (
+                `${conversation.assignee.name} has it`
+              ) : (
+                'Handed over'
+              )}
             </span>
             {/* A teammate's reply paused the AI here; it can come back sooner. */}
             {conversation.aiEnabled && conversation.aiPausedUntil && canUpdate && (

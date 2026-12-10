@@ -1,5 +1,5 @@
 import { log } from '@harbor/log'
-import { REALTIME_CHANNEL, type RealtimeEvent } from '@harbor/shared'
+import { REALTIME_CHANNEL, REPLYING_FOR_MS, type RealtimeEvent } from '@harbor/shared'
 import type { WSContext } from 'hono/ws'
 import pg from 'pg'
 
@@ -13,12 +13,14 @@ const RECONNECT_DELAY_MS = 2_000
 export function createRealtimeHub(connectionString: string, onChange?: (event: RealtimeEvent) => void) {
   // Each browser hears only the shop its tab is on.
   const sockets = new Map<WSContext, string | undefined>()
+  // Chats the AI is replying in now, so a tab opened mid-reply shows it too: chat → shop and when it started.
+  const replying = new Map<string, { shopId: string; at: number }>()
   let client: pg.Client | undefined
   let stopped = false
 
   function broadcast(event: RealtimeEvent) {
     const data = JSON.stringify(event)
-    const shopId = event.type === 'change' ? event.shopId : undefined
+    const shopId = event.type === 'ping' ? undefined : event.shopId
     for (const [ws, socketShop] of sockets) {
       if (shopId && shopId !== socketShop) continue
       try {
@@ -35,7 +37,13 @@ export function createRealtimeHub(connectionString: string, onChange?: (event: R
     next.on('notification', (msg) => {
       if (msg.channel !== REALTIME_CHANNEL || !msg.payload) return
       try {
-        const event: RealtimeEvent = { type: 'change', ...JSON.parse(msg.payload) }
+        // Row triggers send bare rows; the worker sends typed events (live.ts).
+        const parsed = JSON.parse(msg.payload)
+        const event: RealtimeEvent = parsed.type ? parsed : { type: 'change', ...parsed }
+        if (event.type === 'replying') {
+          if (event.on) replying.set(event.conversationId, { shopId: event.shopId, at: Date.now() })
+          else replying.delete(event.conversationId)
+        }
         broadcast(event)
         onChange?.(event)
       } catch (err) {
@@ -64,7 +72,14 @@ export function createRealtimeHub(connectionString: string, onChange?: (event: R
 
   return {
     start: connect,
-    add: (ws: WSContext, shopId: string | undefined) => sockets.set(ws, shopId),
+    add(ws: WSContext, shopId: string | undefined) {
+      sockets.set(ws, shopId)
+      const now = Date.now()
+      for (const [conversationId, r] of replying) {
+        if (now - r.at > REPLYING_FOR_MS) replying.delete(conversationId)
+        else if (r.shopId === shopId) ws.send(JSON.stringify({ type: 'replying', shopId, conversationId, on: true }))
+      }
+    },
     remove: (ws: WSContext) => sockets.delete(ws),
     async stop() {
       stopped = true

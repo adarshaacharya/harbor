@@ -39,6 +39,7 @@ import {
   notInArray,
   sql,
   trackLinks,
+  whileAiReplies,
   workspaceSettings,
 } from '@harbor/db'
 import { log } from '@harbor/log'
@@ -141,6 +142,21 @@ export async function processAiReply(db: Db, boss: PgBoss, conversationId: strin
   const history = await chatHistory(db, conversationId)
   if (history.at(-1)?.role !== 'user') return // someone already answered
 
+  // From here the AI is working on it: open inboxes show it live until the reply lands or the AI steps back.
+  return whileAiReplies(db, conversation.shopId, conversationId, () =>
+    writeReply(db, boss, conversation, inbound, history),
+  )
+}
+
+/** The AI's part of a reply: the quick checks, then writing and delivering it, or handing the chat to a person. */
+async function writeReply(
+  db: Db,
+  boss: PgBoss,
+  conversation: typeof conversations.$inferSelect,
+  inbound: typeof messages.$inferSelect,
+  history: Awaited<ReturnType<typeof chatHistory>>,
+) {
+  const conversationId = conversation.id
   // The Decisions model, when set up, settles the easy cases before the writing model runs. Without it (or when
   // it fails) the writing model answers as before and can still hand over by itself.
   const checks = await decideOnMessage(db, conversationId, inbound.id)

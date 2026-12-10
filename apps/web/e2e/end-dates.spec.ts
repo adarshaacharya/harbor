@@ -102,16 +102,16 @@ test('an ended skill shows as Ended and comes back when extended; turning it off
     expect(made).toMatchObject({ endsOn: yesterday, ended: true })
     await page.goto('/agents?tab=skills')
     const row = page
-      .locator('div')
-      .filter({ has: page.getByRole('switch', { name: `Use ${name}` }) })
-      .last()
+      .getByRole('region', { name: 'Your skills' })
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('button', { name, exact: true }) })
     await expect(row.getByText('Ended', { exact: true })).toBeVisible()
     await expect(row.getByText(`ended ${shown(yesterday)}`)).toBeVisible()
     await row.scrollIntoViewIfNeeded()
     await page.screenshot({ path: test.info().outputPath('skill-ended.png') })
 
     // The skill opens on its own page; a new last day is saved there.
-    await row.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+    await row.getByRole('button', { name, exact: true }).click()
     await expect(page.getByLabel('Until')).toHaveValue(yesterday)
     await page.getByLabel('Until').fill(tomorrow)
     await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -121,9 +121,11 @@ test('an ended skill shows as Ended and comes back when extended; turning it off
     await expect(row.getByText(`until ${shown(tomorrow)}`)).toBeVisible()
     expect(await get()).toMatchObject({ endsOn: tomorrow, ended: false })
 
-    await row.getByRole('switch', { name: `Use ${name}` }).click()
+    // Off and on again, on its page.
+    await page.goto(`/agents/skills/${made.id}`)
+    await page.getByRole('switch', { name: `Use ${name}` }).click()
     await expect.poll(async () => (await get())?.enabled).toBe(false)
-    await row.getByRole('switch', { name: `Use ${name}` }).click()
+    await page.getByRole('switch', { name: `Use ${name}` }).click()
     await expect.poll(async () => (await get())?.enabled).toBe(true)
     expect(await get()).toMatchObject({ endsOn: tomorrow })
   } finally {

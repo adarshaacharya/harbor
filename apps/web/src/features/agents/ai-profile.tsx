@@ -71,7 +71,7 @@ export const BUSINESS: { key: keyof BusinessProfile & keyof ShopExamples; label:
 /** Sticky save bar at the bottom of an agent tab: always there, its buttons enabled once something changed. */
 function SaveBar({ dirty, onDiscard, children }: { dirty: boolean; onDiscard: () => void; children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-7 md:px-7">
+    <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
       <span className="flex-1 text-muted-foreground">{dirty ? 'You have unsaved changes' : 'All changes saved'}</span>
       <Button type="button" variant="ghost" disabled={!dirty} onClick={onDiscard}>
         Discard

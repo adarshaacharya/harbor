@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAiReplying } from '@/context/ai-replying'
 import { useRealtimeStatus } from '@/context/realtime-provider'
 import { useAgents } from '@/features/agents/use-agents'
 import { useListKeys } from '@/hooks/use-list-keys'
@@ -421,6 +422,8 @@ function ConversationRow({
   const unread = c.unreadCount > 0 && !active
   // Worth a glance only while the chat is open and nobody has sold yet.
   const ready = c.buying === 'ready' && c.status !== 'resolved'
+  // The AI is writing a reply here right now (live from the worker): the preview says so, as chat apps show typing.
+  const writing = useAiReplying(c.id)
 
   return (
     <Link
@@ -471,21 +474,32 @@ function ConversationRow({
           )}
         </div>
         <div className="flex items-center gap-2">
-          <span className={cn('line-clamp-1 flex-1 text-[13px]', unread ? 'text-foreground' : 'text-muted-foreground')}>
-            {prefix && <span className="text-faint-foreground">{prefix}</span>}
-            {c.lastMessageAttachment && (
-              <Image aria-hidden className="me-1 inline size-3.5 -translate-y-px align-middle text-faint-foreground" />
-            )}
-            {c.lastMessage || (c.lastMessageAttachment ? attachmentLabel(c.lastMessageAttachment) : '')}
-          </span>
+          {writing ? (
+            <span className="line-clamp-1 flex-1 text-[13px]">
+              <span className="shimmer">{agentName} is writing…</span>
+            </span>
+          ) : (
+            <span
+              className={cn('line-clamp-1 flex-1 text-[13px]', unread ? 'text-foreground' : 'text-muted-foreground')}
+            >
+              {prefix && <span className="text-faint-foreground">{prefix}</span>}
+              {c.lastMessageAttachment && (
+                <Image
+                  aria-hidden
+                  className="me-1 inline size-3.5 -translate-y-px align-middle text-faint-foreground"
+                />
+              )}
+              {c.lastMessage || (c.lastMessageAttachment ? attachmentLabel(c.lastMessageAttachment) : '')}
+            </span>
+          )}
           {unread ? (
             <span className="flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums">
               {c.unreadCount > 99 ? '99+' : c.unreadCount}
               <span className="sr-only"> unread</span>
             </span>
           ) : c.aiEnabled ? (
-            <span title={`${agentName} replying`} className="shrink-0">
-              <AgentAvatar name={agentName} className="size-4.5 text-[9px]" />
+            <span title={writing ? `${agentName} is writing` : `${agentName} replying`} className="shrink-0">
+              <AgentAvatar name={agentName} working={writing} className="size-4.5 text-[9px]" />
             </span>
           ) : c.assignee ? null : (
             <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-warning/15 px-1.5 text-[11px] font-medium text-warning-foreground">

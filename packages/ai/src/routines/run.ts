@@ -24,6 +24,7 @@ import { emailConfigured } from '@harbor/env'
 import { log } from '@harbor/log'
 import {
   ROUTINE_MAX_TRIGGERS,
+  ROUTINE_RUN_STUCK_MS,
   type RoutineEvent,
   type RoutineOutcome,
   type RoutineRunItem,
@@ -277,7 +278,7 @@ export async function runRoutine(input: {
         sql`${routines.builtIn} is null`,
       ),
     )
-  // Skip a scheduled or event run while the last one is still going (a stuck one counts for 30 minutes at most).
+  // Skip a scheduled or event run while the last one is still going (a stuck one counts for a while at most).
   if (input.source !== 'manual') {
     const [busy] = await db
       .select({ id: routineRuns.id })
@@ -286,7 +287,7 @@ export async function runRoutine(input: {
         and(
           eq(routineRuns.routineId, routine.id),
           eq(routineRuns.status, 'running'),
-          gte(routineRuns.startedAt, new Date(Date.now() - 30 * 60_000)),
+          gte(routineRuns.startedAt, new Date(Date.now() - ROUTINE_RUN_STUCK_MS)),
         ),
       )
       .limit(1)

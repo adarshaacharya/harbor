@@ -54,9 +54,10 @@ function RailItem({
   const link = (
     <Link
       to={item.url}
+      title={source ? undefined : item.title}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'group flex w-14 flex-col items-center gap-0.75 rounded-lg py-1.5 text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:[&>span:first-child]:ring-2 focus-visible:[&>span:first-child]:ring-ring/50',
+        'group flex w-14 shrink-0 flex-col items-center gap-0.75 rounded-lg py-1.5 text-muted-foreground short:py-0.5 outline-none transition-colors hover:text-foreground focus-visible:[&>span:first-child]:ring-2 focus-visible:[&>span:first-child]:ring-ring/50',
         'xl:h-8 xl:w-full xl:flex-row xl:gap-2.5 xl:rounded-md xl:px-2 xl:py-0 xl:text-sidebar-foreground xl:hover:bg-sidebar-accent xl:focus-visible:ring-2 xl:focus-visible:ring-ring/50',
         active &&
           'text-foreground xl:bg-background xl:text-foreground xl:shadow-xs xl:ring-1 xl:ring-border xl:hover:bg-background',
@@ -100,7 +101,8 @@ function RailItem({
       </span>
       <span
         className={cn(
-          'text-[11px] font-medium xl:flex-1 xl:text-[13px] xl:font-normal',
+          // A short screen (laptop) keeps the rail to icons, so every page fits without scrolling; names show on hover.
+          'text-[11px] font-medium short:max-xl:sr-only xl:flex-1 xl:text-[13px] xl:font-normal',
           active && 'font-semibold xl:font-medium',
         )}
       >
@@ -154,13 +156,13 @@ export function AppRail() {
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
   const current = (item: NavLink) => [String(item.url), ...(item.also ?? [])].some(isActive)
   const groups = sidebarData.navGroups
-    .map((g) => ({ title: g.title, items: (g.items as NavLink[]).filter((i) => !i.phoneOnly && shown(i)) }))
+    .map((g) => ({ title: g.title, items: (g.items as NavLink[]).filter(shown) }))
     .filter((g) => g.items.length)
 
   return (
     <nav
       aria-label="Main"
-      className="no-scrollbar hidden w-16 shrink-0 flex-col items-center gap-1 overflow-y-auto bg-sidebar py-2.5 md:flex xl:w-55 xl:items-stretch xl:gap-px xl:px-2.5"
+      className="hidden w-16 shrink-0 flex-col items-center gap-1 bg-sidebar py-2.5 md:flex xl:w-55 xl:items-stretch xl:gap-px xl:px-2.5"
     >
       <div className="xl:hidden">
         <ShopSwitcher variant="rail" />
@@ -168,30 +170,33 @@ export function AppRail() {
       <div className="mb-2 hidden xl:block">
         <ShopSwitcher variant="sidebar" />
       </div>
-      {groups.map((g) => (
-        <Fragment key={g.title || 'main'}>
-          {g.title && (
-            <>
-              <span aria-hidden className="my-1 h-px w-8 bg-border xl:hidden" />
-              <span className="hidden px-2 pt-3.5 pb-1 text-xs font-medium text-faint-foreground xl:block">
-                {g.title}
-              </span>
-            </>
-          )}
-          {g.items.map((item) => (
-            <RailItem
-              key={item.title}
-              item={item}
-              active={current(item)}
-              badge={badges[String(item.url)]}
-              dot={dots[String(item.url)]}
-              live={live[String(item.url)]}
-              source={sources[String(item.url)]}
-            />
-          ))}
-        </Fragment>
-      ))}
-      <div className="mt-auto flex flex-col items-center gap-2.5 pt-2 xl:flex-row xl:gap-1">
+      {/* Only the pages scroll if the screen is shorter still; the shop and Settings stay put. */}
+      <div className="no-scrollbar flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto xl:items-stretch xl:gap-px">
+        {groups.map((g) => (
+          <Fragment key={g.title || 'main'}>
+            {g.title && (
+              <>
+                <span aria-hidden className="my-1 h-px w-8 bg-border xl:hidden" />
+                <span className="hidden px-2 pt-3.5 pb-1 text-xs font-medium text-faint-foreground xl:block">
+                  {g.title}
+                </span>
+              </>
+            )}
+            {g.items.map((item) => (
+              <RailItem
+                key={item.title}
+                item={item}
+                active={current(item)}
+                badge={badges[String(item.url)]}
+                dot={dots[String(item.url)]}
+                live={live[String(item.url)]}
+                source={sources[String(item.url)]}
+              />
+            ))}
+          </Fragment>
+        ))}
+      </div>
+      <div className="flex shrink-0 flex-col items-center gap-2.5 pt-2 short:gap-1 xl:flex-row xl:gap-1">
         {sidebarData.footerItems.map((item) => (
           <RailItem key={item.title} item={item} active={current(item)} />
         ))}
@@ -212,7 +217,9 @@ export function TabBar() {
   const mainItems = useMainItems()
   const [moreOpen, setMoreOpen] = useState(false)
   const all = [...mainItems, ...sidebarData.footerItems] as NavLink[]
-  const tabs = all.filter((i) => PHONE_TABS.includes(String(i.url)))
+  const tabs = all
+    .filter((i) => PHONE_TABS.includes(String(i.url)))
+    .sort((a, b) => PHONE_TABS.indexOf(String(a.url)) - PHONE_TABS.indexOf(String(b.url)))
   const more = all.filter((i) => !PHONE_TABS.includes(String(i.url)))
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
   const current = (item: NavLink) => [String(item.url), ...(item.also ?? [])].some(isActive)

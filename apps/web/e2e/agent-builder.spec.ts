@@ -97,7 +97,8 @@ test('an agent is described, then built by chatting', async ({ page }) => {
   })
 
   await page.goto('/agents')
-  await page.getByRole('link', { name: 'New agent' }).click()
+  await page.getByRole('button', { name: 'New' }).click()
+  await page.getByRole('menuitem', { name: 'Agent', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'What should this agent do?' })).toBeVisible()
   await page.getByRole('button', { name: /^Returns/ }).click()
   await expect(page.getByLabel('Describe the agent')).toHaveValue(/Handle returns and exchanges/)

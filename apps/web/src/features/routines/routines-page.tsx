@@ -45,7 +45,7 @@ export function RoutinesPage() {
     <div className="@container/routines flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader
         title="Routines"
-        description="Jobs your agents do at set times. Reacting to events is on each agent’s Triggers."
+        description="Work your agents do at set times. Reacting to events is on each agent’s Triggers."
         actions={
           canEdit && (
             <>
@@ -62,7 +62,7 @@ export function RoutinesPage() {
       <div
         role="tablist"
         aria-label="Routines"
-        className="no-scrollbar flex shrink-0 gap-5 overflow-x-auto border-b px-4 md:px-7"
+        className="no-scrollbar flex shrink-0 gap-5 overflow-x-auto border-b px-4 md:px-6"
       >
         {tabs.map((t) => {
           const active = t.value === tab
@@ -86,7 +86,7 @@ export function RoutinesPage() {
           )
         })}
       </div>
-      <div className="flex flex-col gap-5 px-4 pt-5 pb-10 md:px-7">
+      <div className="flex flex-col gap-5 px-4 pt-5 pb-10 md:px-6">
         {tab === 'routines' && (
           <RoutineList
             onOpen={(routineId) => navigate({ to: '/routines/$routineId', params: { routineId } })}

@@ -33,6 +33,9 @@ test('a supplier is added and picked on a product', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Supplier' }).click()
   await page.getByRole('option', { name }).click()
   await expect(page.getByRole('combobox', { name: 'Supplier' })).toHaveText(name)
+  const saving = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().includes(product.id))
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  expect((await saving).ok()).toBe(true)
 
   await page.goto('/products/suppliers')
   await expect(row).toContainText('1 product')

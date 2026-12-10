@@ -1,6 +1,6 @@
 import type { BookingItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { format, isSameDay } from 'date-fns'
+import { format, isSameDay, startOfDay } from 'date-fns'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -9,39 +9,48 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { bookingServicesQuery, bookingSlotsQuery, contactsQuery, createBooking, updateBooking } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { clock } from './parts'
 
 /**
  * Book a service for a customer, or move a booking: pick the service and customer (fixed when moving), then one of
- * the open times. Only open times show, so a booking can't clash.
+ * the open times. Only open times show, so a booking can't clash. Opened from a free time on the calendar, that day
+ * comes first and the time is picked already when it's open for the service.
  */
 export function BookDialog({
   open,
   onOpenChange,
   moving,
+  at,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Set to move this booking instead of making a new one. */
   moving?: BookingItem
+  /** The time clicked on the calendar. */
+  at?: Date
 }) {
   const queryClient = useQueryClient()
   const { data: services = [] } = useQuery({ ...bookingServicesQuery, enabled: open })
   const [serviceId, setServiceId] = useState(moving?.service.id ?? '')
   const [customer, setCustomer] = useState<{ id: string; name: string | null } | null>(moving?.customer ?? null)
   const [search, setSearch] = useState('')
-  const [slot, setSlot] = useState<string | null>(null)
+  const [picked, setSlot] = useState<string | null>(null)
+  // A shop with one service books that one.
+  const service = serviceId || (!moving && services.length === 1 ? (services[0]?.id ?? '') : '')
   const { data: found } = useQuery({
     ...contactsQuery({ table: { page: 1, perPage: 6, search, sort: [], filters: [] } }),
     enabled: open && !moving && search.trim().length > 1,
   })
   const { data: slots = [], isPending: loadingSlots } = useQuery({
-    ...bookingSlotsQuery(serviceId),
-    enabled: open && Boolean(serviceId),
+    ...bookingSlotsQuery(service),
+    enabled: open && Boolean(service),
   })
+  const clicked = at && slots.find((s) => new Date(s).getTime() === at.getTime())
+  const slot = picked ?? clicked ?? null
   const save = useMutation({
     mutationFn: async () => {
       if (moving) await updateBooking(moving.id, { startsAt: slot ?? undefined })
-      else await createBooking({ productId: serviceId, contactId: customer?.id ?? '', startsAt: slot ?? '' })
+      else await createBooking({ productId: service, contactId: customer?.id ?? '', startsAt: slot ?? '' })
     },
     onSuccess: () => {
       toast.success(moving ? 'Moved' : 'Booked')
@@ -52,10 +61,11 @@ export function BookDialog({
   })
   // Open times grouped by day, so the list reads as a short schedule.
   const days = slots.reduce<{ day: Date; times: string[] }[]>((all, s) => {
-    const at = new Date(s)
+    const when = new Date(s)
+    if (at && when < startOfDay(at)) return all
     const last = all.at(-1)
-    if (last && isSameDay(last.day, at)) last.times.push(s)
-    else all.push({ day: at, times: [s] })
+    if (last && isSameDay(last.day, when)) last.times.push(s)
+    else all.push({ day: when, times: [s] })
     return all
   }, [])
   return (
@@ -68,7 +78,7 @@ export function BookDialog({
         </DialogHeader>
         {!moving && (
           <Select
-            value={serviceId}
+            value={service}
             onValueChange={(v) => {
               setServiceId(v)
               setSlot(null)
@@ -120,8 +130,11 @@ export function BookDialog({
               ))}
             </div>
           ))}
-        {serviceId && (
+        {service && (
           <div className="flex max-h-64 flex-col gap-2.5 overflow-y-auto">
+            {at && !loadingSlots && !clicked && (
+              <p className="text-muted-foreground">{clock(at)} isn’t free for this service. Pick another time.</p>
+            )}
             {loadingSlots ? (
               <p className="text-muted-foreground">Finding open times…</p>
             ) : days.length === 0 ? (
@@ -142,7 +155,7 @@ export function BookDialog({
                           slot === t && 'border-foreground bg-foreground text-background hover:bg-foreground',
                         )}
                       >
-                        {format(new Date(t), 'HH:mm')}
+                        {clock(new Date(t))}
                       </button>
                     ))}
                   </div>

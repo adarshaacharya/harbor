@@ -27,11 +27,11 @@ export type AgentPanel = 'memory' | 'activity' | 'versions'
 export const panelOf = (tab: AgentTab | undefined): AgentPanel | undefined =>
   tab === 'memory' || tab === 'learned' ? 'memory' : tab === 'activity' ? 'activity' : undefined
 
-/** The Agents page: the agents, and the skills (with their artifacts) and knowledge they share. */
-export const AGENTS_PAGE_TABS = ['agents', 'skills', 'knowledge'] as const
+/** The Agents page: the agents, the skills and knowledge they share, and the artifacts made from skills. */
+export const AGENTS_PAGE_TABS = ['agents', 'skills', 'knowledge', 'artifacts'] as const
 export type AgentsPageTab = (typeof AGENTS_PAGE_TABS)[number]
-/** Tabs that moved: Library to Agents, Artifacts to Skills, Test and Discovery to Review. */
-export const OLD_AGENTS_TABS = ['library', 'artifacts', 'test', 'discovery'] as const
+/** Tabs that moved: Library to Agents, Test and Discovery to Review. */
+export const OLD_AGENTS_TABS = ['library', 'test', 'discovery'] as const
 
 /** The letter on an agent's avatar. */
 export const initialOf = (name: string) => name.trim().charAt(0).toUpperCase() || 'A'

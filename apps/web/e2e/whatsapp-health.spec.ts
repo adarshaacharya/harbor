@@ -8,11 +8,11 @@ test('a WhatsApp number shows its quality, and a low one warns', async ({ page }
   let quality = 'YELLOW'
   await page.route('**/api/inboxes', async (route) => {
     const res = await route.fetch()
-    const inboxes = (await res.json()) as { channel: string; config: Record<string, unknown> }[]
+    const inboxes = (await res.json()) as { channel: string; connected: boolean; config: Record<string, unknown> }[]
     for (const i of inboxes.filter((i) => i.channel === 'whatsapp')) {
+      i.connected = true
       i.config = {
         ...i.config,
-        connected: true,
         tokenHint: 'abcd',
         health: { quality, dailyLimit: 1000, status: 'CONNECTED', checkedAt: new Date().toISOString() },
       }

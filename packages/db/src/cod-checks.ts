@@ -104,16 +104,36 @@ export async function codChecks(db: Db, rows: Order[]): Promise<Map<string, CodC
     )
 
     const back = mine.filter((p) => p.returnedAt)
-    if (back.length === 1) checks.push({ kind: 'care', text: `#${back[0]?.number} came back undelivered` })
-    else if (back.length > 1) checks.push({ kind: 'care', text: `${back.length} orders came back undelivered` })
+    if (back.length === 1)
+      checks.push({
+        kind: 'care',
+        text: `#${back[0]?.number} came back undelivered`,
+        orders: back.map((p) => p.number),
+      })
+    else if (back.length > 1)
+      checks.push({
+        kind: 'care',
+        text: `${back.length} orders came back undelivered`,
+        orders: back.map((p) => p.number),
+      })
 
     const twice = mine.filter(
       (p) =>
         (p.status === 'pending' || p.status === 'confirmed') &&
         Math.abs(p.createdAt.getTime() - order.createdAt.getTime()) < TWICE_MS,
     )
-    if (twice.length === 1) checks.push({ kind: 'care', text: `Also ordered #${twice[0]?.number}, still open` })
-    else if (twice.length > 1) checks.push({ kind: 'care', text: `${twice.length} other open orders from them` })
+    if (twice.length === 1)
+      checks.push({
+        kind: 'care',
+        text: `Also ordered #${twice[0]?.number}, still open`,
+        orders: twice.map((p) => p.number),
+      })
+    else if (twice.length > 1)
+      checks.push({
+        kind: 'care',
+        text: `${twice.length} other open orders from them`,
+        orders: twice.map((p) => p.number),
+      })
 
     if (order.phone && phoneLooksWrong(order.phone, shop?.country)) {
       checks.push({ kind: 'care', text: 'Phone number may be wrong' })

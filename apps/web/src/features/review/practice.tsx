@@ -17,7 +17,7 @@ const SCORE_TONE = (score: number) =>
       : 'bg-destructive/10 text-destructive'
 
 /**
- * Practice chats, beside the saved tests: pick a kind of customer, an AI plays them against your sales AI (nothing is
+ * Trying a kind of customer, beside the saved tests: pick a kind of customer, an AI plays them against your sales AI (nothing is
  * sent), and a judge grades the chat against your products and policies. One that went well can be kept as a test.
  */
 export function Practice() {
@@ -34,11 +34,9 @@ export function Practice() {
     <section aria-labelledby="practice" className="flex flex-col gap-2">
       <div className="flex flex-col gap-0.5">
         <h2 id="practice" className="font-semibold text-foreground">
-          Practice chats
+          Try a kind of customer
         </h2>
-        <p className="text-muted-foreground">
-          An AI plays a kind of customer. Nothing is sent; each takes about a minute.
-        </p>
+        <p className="text-muted-foreground">An AI plays them. Nothing is sent; each takes about a minute.</p>
       </div>
       <ul className="grid gap-2 md:grid-cols-2">
         {PRACTICE_PERSONAS.map((p) => {

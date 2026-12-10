@@ -28,7 +28,7 @@ test('a skill opens on its own page, and saving new words makes the next version
   try {
     // From the Skills tab, the skill opens on its page.
     await page.goto('/agents?tab=skills')
-    await page.getByRole('button', { name: /^Page check When/ }).click()
+    await page.getByRole('button', { name: 'Page check', exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`/agents/skills/${made.id}`))
     await expect(page.getByText('v1', { exact: true })).toBeVisible()
     await expect(page.getByRole('region', { name: 'How it’s doing' })).toContainText('Right answers')

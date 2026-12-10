@@ -1,59 +1,107 @@
 import { type AgentSummary, formatUsd } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi, Link } from '@tanstack/react-router'
-import { Fragment } from 'react'
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
+import { Bot, ChevronDown, ClipboardList, FileUp, PenLine, Plus } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
 import { PageHeader } from '@/components/layout/page-header'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SettingsKnowledge } from '@/features/settings/knowledge'
-import { SettingsPlaybooks } from '@/features/settings/playbooks'
+import { PlaybookDialog, SettingsPlaybooks } from '@/features/settings/playbooks'
+import { useSkillFile } from '@/features/settings/playbooks/skill-file'
 import { useAbility } from '@/hooks/use-ability'
-import { agentsOverviewQuery, agentsQuery, knowledgeQuery, playbooksQuery } from '@/lib/api'
+import {
+  abilitiesQuery,
+  agentsOverviewQuery,
+  agentsQuery,
+  artifactsQuery,
+  knowledgeQuery,
+  playbooksQuery,
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { Abilities } from './abilities'
+import { Prebuilt } from './abilities'
 import { useAgentFile } from './agent-file'
 import { ShopBasics } from './ai-profile'
 import { ArtifactsTab } from './artifacts/tab'
 import { WhatTheAiKnows } from './knows'
 import type { AgentsPageTab } from './meta'
-import { NewAgentButton } from './new-agent'
 import { SuggestSetupButton } from './setup'
 import { BuiltIn } from './wakes-on'
 
+/** The page's tabs. Agents, Skills and Artifacts each have the shop's own and prebuilt ones to add. */
+const TABS: { id: AgentsPageTab; label: string; library?: { yours: string; name: string } }[] = [
+  { id: 'agents', label: 'Agents', library: { yours: 'Your agents', name: 'Prebuilt' } },
+  { id: 'skills', label: 'Skills', library: { yours: 'Your skills', name: 'Prebuilt' } },
+  { id: 'knowledge', label: 'Knowledge' },
+  { id: 'artifacts', label: 'Artifacts', library: { yours: 'Your artifacts', name: 'Prebuilt' } },
+]
+
 /**
- * The AI that works in the shop: how it is doing at a glance, then one row per agent with what it does, where it
- * works, its last 7 days and its cost this month. Open one to change how it works.
+ * The AI that works in the shop, in four tabs with one idea each: the agents, the skills they share and the
+ * artifacts made from skills (each as cards, like folders: the shop's own, and prebuilt ones to add), and
+ * what they know. New things are made from one New menu in the header, never from buttons repeated in a tab.
  */
 export function AgentsPage() {
-  const { tab = 'agents', skill } = getRouteApi('/_authenticated/agents/').useSearch()
+  const { tab = 'agents', view, skill } = getRouteApi('/_authenticated/agents/').useSearch()
+  const navigate = useNavigate()
   const { data: agents = [] } = useQuery(agentsQuery)
   const { data: playbooks = [] } = useQuery(playbooksQuery)
   const { data: knowledge = [] } = useQuery(knowledgeQuery)
+  const { data: abilities = [] } = useQuery(abilitiesQuery)
+  const { data: forms } = useQuery(artifactsQuery)
   const canEdit = useAbility().can('update', 'Workspace')
   const agentFile = useAgentFile()
-  const tabs: { id: AgentsPageTab; label: string; count?: number }[] = [
-    { id: 'agents', label: 'Agents', count: agents.length },
-    { id: 'skills', label: 'Skills', count: playbooks.length },
-    { id: 'knowledge', label: 'Knowledge', count: knowledge.length },
-  ]
+  const skillFile = useSkillFile()
+  const [writing, setWriting] = useState(false)
+  const [making, setMaking] = useState(false)
+  const counts: Record<AgentsPageTab, { yours: number; library: number }> = {
+    agents: { yours: agents.length, library: abilities.filter((a) => a.kind === 'agent' && !a.ref).length },
+    skills: { yours: playbooks.length, library: abilities.filter((a) => a.kind === 'skill' && !a.ref).length },
+    knowledge: { yours: knowledge.length, library: 0 },
+    artifacts: { yours: forms?.artifacts.length ?? 0, library: forms?.templates.length ?? 0 },
+  }
+  const current = TABS.find((t) => t.id === tab)
+  const browsing = view === 'browse' && !!current?.library
+  const body = 'flex flex-col gap-7 px-4 pt-4 pb-12 md:px-6'
+  const skills = (
+    <div className={body}>{browsing ? <Prebuilt kind="skill" /> : <SettingsPlaybooks openSkill={skill} />}</div>
+  )
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader
         title="Agents"
-        description="The AI that works in your shop, and the skills and knowledge it shares."
+        description="The AI that works in your shop: its skills, what it knows, and artifacts (forms customers tap through in a chat)."
         actions={
           canEdit && (
             <>
               <SuggestSetupButton />
-              {agentFile.button}
-              <NewAgentButton />
+              <NewMenu
+                onSkill={() => {
+                  if (tab !== 'skills' || browsing) void navigate({ to: '/agents', search: { tab: 'skills' } })
+                  setWriting(true)
+                }}
+                onForm={() => {
+                  if (tab !== 'artifacts' || browsing) void navigate({ to: '/agents', search: { tab: 'artifacts' } })
+                  setMaking(true)
+                }}
+                onAgentFile={agentFile.choose}
+                onSkillFile={skillFile.choose}
+              />
             </>
           )
         }
       />
       <nav aria-label="Agents" className="flex shrink-0 gap-5 border-b px-4 md:px-6">
-        {tabs.map((t) => (
+        {TABS.map((t) => (
           <Link
             key={t.id}
             to="/agents"
@@ -67,39 +115,139 @@ export function AgentsPage() {
             )}
           >
             {t.label}
-            {!!t.count && <span className="text-xs font-normal text-muted-foreground tabular-nums">{t.count}</span>}
+            {!!counts[t.id].yours && (
+              <span className="text-xs font-normal text-muted-foreground tabular-nums">{counts[t.id].yours}</span>
+            )}
           </Link>
         ))}
       </nav>
-      {tab === 'agents' && (
-        <>
-          <Overview agents={agents} />
-          {/* An agent file dropped on the list is added too. */}
-          <AgentList only={(a) => a.id === 'sales'} head />
-          {/* An agent file dropped on the abilities is added too. */}
-          {canEdit ? agentFile.drop(<Abilities />) : <Abilities />}
-          <AgentList only={(a) => a.kind === 'owner'} />
-        </>
+      {tab === 'agents' && !browsing && <Overview agents={agents} />}
+      {current?.library && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4 md:px-6">
+          <Views tab={current.id} names={current.library} browsing={browsing} counts={counts[current.id]} />
+        </div>
       )}
-      {canEdit && agentFile.element}
-      {tab === 'skills' && (
-        <>
-          <div className="max-w-5xl px-4 pt-5 md:px-6">
-            <SettingsPlaybooks openSkill={skill} />
+      {/* An agent file dropped on the cards is added too. */}
+      {tab === 'agents' &&
+        (browsing ? (
+          <div className={body}>
+            <Prebuilt kind="agent" />
           </div>
-          {/* Artifacts are made from skills, so they live with them. */}
-          <h2 className="px-4 pt-8 font-semibold text-foreground md:px-6">Artifacts</h2>
-          <ArtifactsTab />
-        </>
-      )}
+        ) : canEdit ? (
+          agentFile.drop(<AgentCards />)
+        ) : (
+          <AgentCards />
+        ))}
+      {canEdit && agentFile.element}
+      {/* A skill file dropped on the skills is added too; the picker stays mounted for the header's menu. */}
+      {canEdit ? skillFile.drop(tab === 'skills' ? skills : null) : tab === 'skills' && skills}
+      {canEdit && <PlaybookDialog value={writing ? 'new' : null} onClose={() => setWriting(false)} />}
       {tab === 'knowledge' && (
-        <div className="flex max-w-5xl flex-col gap-6 px-4 pt-5 pb-12 md:px-6">
+        <div className="flex max-w-5xl flex-col gap-8 px-4 pt-4 pb-12 md:px-6">
           <WhatTheAiKnows />
-          <ShopBasics />
-          <SettingsKnowledge />
+          <section aria-labelledby="ai-reads" className="flex flex-col gap-3">
+            <h2 id="ai-reads" className="font-semibold text-foreground">
+              What it reads
+            </h2>
+            <ShopBasics />
+            <SettingsKnowledge />
+          </section>
+        </div>
+      )}
+      {tab === 'artifacts' && (
+        <div className={body}>
+          <ArtifactsTab library={browsing} making={making} onMaking={setMaking} />
         </div>
       )}
     </div>
+  )
+}
+
+/** The shop's own or prebuilt ones, under the Agents, Skills and Artifacts tabs: a quiet two-way switch with counts. */
+function Views({
+  tab,
+  names,
+  browsing,
+  counts,
+}: {
+  tab: AgentsPageTab
+  names: { yours: string; name: string }
+  browsing: boolean
+  counts: { yours: number; library: number }
+}) {
+  const base = tab === 'agents' ? {} : { tab }
+  const items = [
+    { label: names.yours, count: counts.yours, search: base, on: !browsing },
+    { label: names.name, count: counts.library, search: { ...base, view: 'browse' as const }, on: browsing },
+  ]
+  return (
+    <nav aria-label={`${names.yours} or prebuilt`} className="flex rounded-lg bg-muted p-0.5">
+      {items.map((i) => (
+        <Link
+          key={i.label}
+          to="/agents"
+          search={i.search}
+          aria-current={i.on ? 'page' : undefined}
+          className={cn(
+            'flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors',
+            i.on ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {i.label}
+          <span className="text-xs font-normal text-muted-foreground tabular-nums">{i.count}</span>
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
+/** The header's one way to add something: an agent, a skill or an artifact, made here or brought from a file. */
+function NewMenu({
+  onSkill,
+  onForm,
+  onAgentFile,
+  onSkillFile,
+}: {
+  onSkill: () => void
+  onForm: () => void
+  onAgentFile: () => void
+  onSkillFile: () => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="sm">
+          <Plus data-icon="inline-start" />
+          New
+          <ChevronDown data-icon="inline-end" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuItem asChild>
+          <Link to="/agents/new">
+            <Bot />
+            Agent
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onSkill}>
+          <PenLine />
+          Skill
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onForm}>
+          <ClipboardList />
+          Artifact
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onAgentFile}>
+          <FileUp />
+          Agent from a file
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onSkillFile}>
+          <FileUp />
+          Skill from a file
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -151,84 +299,68 @@ function Meter({ value }: { value: number }) {
   )
 }
 
-const COLUMNS = 'md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.5fr)_80px_110px] md:gap-4'
-
-/** Agents as rows: `only` picks which (the shop assistant, or the team's), `head` adds the column names. */
-function AgentList({ only, head = false }: { only: (a: AgentSummary) => boolean; head?: boolean }) {
-  const { data: all, isPending } = useQuery(agentsQuery)
-  if (isPending || !all) return <Skeleton className="mx-4 mt-4 h-14 rounded-xl md:mx-6" />
-  const agents = all.filter(only)
+/**
+ * The agents as cards, like folders in a drive: who talks to customers, then who works for you. Each card says what it
+ * does, how its week went, whether it's on, where it works and its cost this month, and opens the agent.
+ */
+function AgentCards() {
+  const { data: agents, isPending } = useQuery(agentsQuery)
+  if (isPending || !agents) return <Skeleton className="mx-4 mt-4 h-40 rounded-[10px] md:mx-6" />
+  const groups = (Object.keys(GROUPS) as AgentSummary['kind'][])
+    .map((kind) => ({ kind, agents: agents.filter((a) => a.kind === kind) }))
+    .filter((g) => g.agents.length)
   return (
-    <div className={head ? '' : 'pt-4 pb-12'}>
-      {head && (
-        <div
-          className={cn(
-            'hidden h-9 items-center border-b px-4 text-xs font-medium text-muted-foreground md:px-6',
-            COLUMNS,
-          )}
-        >
-          <span>Agent</span>
-          <span>Works on</span>
-          <span>Last 7 days</span>
-          <span className="text-end">This month</span>
-          <span>Status</span>
-        </div>
-      )}
-      {agents.map((a, i) => {
-        // One heading per kind: the agents that talk to customers, then the ones that work for the team.
-        const group = a.kind !== agents[i - 1]?.kind && GROUPS[a.kind]
-        return (
-          <Fragment key={a.id}>
-            {group && (
-              <h2 className="border-b px-4 pt-5 pb-2 text-xs font-medium text-muted-foreground md:px-6">{group}</h2>
-            )}
-            <Link
-              to="/agents/$agentId"
-              params={{ agentId: a.id }}
-              className={cn(
-                'flex items-center gap-3 border-b px-4 py-3 transition-colors hover:bg-accent/60 md:h-14 md:items-center md:px-6 md:py-0',
-                COLUMNS,
-              )}
-            >
-              <span className="flex min-w-0 items-center gap-3">
-                <AgentAvatar agentKey={a.id} icon={a.icon} size="lg" working={a.working && !a.paused} />
-                <span className="flex min-w-0 flex-col">
-                  <span className="flex items-center gap-2 font-medium text-foreground">
-                    <span className="truncate">{a.name}</span>
-                    {a.builtIn && <BuiltIn />}
-                  </span>
-                  <span className="truncate text-muted-foreground">{a.job}</span>
-                  <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:hidden">
-                    <Status on={a.on} paused={a.paused} working={a.working} draft={a.status === 'draft'} />
-                    {a.where && (
-                      <>
-                        <span aria-hidden>·</span>
-                        <span className="truncate">{a.where}</span>
-                      </>
-                    )}
-                    <span aria-hidden>·</span>
-                    <span className="shrink-0 tabular-nums">{formatUsd(a.costUsd)}</span>
-                  </span>
-                </span>
-              </span>
-              <span className="truncate text-muted-foreground max-md:hidden">{a.where || '—'}</span>
-              <span
-                className={cn(
-                  'truncate max-md:hidden',
-                  a.week.startsWith('Not ') ? 'text-muted-foreground' : 'text-foreground',
-                )}
-              >
-                {a.week}
-              </span>
-              <span className="text-end text-foreground tabular-nums max-md:hidden">{formatUsd(a.costUsd)}</span>
-              <span className="max-md:hidden">
-                <Status on={a.on} paused={a.paused} working={a.working} draft={a.status === 'draft'} />
-              </span>
-            </Link>
-          </Fragment>
-        )
-      })}
+    <div className="flex flex-col gap-7 px-4 pt-4 pb-12 md:px-6">
+      {groups.map((g) => (
+        <section key={g.kind} aria-labelledby={`agents-${g.kind}`} className="flex flex-col gap-2.5">
+          <h2 id={`agents-${g.kind}`} className="font-medium text-foreground">
+            {GROUPS[g.kind]}{' '}
+            <span className="text-xs font-normal text-muted-foreground tabular-nums">{g.agents.length}</span>
+          </h2>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {g.agents.map((a) => (
+              <li key={a.id}>
+                <AgentCard agent={a} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
+  )
+}
+
+function AgentCard({ agent: a }: { agent: AgentSummary }): ReactNode {
+  return (
+    <Link
+      to="/agents/$agentId"
+      params={{ agentId: a.id }}
+      className="flex h-full flex-col gap-3 rounded-[10px] border p-3.5 transition-colors hover:bg-accent/40"
+    >
+      <span className="flex items-start gap-3">
+        <AgentAvatar agentKey={a.id} icon={a.icon} size="xl" working={a.working && !a.paused} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex items-center gap-2 font-medium text-foreground">
+            <span className="truncate">{a.name}</span>
+            {a.builtIn && <BuiltIn />}
+          </span>
+          <span className="line-clamp-2 text-muted-foreground">{a.job}</span>
+        </span>
+      </span>
+      <span className={cn('truncate', a.week.startsWith('Not ') ? 'text-muted-foreground' : 'text-foreground')}>
+        {a.week}
+      </span>
+      <span className="mt-auto flex items-center gap-2 border-t pt-2.5 text-xs text-muted-foreground">
+        <Status on={a.on} paused={a.paused} working={a.working} draft={a.status === 'draft'} />
+        {a.where && (
+          <>
+            <span aria-hidden>·</span>
+            <span className="min-w-0 truncate">{a.where}</span>
+          </>
+        )}
+        <span className="ms-auto shrink-0 tabular-nums">{formatUsd(a.costUsd)}</span>
+      </span>
+    </Link>
   )
 }
 

@@ -4,6 +4,7 @@ import {
   ROUTINE_CHANNEL_WORDS,
   ROUTINE_EVERY_HOURS,
   ROUTINE_MAX_TRIGGERS,
+  ROUTINE_RUN_STUCK_MS,
   type RoutineItem,
   type RoutineRunItem,
   type RoutineRunStatus,
@@ -53,26 +54,40 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Preview, RoutineForm, toForm } from './routine-form'
+import { inOwnerWords } from './tool-words'
 import { TriggerIcon } from './trigger-icon'
 
-export const RUN_STATUS: Record<RoutineRunStatus, { label: string; tone: 'ai' | 'success' | 'danger' | 'muted' }> = {
+/** A run as the owner sees it: one still "running" long after it started died on the way, so it shows as stuck. */
+export type ShownRunStatus = RoutineRunStatus | 'stuck'
+export const shownStatus = (run: { status: RoutineRunStatus; startedAt: string }): ShownRunStatus =>
+  run.status === 'running' && Date.now() - new Date(run.startedAt).getTime() > ROUTINE_RUN_STUCK_MS
+    ? 'stuck'
+    : run.status
+/** A failed or stuck run, which should stand out. */
+export const wentWrong = (status: ShownRunStatus) => status === 'failed' || status === 'stuck'
+
+export const RUN_STATUS: Record<ShownRunStatus, { label: string; tone: 'ai' | 'success' | 'danger' | 'muted' }> = {
   running: { label: 'Running', tone: 'ai' },
   done: { label: 'Reported', tone: 'success' },
   quiet: { label: 'All calm', tone: 'muted' },
   failed: { label: 'Failed', tone: 'danger' },
+  stuck: { label: 'Stuck', tone: 'danger' },
   skipped: { label: 'Skipped', tone: 'muted' },
 }
 
 // One quiet colour for runs that went fine; only a failure stands out.
-export const RUN_DOT: Record<RoutineRunStatus, string> = {
+export const RUN_DOT: Record<ShownRunStatus, string> = {
   running: 'bg-foreground/40 animate-pulse',
   done: 'bg-foreground/40',
   quiet: 'bg-foreground/20',
   failed: 'bg-destructive',
+  stuck: 'bg-destructive',
   skipped: 'bg-foreground/15',
 }
 
 const SOURCE = { schedule: 'On schedule', event: 'On an event', manual: 'Run by hand' } as const
+/** What a stuck run says, in the history and on its page. */
+export const STUCK = 'It stopped before finishing. The next run starts as usual.'
 const NOTIFY = { always: 'after every run', needed: 'when something needs you', never: 'never' } as const
 
 const _ACTION_LABEL: Record<string, string> = {
@@ -99,7 +114,7 @@ export const preview = (run: RoutineRunItem) =>
     .trim() ?? ''
 
 /**
- * One job on its own page: its properties, runbook, triggers and run history (each run opens on its own page).
+ * One routine on its own page: its properties, runbook, triggers and run history (each run opens on its own page).
  * One that messages customers shows who it's working on.
  */
 export function RoutinePage({ routineId, view }: { routineId: string; view: 'activity' | 'setup' }) {
@@ -147,7 +162,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
   if (!routine)
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-[13px] text-muted-foreground">
-        This automation was deleted.
+        This routine was deleted.
         <Button asChild variant="outline" size="sm">
           <Link to="/routines">Back to Routines</Link>
         </Button>
@@ -176,7 +191,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
             : { to: '/routines', label: 'Routines' }
         }
       />
-      <div className="flex w-full max-w-3xl flex-col gap-8 px-4 pt-4 pb-16 md:px-7 md:pt-5">
+      <div className="flex w-full max-w-3xl flex-col gap-8 px-4 pt-4 pb-16 md:px-6 md:pt-5">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <TriggerIcon trigger={routine.trigger} className={cn(!enabled && 'bg-muted text-muted-foreground')} />
@@ -247,7 +262,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
           hint={routine.followUp || routine.builtIn ? undefined : 'Read by the agent on every run'}
         >
           <div className="rounded-xl border px-4 py-3.5 text-pretty text-foreground">
-            <Rich text={routine.instructions} onLink={() => undefined} />
+            <Rich text={inOwnerWords(routine.instructions)} onLink={() => undefined} />
           </div>
         </Section>
 
@@ -302,7 +317,7 @@ export function RoutinePage({ routineId, view }: { routineId: string; view: 'act
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2 data-icon="inline-start" />
-              Delete {event ? 'event' : 'job'}
+              Delete {event ? 'event' : 'routine'}
             </Button>
           </Section>
         )}
@@ -440,29 +455,21 @@ function Runs({ routine }: { routine: RoutineItem }) {
 
 /** One run in the history: its status, how it started, the first line of its report, and when. */
 function RunRow({ routineId, run: r }: { routineId: string; run: RoutineRunItem }) {
+  const status = shownStatus(r)
+  const bad = wentWrong(status)
   return (
     <Link
       to="/routines/$routineId/runs/$runId"
       params={{ routineId, runId: r.id }}
       className="flex w-full items-center gap-3 px-4 py-2.5 text-start transition-colors hover:bg-accent/60"
     >
-      <span className={cn('size-1.5 shrink-0 rounded-full', RUN_DOT[r.status])} />
-      <span
-        className={cn(
-          'w-20 shrink-0 text-xs font-medium',
-          r.status === 'failed' ? 'text-destructive' : 'text-foreground',
-        )}
-      >
-        {RUN_STATUS[r.status].label}
+      <span className={cn('size-1.5 shrink-0 rounded-full', RUN_DOT[status])} />
+      <span className={cn('w-20 shrink-0 text-xs font-medium', bad ? 'text-destructive' : 'text-foreground')}>
+        {RUN_STATUS[status].label}
       </span>
       <span className="hidden w-24 shrink-0 text-xs text-muted-foreground sm:block">{SOURCE[r.source]}</span>
-      <span
-        className={cn(
-          'min-w-0 flex-1 truncate text-xs',
-          r.status === 'failed' ? 'text-destructive' : 'text-muted-foreground',
-        )}
-      >
-        {preview(r)}
+      <span className={cn('min-w-0 flex-1 truncate text-xs', bad ? 'text-destructive' : 'text-muted-foreground')}>
+        {status === 'stuck' ? STUCK : preview(r)}
       </span>
       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{when(r.startedAt)}</span>
     </Link>

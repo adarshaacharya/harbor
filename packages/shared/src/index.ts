@@ -4,6 +4,7 @@ import type { ArtifactCard } from './artifacts.ts'
 import { type AllowOptions, allowChoice } from './asks.ts'
 import { tooRed } from './brand-color.ts'
 import type { CourierStage } from './couriers.ts'
+import { plainText } from './plain-text.ts'
 import { POST_VIDEO_PATH } from './posts.ts'
 import type { SheetColumn, SheetProduct } from './sheet.ts'
 
@@ -13,11 +14,13 @@ export * from './agent-words.ts'
 export * from './artifacts.ts'
 export * from './asks.ts'
 export * from './brand-color.ts'
+export * from './channel-state.ts'
 export * from './clock.ts'
 export * from './country-packs.ts'
 export * from './couriers.ts'
 export * from './examples.ts'
 export * from './phone.ts'
+export * from './plain-text.ts'
 export * from './posts.ts'
 export * from './sheet.ts'
 export * from './today.ts'
@@ -795,6 +798,41 @@ export type NewProduct = z.output<typeof createProductBody>
 /** At most this many details per product. */
 export const MAX_PRODUCT_DETAILS = 12
 
+// Written out instead of variantInput.partial(): Zod 4 applies defaults inside optional fields,
+// which would reset label and stock on a price-only update.
+export const updateVariantBody = z.object({
+  label: z.string().trim().min(1).max(80).optional(),
+  sku: z.string().trim().max(80).optional(),
+  price: z.number().nonnegative().max(9_999_999_999).optional(),
+  /** The price before a sale, shown struck through; null takes it off sale. */
+  compareAtPrice: z.number().positive().max(9_999_999_999).nullable().optional(),
+  stock: z.number().int().min(0).optional(),
+})
+export type UpdateVariantBody = z.infer<typeof updateVariantBody>
+
+/** Which of the product's photos shows a variant; null: none. */
+const variantImage = z.string().max(500).nullable()
+/** What a variant cost the shop: only owners see it. null clears it. */
+const variantCost = z.number().nonnegative().max(9_999_999_999).nullable()
+
+/**
+ * A variant changed with its product, by id; only the fields sent change. Its photo and cost are the shop's own,
+ * so they change on a synced product too.
+ */
+export const variantEdit = updateVariantBody.extend({
+  id: z.uuid(),
+  image: variantImage.optional(),
+  cost: variantCost.optional(),
+})
+export type VariantEdit = z.infer<typeof variantEdit>
+
+/** A variant added with its product's other changes. */
+export const newVariant = variantInput.extend({
+  compareAtPrice: updateVariantBody.shape.compareAtPrice,
+  image: variantImage.optional(),
+  cost: variantCost.optional(),
+})
+
 export const updateProductBody = z
   .object({
     name: z.string().trim().min(1).max(200),
@@ -830,22 +868,16 @@ export const updateProductBody = z
     details: z
       .record(z.string().trim().min(1).max(40), z.string().trim().min(1).max(120))
       .refine((d) => Object.keys(d).length <= MAX_PRODUCT_DETAILS, `Up to ${MAX_PRODUCT_DETAILS} details`),
+    /** Its variants' changes, saved with the rest as one change the owner can undo. */
+    variants: z.array(variantEdit).max(100),
+    /** Variants added. */
+    addVariants: z.array(newVariant).max(100),
+    /** Variants removed, by id. */
+    removeVariants: z.array(z.uuid()).max(100),
   })
   .partial()
 export type UpdateProductBody = z.infer<typeof updateProductBody>
 export type CreateProductBody = z.input<typeof createProductBody>
-
-// Written out instead of variantInput.partial(): Zod 4 applies defaults inside optional fields,
-// which would reset label and stock on a price-only update.
-export const updateVariantBody = z.object({
-  label: z.string().trim().min(1).max(80).optional(),
-  sku: z.string().trim().max(80).optional(),
-  price: z.number().nonnegative().max(9_999_999_999).optional(),
-  /** The price before a sale, shown struck through; null takes it off sale. */
-  compareAtPrice: z.number().positive().max(9_999_999_999).nullable().optional(),
-  stock: z.number().int().min(0).optional(),
-})
-export type UpdateVariantBody = z.infer<typeof updateVariantBody>
 
 export type ProductItem = {
   id: string
@@ -1053,8 +1085,16 @@ const notificationWho = (n: NotificationItem) => (n.actor.type === 'ai' ? 'The A
 const notificationChat = (n: NotificationItem) =>
   n.conversation?.contactName ? `${n.conversation.contactName}’s chat` : 'a chat'
 
-/** Headline and detail for a bell item, shared by the bell, desktop pop-ups and push notifications. */
+/**
+ * Headline and detail for a bell item, shared by the bell, desktop pop-ups, push, email and Telegram. Plain words:
+ * routine reports and AI replies are written in Markdown, and none of these places show it.
+ */
 export function describeNotification(n: NotificationItem): { title: string; body: string } {
+  const { title, body } = describeNotificationWords(n)
+  return { title: plainText(title), body: plainText(body) }
+}
+
+function describeNotificationWords(n: NotificationItem): { title: string; body: string } {
   switch (n.kind) {
     case 'mention':
       return { title: `${notificationWho(n)} mentioned you in ${notificationChat(n)}`, body: n.body }
@@ -1119,12 +1159,23 @@ export function describeNotification(n: NotificationItem): { title: string; body
   }
 }
 
+/**
+ * A run that failed because of the AI model or its key (expired, out of credit, none chosen), as providers word it:
+ * fixed in the AI settings, not on the routine.
+ */
+export const aiKeyProblem = (n: NotificationItem) =>
+  n.kind === 'ai_failing' ||
+  (n.kind === 'routine' &&
+    /api key|key limit|insufficient (balance|credit|quota)|credit balance|exceeded your current quota|billing|no ai model is set up/i.test(
+      n.body,
+    ))
+
 /** The app path a bell item opens, e.g. for a push notification click. */
 export function notificationPath(n: NotificationItem) {
   if (n.kind === 'order' && n.order) return `/orders?status=pending&order=${n.order.number}`
   if (n.kind === 'payment' && n.order) return `/orders?order=${n.order.number}`
   if (n.kind === 'usage') return '/settings/ai-model?tab=usage'
-  if (n.kind === 'ai_failing') return '/settings/ai-model'
+  if (aiKeyProblem(n)) return '/settings/ai-model'
   if (n.kind === 'target') return '/targets'
   if (n.kind === 'job' && n.taskId) return `/tasks?task=job%3A${encodeURIComponent(n.taskId)}`
   if (n.kind === 'job' && n.chatId) return `/assistant/${encodeURIComponent(n.chatId)}`
@@ -1154,7 +1205,12 @@ export type RealtimeEvent =
       /** Notifications only: whose bell it belongs to. */
       userId: string | null
     }
+  /** The AI started (`on`) or stopped working on a reply in a chat; sent by the worker, not a row change. */
+  | { type: 'replying'; shopId: string; conversationId: string; on: boolean }
   | { type: 'ping' }
+
+/** How long a chat counts as "AI replying" without a stop signal (a worker that died mid-reply). */
+export const REPLYING_FOR_MS = 120_000
 
 /** Where a remembered fact came from: the channel it was said on (none for the team's own edits), when, and who. */
 export const factSource = z.object({
@@ -1405,8 +1461,10 @@ export type ContactListItem = {
   /** The customer's own labels plus their chats' labels. */
   labels: string[]
   orders: number
-  /** Sum of orders that were not cancelled, in the shop currency. */
+  /** Orders that were not cancelled, added up across currencies: for sorting only. Show `spentByCurrency`. */
   spent: number
+  /** The same orders added up per currency, e.g. { USD: 7200, NPR: 2500 }. */
+  spentByCurrency: Record<string, number>
   lastMessageAt: string | null
   /** Their most recent chat, for "Open chat". */
   lastConversationId: string | null
@@ -1431,9 +1489,10 @@ export type ContactList = {
     whatsapp: number
     /** Customers per group, for the tabs. */
     groups: Record<'vip' | 'regular' | 'new' | 'one_time' | 'at_risk' | 'lapsed' | 'due_soon', number>
-    vipSpent: number
-    /** What at-risk customers usually spend per order, added up: the money a win-back could bring back. */
-    atRiskValue: number
+    /** What VIPs spent, per currency. */
+    vipSpent: Record<string, number>
+    /** What at-risk customers usually spend per order, added up per currency: what a win-back could bring back. */
+    atRiskValue: Record<string, number>
   }
 }
 
@@ -1703,6 +1762,8 @@ export type InboxItem = {
   /** Conversations with a message in the last 30 days. */
   chats30d: number
   lastMessageAt: string | null
+  /** It has what it needs to send (`canSendFrom`): a token, a password. Sample chats can sit in one that hasn't. */
+  connected: boolean
   /** Why this channel can't send or receive right now, in a line; null when it works. */
   problem: string | null
 }
@@ -2226,7 +2287,12 @@ export type OrderChangePlan = {
  * undelivered before") or for trust ("3 delivered before"). Facts, never a score: the shop's skills and the team
  * decide what to do, and nothing is ever cancelled or blocked by them.
  */
-export type CodCheck = { kind: 'care' | 'trust'; text: string }
+export type CodCheck = {
+  kind: 'care' | 'trust'
+  text: string
+  /** The buyer's other orders the fact is about (numbers), so the team can open them. */
+  orders?: number[]
+}
 
 /** A WhatsApp link for a story, flyer or bio; `url` is null until WhatsApp is connected. */
 export type ChatLinkItem = {
@@ -2444,6 +2510,24 @@ export function formatMoney(amount: number, currency: string) {
   } catch {
     return `${currency} ${amount}`
   }
+}
+
+/** Amounts added up per currency: money in different currencies is never added together. */
+export function totalsByCurrency(items: { currency: string; total: number }[]) {
+  const totals: Record<string, number> = {}
+  for (const { currency, total } of items) totals[currency] = (totals[currency] ?? 0) + total
+  return totals
+}
+
+/**
+ * Money in one or more currencies, each apart and `first` leading: "USD 7,200 · NPR 2,500". Nothing at all reads as
+ * zero in `first`. `format` swaps the style, e.g. a compact "NPR 7.2K".
+ */
+export function formatMoneyTotals(totals: Record<string, number>, first: string, format = formatMoney) {
+  const shown = Object.entries(totals).filter(([, n]) => n !== 0)
+  if (shown.length === 0) return format(0, first)
+  shown.sort(([a], [b]) => (a === first ? -1 : b === first ? 1 : a.localeCompare(b)))
+  return shown.map(([currency, n]) => format(n, currency)).join(' · ')
 }
 
 export const REPORT_RANGES = [7, 30, 90] as const
@@ -3258,7 +3342,6 @@ export type MetaInboxConfig = {
 
 /** The parts the browser may see. */
 export type MetaInboxPublic = {
-  connected: boolean
   tokenHint: string | null
   businessAccountId: string | null
   health: (WhatsAppHealth & { checkedAt: string }) | null
@@ -4019,8 +4102,10 @@ export const RUNS_OUT_DAYS = 14
 export const SALES_PACE_DAYS = 30
 
 export type ProductsSummary = {
+  /** Every product, hidden ones too (the "All products" tab). */
   products: number
-  hidden: number
+  /** Not hidden, so the AI can sell them. */
+  forSale: number
   variants: number
   units: number
   /** Sizes (not products) running low and sold out. */
@@ -4036,9 +4121,19 @@ export type ProductsSummary = {
 /** The Orders page's headline numbers, worked out over every order (not just the page shown). */
 export type OrdersSummary = {
   currency: string
-  pending: { count: number; total: number; oldestAt: string | null }
-  toShip: { count: number; total: number }
-  week: { count: number; byAi: number; sold: number; soldTotal: number; daily: number[] }
+  /** `total` and `soldTotal` are in the shop's currency only; `totals` and `soldTotals` hold every currency apart. */
+  pending: { count: number; total: number; totals: Record<string, number>; oldestAt: string | null }
+  toShip: { count: number; total: number; totals: Record<string, number> }
+  week: {
+    count: number
+    byAi: number
+    sold: number
+    soldTotal: number
+    soldTotals: Record<string, number>
+    /** Sales per day, oldest first, in `dailyCurrency`: the shop's, or the one most sales were in when it had none. */
+    daily: number[]
+    dailyCurrency: string
+  }
   byStatus: Partial<Record<OrderStatus, number>>
 }
 
@@ -4625,6 +4720,8 @@ export const ROUTINE_BUILT_INS = ['today-brief'] as const
 export type RoutineBuiltIn = (typeof ROUTINE_BUILT_INS)[number]
 export type RoutineRunSource = 'schedule' | 'event' | 'manual'
 export type RoutineRunStatus = 'running' | 'done' | 'quiet' | 'failed' | 'skipped'
+/** A run still "running" after this long has died (the worker stopped mid-run): the next one starts anyway. */
+export const ROUTINE_RUN_STUCK_MS = 30 * 60_000
 /**
  * How a finished run went, for the owner's Updates. Code sets needs_you (it left something waiting for the owner)
  * and failed; the AI's report picks found or nothing.
@@ -4913,7 +5010,7 @@ export const MAX_TEST_CHATS = 30
 export const TEST_SOURCES = [
   { id: 'own', label: 'Your tests' },
   { id: 'chat', label: 'From real chats' },
-  { id: 'pack', label: 'Hard cases' },
+  { id: 'pack', label: 'Ready-made' },
 ] as const
 export type TestSource = (typeof TEST_SOURCES)[number]['id']
 

@@ -51,7 +51,8 @@ export function PhotoPicker({
   return (
     <div className="flex flex-col gap-2">
       <span className="font-medium text-foreground">Photos</span>
-      <div className="group relative aspect-square">
+      {/* Empty on a phone, a short strip, so the name is still in view. */}
+      <div className={cn('group relative aspect-square', !cover && 'max-md:aspect-[3/1]')}>
         {cover ? (
           <>
             <ProductThumb name={name} src={cover} className="size-full rounded-[10px]" />

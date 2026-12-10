@@ -1,4 +1,11 @@
-import { formatMoney, type OrderStatus, type OrdersSummary, type OrderView } from '@harbor/shared'
+import {
+  formatMoney,
+  formatMoneyTotals,
+  type OrderStatus,
+  type OrdersSummary,
+  type OrderView,
+  totalsByCurrency,
+} from '@harbor/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
@@ -51,6 +58,7 @@ import { toTableQuery } from '@/lib/data-table-query'
 import { getVisibleSelectedRows } from '@/lib/data-table-utils'
 import { cn } from '@/lib/utils'
 import { ExportOrders } from './export-menu'
+import { NewOrderButton } from './new-order-button'
 import { OrderActionDialog } from './order-actions'
 import { OrderDetail } from './order-detail'
 import { OrderTag } from './order-tags'
@@ -106,8 +114,11 @@ function periodLabel(iso: string) {
 const ago = (iso: string) => formatDistanceToNowStrict(new Date(iso), { addSuffix: true })
 
 function orderStats(summary: OrdersSummary, openTab: (tab: OrdersTab) => void): Stat[] {
-  const money = (n: number) => formatMoney(n, summary.currency)
+  const { currency } = summary
+  const totals = (t: Record<string, number>) => formatMoneyTotals(t, currency)
   const { pending, toShip, week } = summary
+  // One currency as the number, any other beside it, as on the Money page: never added together.
+  const { [week.dailyCurrency]: main = 0, ...otherSales } = week.soldTotals
   const daily = week.daily
   const top = Math.max(...daily, 1)
 
@@ -115,7 +126,7 @@ function orderStats(summary: OrdersSummary, openTab: (tab: OrdersTab) => void): 
     {
       label: 'To confirm',
       value: pending.count,
-      aside: pending.count ? money(pending.total) : undefined,
+      aside: pending.count ? totals(pending.totals) : undefined,
       hint: pending.oldestAt ? `Oldest placed ${ago(pending.oldestAt)}` : 'All caught up',
       tone: pending.count ? 'attention' : 'default',
       onClick: () => openTab('pending'),
@@ -123,13 +134,18 @@ function orderStats(summary: OrdersSummary, openTab: (tab: OrdersTab) => void): 
     {
       label: 'To ship',
       value: toShip.count,
-      aside: toShip.count ? money(toShip.total) : undefined,
+      aside: toShip.count ? totals(toShip.totals) : undefined,
       hint: toShip.count ? 'Confirmed, not handed to the courier' : 'Nothing to send',
       onClick: () => openTab('confirmed'),
     },
     {
       label: 'Sales, last 7 days',
-      value: money(week.soldTotal),
+      value: formatMoney(main, week.dailyCurrency),
+      aside: Object.keys(otherSales).length
+        ? Object.entries(otherSales)
+            .map(([c, n]) => `+ ${formatMoney(n, c)}`)
+            .join(' ')
+        : undefined,
       hint: `${week.sold} confirmed ${week.sold === 1 ? 'order' : 'orders'}`,
       phoneHint: `${week.sold} confirmed`,
       chart: (
@@ -138,7 +154,7 @@ function orderStats(summary: OrdersSummary, openTab: (tab: OrdersTab) => void): 
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: one bar per weekday, in a fixed order
               key={i}
-              title={money(v)}
+              title={formatMoney(v, week.dailyCurrency)}
               className={cn('w-1.5 rounded-xs', i === 6 ? 'bg-primary' : 'bg-primary/25')}
               style={{ height: `${Math.max(3, Math.round((v / top) * 36))}px` }}
             />
@@ -241,7 +257,7 @@ export function Orders() {
     enabled: Boolean(openNumber) && !shown.some((o) => o.number === openNumber),
   })
   const open = shown.find((o) => o.number === openNumber) ?? linked ?? undefined
-  const pageTotal = page?.totals?.[currency]
+  const pageTotals = page?.totals ?? {}
 
   async function runBulk(kind: BulkKind, list: OrderView[]) {
     const fee = workspace?.deliveryFee ?? 0
@@ -313,10 +329,15 @@ export function Orders() {
         <PageHeader
           title="Orders"
           description="The AI places orders for you to confirm. Confirming takes the items off stock."
-          actions={<ExportOrders status={status} />}
+          actions={
+            <>
+              <ExportOrders status={status} />
+              <NewOrderButton />
+            </>
+          }
         />
 
-        {!summary && <Skeleton className="mx-4 h-24 rounded-lg md:mx-6" />}
+        {!summary && <Skeleton className="mx-4 mt-3 h-24 shrink-0 rounded-[10px] md:mx-6" />}
         {summary && count('all') > 0 && <StatStrip stats={orderStats(summary, openTab)} />}
 
         {!brandNew && (
@@ -365,12 +386,7 @@ export function Orders() {
                     <span className="font-semibold text-foreground">{label}</span>
                     <span className="text-muted-foreground">
                       {rows.length} {rows.length === 1 ? 'order' : 'orders'} ·{' '}
-                      {formatMoney(
-                        rows
-                          .filter((o) => o.currency === currency && o.status !== 'cancelled')
-                          .reduce((n, o) => n + o.total, 0),
-                        currency,
-                      )}
+                      {formatMoneyTotals(totalsByCurrency(rows.filter((o) => o.status !== 'cancelled')), currency)}
                     </span>
                   </span>
                 )}
@@ -378,7 +394,11 @@ export function Orders() {
                 noun={['order', 'orders']}
                 loading={isPending}
                 pending={isFetching && !isPending}
-                footerNote={pageTotal ? `${formatMoney(pageTotal, currency)} in total` : undefined}
+                footerNote={
+                  Object.values(pageTotals).some(Boolean)
+                    ? `${formatMoneyTotals(pageTotals, currency)} in total`
+                    : undefined
+                }
               />
             </div>
 
@@ -442,10 +462,7 @@ export function Orders() {
             <div className="absolute start-1/2 bottom-5 z-20 hidden -translate-x-1/2 items-center gap-1.5 rounded-[10px] bg-foreground py-1.5 ps-3.5 pe-1.5 text-[13px] whitespace-nowrap text-background shadow-xl md:flex">
               <span className="font-medium">{picked.length} selected</span>
               <span className="me-2 opacity-70 tabular-nums">
-                {formatMoney(
-                  picked.filter((o) => o.currency === currency).reduce((n, o) => n + o.total, 0),
-                  currency,
-                )}
+                {formatMoneyTotals(totalsByCurrency(picked), currency)}
               </span>
               {packable.length > 0 && (
                 <a

@@ -24,7 +24,7 @@ export function WhatTheAiKnows() {
   const n = (v: number) => v.toLocaleString('en')
   const stats: Stat[] = [
     {
-      label: 'Products',
+      label: 'Products for sale',
       value: n(data.products.forSale),
       hint: data.products.forSale ? `${n(data.products.withDetails)} with details` : 'None for sale yet',
     },

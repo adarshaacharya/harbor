@@ -66,17 +66,24 @@ import { useReplaceConfirm } from './replace-confirm'
 import { SavedOrNew } from './saved-source'
 import { Runs } from './sync-history'
 
-/** "142 products · synced 3 min ago", or what it's doing now. */
 /** Where synced products come from, as the owner calls it. */
 export const sourceWord = (s?: Pick<CatalogSourceItem, 'kind'> | null) =>
   s?.kind === 'woocommerce' || s?.kind === 'shopify' ? 'store' : 'sheet'
 
-export function sheetStatus(s: CatalogSourceItem) {
+const syncedAgo = (at: string) => `synced ${formatDistanceToNowStrict(new Date(at), { addSuffix: true })}`
+
+/** "synced 3 min ago", or what it's doing now. */
+export function syncStatus(s: CatalogSourceItem) {
   if (!s.spreadsheetId) return 'Pick a sheet to finish'
   if (s.syncing) return 'Syncing…'
-  const count = `${s.products} ${s.products === 1 ? 'product' : 'products'}`
-  if (!s.lastSyncAt) return count
-  return `${count} · synced ${formatDistanceToNowStrict(new Date(s.lastSyncAt), { addSuffix: true })}`
+  return s.lastSyncAt ? syncedAgo(s.lastSyncAt) : 'not synced yet'
+}
+
+/** "142 for sale · synced 3 min ago": this source's products the AI can sell (hidden ones aren't counted). */
+export function sheetStatus(s: CatalogSourceItem) {
+  if (!s.spreadsheetId || s.syncing) return syncStatus(s)
+  const count = `${s.products.toLocaleString('en')} for sale`
+  return s.lastSyncAt ? `${count} · ${syncedAgo(s.lastSyncAt)}` : count
 }
 
 function Title() {

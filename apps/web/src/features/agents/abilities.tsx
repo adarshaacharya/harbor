@@ -1,86 +1,94 @@
 import { type Ability, LIBRARY_SECTIONS, pct } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Plus } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { IconTile } from '@/components/agents/agent-avatar'
-import { Button } from '@/components/ui/button'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { Switch } from '@/components/ui/switch'
 import { useAbility } from '@/hooks/use-ability'
 import {
   abilitiesQuery,
   agentsOverviewQuery,
   agentsQuery,
+  deleteAgent,
+  deletePlaybook,
   libraryQuery,
   playbooksQuery,
   switchAbility,
   testChatsQuery,
 } from '@/lib/api'
+import { ownerText } from '@/lib/owner-text'
 import { cn } from '@/lib/utils'
 
-const SECTIONS = [
-  ...LIBRARY_SECTIONS.filter((s) => s.id !== 'marketing' && s.id !== 'back-office'),
-  { id: 'own' as const, label: 'Your own' },
-]
+const SECTIONS = LIBRARY_SECTIONS.filter((s) => s.id !== 'marketing' && s.id !== 'back-office')
 
-/** The card's one quiet line: how it's doing when on, else why it's off. */
-function standing(a: Ability, error: string | undefined) {
-  if (error) return { text: error, tone: 'warn' as const }
+/** The card's quiet status: why it can't be added, what's happening, or how it's doing once added. */
+function statusOf(a: Ability, error: string | undefined, busy: boolean) {
+  if (busy) return { text: a.ref ? 'Removing…' : a.kind === 'agent' ? 'Running its tests…' : 'Adding…', tone: 'on' }
+  if (error) return { text: error, tone: 'warn' }
   const need = a.needs[0]
-  if (need) return { text: `Needs ${need.label.charAt(0).toLowerCase()}${need.label.slice(1)}`, tone: 'warn' as const }
-  if (!a.on && a.trying)
-    return { text: `A draft · trying with ${a.trying} customer${a.trying === 1 ? '' : 's'}`, tone: 'off' as const }
-  if (!a.on) return { text: a.ref && a.kind === 'agent' ? 'A draft' : 'Off', tone: 'off' as const }
-  const parts = [`${a.chats ?? 0} chats this week`]
+  if (need && !a.ref) return { text: `Needs ${need.label.charAt(0).toLowerCase()}${need.label.slice(1)}`, tone: 'warn' }
+  if (!a.ref) return null
+  if (!a.on) return { text: a.kind === 'agent' ? 'Added · a draft' : 'Added · off', tone: 'added' }
+  const parts = ['Added', `${a.chats ?? 0} chats this week`]
   if (a.right) parts.push(`${pct(a.right.right, a.right.checked)}% right`)
-  else if (a.tests.total) parts.push(`tests ${a.tests.passed} of ${a.tests.total}`)
-  return { text: parts.join(' · '), tone: 'on' as const }
+  return { text: parts.join(' · '), tone: 'added' }
 }
 
 /**
- * What the shop assistant can do, as one grid (Manifest's agents): the ones on, with how each is doing, then the rest.
- * A switch turns one on; it may run its tests first and stays off, saying why, unless they pass. Opening one shows
- * an example chat, its steps and what it uses. Whether it runs as a skill or as its own agent stays out of sight.
+ * Prebuilt agents or skills, like an app store: every one the library has, as cards with Add, or Remove once it's in
+ * the shop. Adding an agent runs its tests first, and it stays a draft, saying why, unless they pass. Opening one
+ * shows an example chat, its steps and what it uses.
  */
-export function Abilities() {
+export function Prebuilt({ kind }: { kind: Ability['kind'] }) {
   const { data: abilities, isPending } = useQuery(abilitiesQuery)
   const [section, setSection] = useState<(typeof SECTIONS)[number]['id'] | 'all'>('all')
   const [open, setOpen] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<Ability | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const flip = useSwitch((key, error) => setErrors((e) => ({ ...e, [key]: error })))
-  if (isPending || !abilities) return <Skeleton className="mx-4 mt-4 h-56 rounded-xl md:mx-6" />
+  const remove = useRemove()
+  if (isPending || !abilities) return <Skeleton className="h-56 rounded-[10px]" />
 
-  const inSection = abilities.filter((a) => section === 'all' || a.section === section)
-  const on = inSection.filter((a) => a.on)
-  const off = inSection.filter((a) => !a.on)
-  const sections = SECTIONS.filter((s) => abilities.some((a) => a.section === s.id))
+  const all = abilities.filter((a) => a.kind === kind && a.key.startsWith('library:'))
+  const shown = all.filter((a) => section === 'all' || a.section === section)
+  const sections = SECTIONS.filter((s) => all.some((a) => a.section === s.id))
   const opened = abilities.find((a) => a.key === open)
-  const card = (a: Ability) => (
-    <AbilityCard
-      key={a.key}
-      ability={a}
-      error={errors[a.key]}
-      busy={flip.isPending && flip.variables?.key === a.key}
-      onOpen={() => setOpen(a.key)}
-      onSwitch={(next) => {
-        setErrors(({ [a.key]: _, ...rest }) => rest)
-        flip.mutate({ key: a.key, on: next })
-      }}
-    />
+  const busy = (a: Ability) =>
+    (flip.isPending && flip.variables?.key === a.key) || (remove.isPending && remove.variables?.key === a.key)
+  const add = (a: Ability) => {
+    setErrors(({ [a.key]: _, ...rest }) => rest)
+    flip.mutate(
+      { key: a.key, on: true },
+      {
+        onSuccess: (r) => {
+          if (r.on)
+            toast.success(kind === 'agent' ? `${a.name} added to your agents` : `${a.name} added to your skills`)
+        },
+      },
+    )
+  }
+  const button = (a: Ability) => (
+    <AddButton ability={a} busy={busy(a)} onAdd={() => add(a)} onRemove={() => setRemoving(a)} />
   )
   return (
-    <section aria-label="Abilities" className="flex flex-col gap-3 px-4 pt-5 md:px-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-medium text-foreground">
-          Abilities{' '}
-          <span className="text-xs font-normal text-muted-foreground tabular-nums">
-            {abilities.filter((a) => a.on).length} on
-          </span>
-        </h2>
-        <nav aria-label="Ability sections" className="ms-auto flex gap-1 text-[13px]">
+    <section aria-label={kind === 'agent' ? 'Prebuilt agents' : 'Prebuilt skills'} className="flex flex-col gap-3">
+      {sections.length > 1 && (
+        <nav aria-label={`Kinds of prebuilt ${kind}s`} className="flex flex-wrap gap-1">
           {[{ id: 'all' as const, label: 'All' }, ...sections].map((s) => (
             <button
               key={s.id}
@@ -98,45 +106,102 @@ export function Abilities() {
             </button>
           ))}
         </nav>
-      </div>
-      {on.length > 0 ? (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{on.map(card)}</ul>
-      ) : (
-        <p className="rounded-[10px] border border-dashed px-4 py-6 text-center text-muted-foreground">
-          None on here yet. Switch one on below.
-        </p>
       )}
-      {off.length > 0 && (
-        <>
-          <h3 className="pt-3 font-medium text-foreground">
-            More abilities <span className="text-xs font-normal text-muted-foreground tabular-nums">{off.length}</span>
-          </h3>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{off.map(card)}</ul>
-        </>
-      )}
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        {shown.map((a) => (
+          <AbilityCard
+            key={a.key}
+            ability={a}
+            error={errors[a.key]}
+            busy={busy(a)}
+            onOpen={() => setOpen(a.key)}
+            action={button(a)}
+          />
+        ))}
+      </ul>
       <Sheet open={!!opened} onOpenChange={(next) => !next && setOpen(null)}>
         <SheetContent className="flex w-full flex-col gap-0 p-0 text-[13px] sm:max-w-md">
           {opened && (
             <AbilitySheet
               ability={opened}
               error={errors[opened.key]}
-              busy={flip.isPending && flip.variables?.key === opened.key}
-              onSwitch={(next) => {
-                setErrors(({ [opened.key]: _, ...rest }) => rest)
-                flip.mutate({ key: opened.key, on: next })
-              }}
+              action={button(opened)}
               onClose={() => setOpen(null)}
             />
           )}
         </SheetContent>
       </Sheet>
+      <AlertDialog open={!!removing} onOpenChange={(next) => !next && setRemoving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {removing?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It leaves your {kind === 'agent' ? 'agents' : 'skills'}, with any changes you made and its tests. You can
+              add it again from here.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              className={buttonVariants({ variant: 'destructive' })}
+              onClick={() => {
+                if (removing) remove.mutate(removing)
+                setRemoving(null)
+              }}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
+  )
+}
+
+/** Add when it isn't in the shop (unless it needs setup first), Remove once it is. */
+function AddButton({
+  ability: a,
+  busy,
+  onAdd,
+  onRemove,
+}: {
+  ability: Ability
+  busy: boolean
+  onAdd: () => void
+  onRemove: () => void
+}) {
+  const canEdit = useAbility().can('update', 'Workspace')
+  if (a.ref)
+    return (
+      <Button
+        size="sm"
+        variant="ghost"
+        className="text-muted-foreground"
+        disabled={!canEdit || busy}
+        onClick={onRemove}
+        aria-label={`Remove ${a.name}`}
+      >
+        {busy && <Spinner data-icon="inline-start" />}
+        Remove
+      </Button>
+    )
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={!canEdit || busy || a.needs.length > 0}
+      onClick={onAdd}
+      aria-label={`Add ${a.name}`}
+    >
+      {busy ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+      Add
+    </Button>
   )
 }
 
 /** Switching one on or off, refreshing everything it touches; `onError` keeps why it stayed off. */
 function useSwitch(onError: (key: string, error: string) => void) {
-  const queryClient = useQueryClient()
+  const refresh = useRefresh()
   return useMutation({
     mutationFn: ({ key, on }: { key: string; on: boolean }) => switchAbility(key, on),
     onSuccess: (result, { key }) => {
@@ -146,69 +211,77 @@ function useSwitch(onError: (key: string, error: string) => void) {
       onError(key, err.message)
       toast.error(err.message)
     },
-    onSettled: () =>
-      Promise.all(
-        [abilitiesQuery, agentsQuery, agentsOverviewQuery, playbooksQuery, libraryQuery, testChatsQuery].map((q) =>
-          queryClient.invalidateQueries({ queryKey: q.queryKey }),
-        ),
-      ),
+    onSettled: refresh,
   })
 }
 
+/** Takes a prebuilt one out of the shop: the skill or agent itself, with its tests. */
+function useRemove() {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async (a: Ability) => {
+      if (a.kind === 'skill') await deletePlaybook(a.ref ?? '')
+      else await deleteAgent(a.ref ?? '')
+    },
+    onSuccess: (_, a) => toast.success(`Removed ${a.name}`),
+    onError: (err) => toast.error(err.message),
+    onSettled: refresh,
+  })
+}
+
+function useRefresh() {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all(
+      [abilitiesQuery, agentsQuery, agentsOverviewQuery, playbooksQuery, libraryQuery, testChatsQuery].map((q) =>
+        queryClient.invalidateQueries({ queryKey: q.queryKey }),
+      ),
+    )
+}
+
+/** A prebuilt one as a card, the same shape as the agent and skill cards; the card opens it, the button adds it. */
 function AbilityCard({
   ability: a,
   error,
   busy,
   onOpen,
-  onSwitch,
+  action,
 }: {
   ability: Ability
   error: string | undefined
   busy: boolean
   onOpen: () => void
-  onSwitch: (on: boolean) => void
+  action: ReactNode
 }) {
-  const canEdit = useAbility().can('update', 'Workspace')
-  const line = busy ? { text: a.on ? 'Turning off…' : 'Running its tests…', tone: 'on' as const } : standing(a, error)
+  const status = statusOf(a, error, busy)
   return (
-    <li
-      className={cn(
-        'relative flex flex-col gap-1.5 rounded-[10px] border p-3.5 transition-colors hover:bg-accent/40',
-        !a.on && 'bg-muted/40',
-      )}
-    >
-      <div className="flex items-center gap-2.5">
-        <IconTile icon={a.icon} />
-        <button
-          type="button"
-          onClick={onOpen}
-          className="min-w-0 flex-1 truncate text-start font-medium text-foreground after:absolute after:inset-0"
-        >
-          {a.name}
-        </button>
-        {busy ? (
-          <Spinner />
-        ) : (
-          <Switch
-            aria-label={`${a.name} on`}
-            checked={a.on}
-            disabled={!canEdit || (!a.on && a.needs.length > 0)}
-            onCheckedChange={onSwitch}
-            className="relative z-10"
-          />
-        )}
-      </div>
-      <span
-        className={cn(
-          'font-mono text-[11px]',
-          line.tone === 'on' && 'text-ai',
-          line.tone === 'off' && 'text-faint-foreground',
-          line.tone === 'warn' && 'text-warning',
-        )}
-      >
-        {line.text}
+    <li className="relative flex h-full flex-col gap-3 rounded-[10px] border p-3.5 transition-colors hover:bg-accent/40">
+      <span className="flex items-start gap-3">
+        <IconTile icon={a.icon} size="xl" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <button
+            type="button"
+            onClick={onOpen}
+            className="truncate text-start font-medium text-foreground after:absolute after:inset-0"
+          >
+            {a.name}
+          </button>
+          <span className="line-clamp-2 text-muted-foreground">{ownerText(a.does)}</span>
+        </span>
       </span>
-      <span className="line-clamp-2 text-muted-foreground">{a.does}</span>
+      <span className="relative z-10 mt-auto flex items-center gap-2 border-t pt-2.5 text-xs">
+        <span
+          className={cn(
+            'flex min-w-0 flex-1 items-center gap-1.5 truncate text-muted-foreground',
+            status?.tone === 'on' && 'text-ai',
+            status?.tone === 'warn' && 'text-warning',
+          )}
+        >
+          {status?.tone === 'added' && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-success" />}
+          <span className="truncate">{status?.text}</span>
+        </span>
+        {action}
+      </span>
     </li>
   )
 }
@@ -217,17 +290,14 @@ function AbilityCard({
 function AbilitySheet({
   ability: a,
   error,
-  busy,
-  onSwitch,
+  action,
   onClose,
 }: {
   ability: Ability
   error: string | undefined
-  busy: boolean
-  onSwitch: (on: boolean) => void
+  action: ReactNode
   onClose: () => void
 }) {
-  const canEdit = useAbility().can('update', 'Workspace')
   const navigate = useNavigate()
   const open = () => {
     if (!a.ref) return
@@ -248,16 +318,7 @@ function AbilitySheet({
           <SheetTitle className="text-[15px]">{a.name}</SheetTitle>
           <SheetDescription>{a.does}</SheetDescription>
         </div>
-        {busy ? (
-          <Spinner />
-        ) : (
-          <Switch
-            aria-label={`${a.name} on`}
-            checked={a.on}
-            disabled={!canEdit || (!a.on && a.needs.length > 0)}
-            onCheckedChange={onSwitch}
-          />
-        )}
+        {action}
       </SheetHeader>
       <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
         {(error || a.needs.length > 0) && (
@@ -287,7 +348,7 @@ function AbilitySheet({
             <span className="max-w-[85%] self-end rounded-2xl rounded-br-sm bg-foreground px-3 py-1.5 text-background">
               {a.example.replace(/^“|”$/g, '')}
             </span>
-            <span className="ps-1 font-mono text-[11px] text-faint-foreground">{a.did}</span>
+            <span className="ps-1 text-xs text-faint-foreground">{a.did}</span>
             <span className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-3 py-1.5 text-foreground">
               {a.reply}
             </span>
@@ -301,7 +362,7 @@ function AbilitySheet({
                 // biome-ignore lint/suspicious/noArrayIndexKey: steps are a fixed, ordered list
                 <li key={i} className="flex gap-2 text-foreground">
                   <span className="w-4 shrink-0 text-end text-muted-foreground tabular-nums">{i + 1}.</span>
-                  <span>{step}</span>
+                  <span>{ownerText(step)}</span>
                 </li>
               ))}
             </ol>
@@ -330,7 +391,7 @@ function AbilitySheet({
       </div>
       <SheetFooter className="flex-row items-center gap-2 border-t px-5 py-3">
         <span className="me-auto text-xs text-muted-foreground">
-          {a.ref ? 'Change how it works on its page.' : 'Switch it on to change it.'}
+          {a.ref ? 'Change how it works on its page.' : 'Add it to change it.'}
         </span>
         <Button disabled={!a.ref} onClick={open}>
           Open

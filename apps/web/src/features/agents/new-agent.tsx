@@ -1,7 +1,6 @@
 import { newAgentForm } from '@harbor/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { StepsEditor } from '@/components/agents/steps-editor'
 import { submitWith, useAppForm } from '@/components/form'
@@ -16,18 +15,6 @@ import {
 } from '@/components/ui/dialog'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { agentsQuery, createAgent } from '@/lib/api'
-
-/** "+ New agent": opens the start screen, where the owner describes it and the Agent Architect builds it. */
-export function NewAgentButton() {
-  return (
-    <Button size="sm" asChild>
-      <Link to="/agents/new">
-        <Plus data-icon="inline-start" />
-        New agent
-      </Link>
-    </Button>
-  )
-}
 
 type Kind = 'customer' | 'owner'
 

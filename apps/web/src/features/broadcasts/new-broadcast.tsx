@@ -148,7 +148,8 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
   const { data: inboxes = [] } = useQuery(inboxesQuery)
   const { data: templates } = useQuery(templatesQuery)
   const { data: labels = [] } = useQuery(labelsQuery)
-  const whatsapp = inboxes.filter((i) => i.channel === 'whatsapp')
+  // Only numbers that can send.
+  const whatsapp = inboxes.filter((i) => i.channel === 'whatsapp' && i.connected)
   const approved = (templates?.items ?? []).filter((t) => t.status === 'APPROVED')
   const [confirming, setConfirming] = useState(false)
 

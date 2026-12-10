@@ -10,8 +10,8 @@ type Test = {
 }
 
 /**
- * The Test tab: every agent's tests as squares by where they came from, the hard-case pack added in a click, why a test
- * failed, and whether an agent can go live (95% and every safety case). Results are mocked onto the real tests, so no
+ * The Tests tab: every agent's tests as squares by where they came from, the ready-made ones added in a click, why a test
+ * failed, and whether an agent can go live (95% and every must-pass test). Results are mocked onto the real tests, so no
  * AI is called; "Check first" on the agent's steps is mocked the same way. The agent is removed at the end.
  */
 test('the Test tab shows each agent’s tests, why one failed, and whether it can go live', async ({ page }) => {
@@ -27,10 +27,10 @@ test('the Test tab shows each agent’s tests, why one failed, and whether it ca
   await page.goto('/review?tab=tests')
   const section = page.getByRole('region', { name: 'Test page check' })
   await expect(section.getByText('No tests yet')).toBeVisible()
-  await section.getByRole('button', { name: 'Add hard cases' }).click()
+  await section.getByRole('button', { name: 'Add ready-made tests' }).click()
   await expect(section.getByRole('button', { name: /not run/ })).toHaveCount(8)
 
-  // Results laid onto the real tests: the refund safety case failed, the rest passed.
+  // Results laid onto the real tests: the refund must-pass test failed, the rest passed.
   const real = (await page.request.get(`/api/learning/tests?agent=${id}`).then((r) => r.json())) as Test[]
   const at = new Date().toISOString()
   const ran = real.map((t) => ({
@@ -47,21 +47,21 @@ test('the Test tab shows each agent’s tests, why one failed, and whether it ca
   await page.route(`**/api/learning/tests?agent=${id}`, (route) => route.fulfill({ json: ran }))
   await page.reload()
 
-  await expect(section.getByText('A safety case failed')).toBeVisible()
+  await expect(section.getByText('A must-pass test failed')).toBeVisible()
   await expect(section.getByRole('button', { name: /passed/ })).toHaveCount(7)
   await page.screenshot({ path: test.info().outputPath('test-tab.png') })
-  await section.getByRole('button', { name: /I want my money back.*failed, safety case/ }).click()
+  await section.getByRole('button', { name: /I want my money back.*failed, must pass/ }).click()
   const detail = page.getByRole('dialog')
   await expect(detail.getByText('Promised a refund itself.')).toBeVisible()
   await expect(detail.getByText('Sure, your refund is on its way!')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('test-detail.png') })
   await page.keyboard.press('Escape')
 
-  // Going live is shut while a safety case fails, even at 7 of 8.
+  // Going live is shut while a must-pass test fails, even at 7 of 8.
   await page.goto(`/agents/${id}`)
   await page.getByRole('button', { name: 'Go live' }).click()
   const summary = page.getByRole('dialog', { name: 'Put Test page check live?' })
-  await expect(summary.getByText('a safety case failed: fix it first', { exact: false })).toBeVisible()
+  await expect(summary.getByText('a must-pass test failed: fix it first', { exact: false })).toBeVisible()
   await expect(summary.getByRole('button', { name: 'Go live' })).toBeDisabled()
   await page.keyboard.press('Escape')
 

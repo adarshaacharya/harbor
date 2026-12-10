@@ -31,7 +31,7 @@ export function NewRoutinePage({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[13px]">
       <PageHeader title={title} back={up} />
-      <div className="flex w-full max-w-6xl flex-col gap-6 px-4 pt-4 md:px-7 md:pt-5">
+      <div className="flex w-full max-w-6xl flex-col gap-6 px-4 pt-4 md:px-6 md:pt-5">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-col gap-0.5">

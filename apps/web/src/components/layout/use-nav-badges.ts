@@ -34,25 +34,33 @@ export function useNavBadges(): Record<string, number> {
   }
 }
 
-/** A dot where something waits but the number isn't the point: orders to confirm, tasks to look at, chats to check. */
+/**
+ * A dot where something waits but the number isn't the point: orders to confirm, a chat job waiting on you, chats to
+ * check. Anything that waits on the owner is on Home's list too; the dot says where it is.
+ */
 export function useNavDots(): Record<string, boolean> {
   const { data: orderCounts } = useQuery(orderCountsQuery)
   const { data: tasks = [] } = useQuery(tasksQuery)
   const { data: quality } = useQuery(qualitySummaryQuery)
   return {
     '/orders': (orderCounts?.pending ?? 0) > 0,
-    '/tasks': tasks.some((t) => t.status === 'needs' || t.unread),
+    '/assistant': tasks.some((t) => t.kind !== 'routine' && t.status === 'needs'),
     '/review': (quality?.open ?? 0) > 0,
   }
 }
 
-/** Nav items with something happening right now: a live dot next to Agents while an agent is working, and next to Tasks while a task runs. */
+/**
+ * Nav items with something happening right now: a live dot next to Agents while an agent is working, next to
+ * Assistant while a job from one of your chats runs, and next to Routines while a routine runs.
+ */
 export function useNavLive(): Record<string, boolean> {
   const { data: agents } = useQuery({ ...agentsQuery, refetchInterval: 30_000 })
   const { data: tasks = [] } = useQuery(tasksQuery)
+  const running = (routine: boolean) => tasks.some((t) => t.status === 'running' && (t.kind === 'routine') === routine)
   return {
     '/agents': Boolean(agents?.some((a) => a.working && !a.paused)),
-    '/tasks': tasks.some((t) => t.status === 'running'),
+    '/assistant': running(false),
+    '/routines': running(true),
   }
 }
 

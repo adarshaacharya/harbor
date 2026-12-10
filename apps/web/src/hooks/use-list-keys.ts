@@ -1,5 +1,18 @@
 import { useEffect, useEffectEvent } from 'react'
 
+/** Open layers that take Esc for themselves. */
+const LAYERS =
+  '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]'
+
+/**
+ * Whether a dialog, sheet or menu was open when Esc went down, seen before it closes itself: window capture runs before
+ * the layer's own listener.
+ */
+let layerOnTop = false
+const onKeyCapture = (e: KeyboardEvent) => {
+  if (e.key === 'Escape') layerOnTop = Boolean(document.querySelector(LAYERS))
+}
+
 /** Typing in a box, or a menu or confirm is open: list keys wait. */
 const busy = (e: KeyboardEvent) => {
   const el = e.target as HTMLElement | null
@@ -26,7 +39,8 @@ export function useListKeys(ids: string[], current: string | undefined, open: (i
     if (e.key === 'j' || e.key === 'ArrowDown') next = ids[Math.min(at + 1, ids.length - 1)]
     else if (e.key === 'k' || e.key === 'ArrowUp') next = ids[Math.max(at - 1, 0)]
     else if (e.key === 'Escape' && current) {
-      open(undefined)
+      // Esc closes the panel or menu on top first (it closes itself), not the item under it too.
+      if (!layerOnTop) open(undefined)
       return
     } else return
     e.preventDefault()
@@ -35,7 +49,11 @@ export function useListKeys(ids: string[], current: string | undefined, open: (i
     document.querySelector(`[data-row-id="${CSS.escape(next)}"]`)?.scrollIntoView({ block: 'nearest' })
   })
   useEffect(() => {
+    window.addEventListener('keydown', onKeyCapture, true)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKeyCapture, true)
+      window.removeEventListener('keydown', onKey)
+    }
   }, [])
 }

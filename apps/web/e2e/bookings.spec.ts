@@ -24,8 +24,9 @@ test('the week shows bookings, and a customer can be booked at an open time', as
   await page.getByRole('option', { name: /Saree draping/ }).click()
   await dialog.getByRole('textbox', { name: 'Customer' }).fill('Mina')
   await dialog.getByRole('button', { name: 'Mina Lama' }).click()
+  // Open times read "3 PM" or "15:00", the way the device writes times.
   await dialog
-    .getByRole('button', { name: /^\d\d:\d\d$/ })
+    .getByRole('button', { name: /^(\d{1,2}(:\d\d)? [AP]M|\d\d:\d\d)$/ })
     .first()
     .click()
   await page.screenshot({ path: test.info().outputPath('book.png') })

@@ -21,6 +21,20 @@ export const authClient = createAuthClient({
   ],
 })
 
+/**
+ * The signed-in session, or null when signed out. A failed check (server restarting, network down) is not "signed
+ * out": it is tried a few more times, then thrown so the page offers to try again rather than sending the owner to
+ * sign in.
+ */
+export async function currentSession() {
+  for (let attempt = 0; ; attempt++) {
+    const { data, error } = await authClient.getSession()
+    if (!error) return data
+    if (attempt === 2) throw new Error('Could not reach the server')
+    await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt))
+  }
+}
+
 /** How a fresh install's owner account is claimed: with the email given when installing, the setup link, or freely. */
 export type OwnerClaim = 'email' | 'code' | 'open'
 

@@ -1,4 +1,4 @@
-import { type ContactListItem, CUSTOMER_STAGE_LABELS, formatMoney } from '@harbor/shared'
+import { type ContactListItem, CUSTOMER_STAGE_LABELS, formatMoneyTotals } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
@@ -88,8 +88,14 @@ export function Customers() {
   }
 
   const stats = data?.stats
-  const compact = (amount: number) =>
-    `${currency} ${new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(amount)}`
+  const compact = (totals: Record<string, number>) =>
+    formatMoneyTotals(
+      totals,
+      currency,
+      (amount, code) =>
+        `${code} ${new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(amount)}`,
+    )
+  const some = (totals: Record<string, number>) => Object.values(totals).some(Boolean)
   const statCells: Stat[] = stats
     ? [
         {
@@ -102,7 +108,7 @@ export function Customers() {
         {
           label: 'VIP',
           value: stats.groups.vip,
-          aside: stats.vipSpent ? compact(stats.vipSpent) : undefined,
+          aside: some(stats.vipSpent) ? compact(stats.vipSpent) : undefined,
           hint: 'Your best customers, by spend and orders',
           phoneHint: 'Best customers',
           onClick: () => pickSegment('vip'),
@@ -110,7 +116,7 @@ export function Customers() {
         {
           label: 'At risk',
           value: stats.groups.at_risk,
-          hint: stats.atRiskValue
+          hint: some(stats.atRiskValue)
             ? `Late for their next order · usually worth ${compact(stats.atRiskValue)}`
             : 'Late for their usual next order',
           phoneHint: 'Late to reorder',
@@ -196,7 +202,11 @@ export function Customers() {
         }
       />
 
-      {!stats ? <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-6" /> : <StatStrip stats={statCells} />}
+      {!stats ? (
+        <Skeleton className="mx-4 mt-3 h-24 shrink-0 rounded-[10px] md:mx-6" />
+      ) : (
+        <StatStrip stats={statCells} />
+      )}
       {stats && (
         // Boom's pipeline, worked out from orders and chats: nobody moves a customer between columns by hand.
         <nav
@@ -391,7 +401,7 @@ function customerColumns({
       cell: ({ row }) => (
         <span className="block text-end whitespace-nowrap tabular-nums">
           {row.original.spent ? (
-            formatMoney(row.original.spent, currency)
+            formatMoneyTotals(row.original.spentByCurrency, currency)
           ) : (
             <span className="text-faint-foreground">—</span>
           )}
@@ -503,7 +513,7 @@ function CustomerCard({
           <Stage customer={c} inline />
           {c.orders > 0 && (
             <span className="text-xs text-muted-foreground">
-              {c.orders} {c.orders === 1 ? 'order' : 'orders'} · {formatMoney(c.spent, currency)}
+              {c.orders} {c.orders === 1 ? 'order' : 'orders'} · {formatMoneyTotals(c.spentByCurrency, currency)}
             </span>
           )}
         </span>

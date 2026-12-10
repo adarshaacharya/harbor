@@ -4,7 +4,6 @@ import {
   ChartColumn,
   House,
   Inbox,
-  ListChecks,
   Megaphone,
   MessageSquareText,
   Package,
@@ -25,8 +24,6 @@ export const sidebarData: SidebarData = {
         // What needs you, ranked, and what the AI and the shop did.
         { title: 'Home', url: '/home', icon: House },
         { title: 'Inbox', url: '/inbox', icon: Inbox },
-        // The owner's own assistant (customers' chats are in Inbox). Desktop opens it from Ask in the top bar.
-        { title: 'Assistant', url: '/assistant', icon: MessageSquareText, phoneOnly: true },
         { title: 'Orders', url: '/orders', icon: ShoppingBag },
         // Only for shops with a service customers book a time for.
         { title: 'Bookings', url: '/bookings', icon: CalendarDays, needs: 'services' },
@@ -39,11 +36,12 @@ export const sidebarData: SidebarData = {
       title: 'AI',
       items: [
         { title: 'Agents', url: '/agents', icon: BrainCircuit },
-        // What the agents are doing: background jobs and routine runs, live.
-        { title: 'Tasks', url: '/tasks', icon: ListChecks },
+        // The owner's own chats with the agents (customers' chats are in Inbox), with the jobs each chat started.
+        { title: 'Assistant', url: '/assistant', icon: MessageSquareText },
+        // Work at set times, each with its runs.
+        { title: 'Routines', url: '/routines', icon: Repeat },
         // How the AI is doing and what to fix: chats checked, tests, product search, results.
         { title: 'Review', url: '/review', icon: ScanSearch },
-        { title: 'Routines', url: '/routines', icon: Repeat },
       ],
     },
     {

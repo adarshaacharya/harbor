@@ -1,6 +1,7 @@
 import type { ArtifactItem } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { ClipboardList, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -13,113 +14,121 @@ import { artifactsQuery, createArtifact, playbooksQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 /**
- * Artifacts on the Agents page: jobs customers finish by tapping in the chat, each with the skill it's made from,
- * whether it's on, and how it's doing; the Library's ready ones below, and New artifact from a skill or a line.
+ * Artifacts on the Agents page: forms customers tap through in the chat. Yours as cards, each with
+ * the skill it's made from, whether it's on and how it's doing; or, with `library`, the prebuilt ones to add. New ones
+ * start from the page's New menu (`making`).
  */
-export function ArtifactsTab() {
+export function ArtifactsTab({
+  library,
+  making,
+  onMaking,
+}: {
+  library: boolean
+  making: boolean
+  onMaking: (open: boolean) => void
+}) {
   const canEdit = useAbility().can('update', 'Workspace')
   const { data } = useQuery(artifactsQuery)
-  const [making, setMaking] = useState(false)
   const add = useNew()
-  if (!data) return <Skeleton className="m-6 h-40 max-w-5xl" />
+  if (!data) return <Skeleton className="h-40 rounded-[10px]" />
+  const grid = 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
   return (
-    <div className="flex max-w-5xl flex-col gap-7 px-4 pt-5 pb-12 md:px-6">
-      <div className="flex items-center gap-3">
-        <p className="flex-1 text-muted-foreground">Jobs customers finish by tapping, made from your skills.</p>
-        {canEdit && (
-          <Button size="sm" onClick={() => setMaking(true)}>
-            New artifact
-          </Button>
-        )}
-      </div>
-      {data.artifacts.length > 0 ? (
-        <table className="w-full text-[13px]">
-          <thead>
-            <tr className="border-b text-xs text-muted-foreground">
-              <th className="py-2 pe-3 text-start font-medium">Artifact</th>
-              <th className="py-2 pe-3 text-start font-medium max-md:hidden">Made from</th>
-              <th className="py-2 pe-3 text-start font-medium">Status</th>
-              <th className="py-2 pe-3 text-end font-medium max-sm:hidden">Opened · 7 days</th>
-              <th className="py-2 pe-3 text-end font-medium max-sm:hidden">Finished</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.artifacts.map((a) => (
-              <Row key={a.id} artifact={a} />
+    <>
+      {library ? (
+        data.templates.length > 0 ? (
+          <ul aria-label="Prebuilt artifacts" className={grid}>
+            {data.templates.map((t) => (
+              <li key={t.key} className="flex flex-col gap-3 rounded-[10px] border p-3.5">
+                <span className="flex items-start gap-3">
+                  <FormTile />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="font-medium text-foreground">{t.name}</span>
+                    <span className="line-clamp-2 text-muted-foreground">{t.opensOn}</span>
+                  </span>
+                </span>
+                <span className="mt-auto flex items-center justify-end border-t pt-2.5">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!canEdit || add.isPending}
+                    onClick={() => add.mutate({ template: t.key })}
+                    aria-label={`Add ${t.name}`}
+                  >
+                    <Plus data-icon="inline-start" />
+                    Add
+                  </Button>
+                </span>
+              </li>
             ))}
-          </tbody>
-        </table>
+          </ul>
+        ) : (
+          <p className="rounded-[10px] border border-dashed px-4 py-6 text-center text-muted-foreground">
+            You have them all.
+          </p>
+        )
+      ) : data.artifacts.length > 0 ? (
+        <ul aria-label="Your artifacts" className={grid}>
+          {data.artifacts.map((a) => (
+            <li key={a.id}>
+              <FormCard artifact={a} />
+            </li>
+          ))}
+        </ul>
       ) : (
         <p className="rounded-[10px] border border-dashed px-4 py-6 text-center text-muted-foreground">
-          None yet. Add a ready one below, or make your own.
+          None yet. Add a prebuilt one, or make your own with New.
         </p>
       )}
-      {data.templates.length > 0 && (
-        <section aria-label="Ready to add" className="flex flex-col gap-2.5">
-          <h2 className="font-semibold text-foreground">Ready to add</h2>
-          <div className="grid gap-2.5 sm:grid-cols-3">
-            {data.templates.map((t) => (
-              <div key={t.key} className="flex flex-col gap-1.5 rounded-[10px] border p-3">
-                <span className="font-medium text-foreground">{t.name}</span>
-                <span className="text-xs text-muted-foreground">{t.opensOn}</span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="mt-1 self-end"
-                  disabled={!canEdit || add.isPending}
-                  onClick={() => add.mutate({ template: t.key })}
-                >
-                  Add
-                </Button>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-      <NewArtifact open={making} onOpenChange={setMaking} />
-    </div>
+      <NewArtifact open={making} onOpenChange={onMaking} />
+    </>
   )
 }
 
-function Row({ artifact: a }: { artifact: ArtifactItem }) {
+function FormTile() {
+  return (
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] border bg-background text-muted-foreground">
+      <ClipboardList className="size-4.5" />
+    </span>
+  )
+}
+
+/** One artifact as a card, the same shape as the agent and skill cards; it opens the form's page. */
+function FormCard({ artifact: a }: { artifact: ArtifactItem }) {
   const finished = a.stats.opened ? Math.round((a.stats.finished / a.stats.opened) * 100) : null
   return (
-    <tr className="border-b">
-      <td className="py-2.5 pe-3">
-        <Link
-          to="/agents/artifacts/$artifactId"
-          params={{ artifactId: a.id }}
-          className="flex flex-col hover:underline-offset-2"
-        >
-          <span className="font-medium text-foreground">{a.name}</span>
-          <span className="line-clamp-1 text-xs text-muted-foreground">
-            {(a.definition ?? a.draft)?.opens_on ?? ''}
-          </span>
-        </Link>
-      </td>
-      <td className="py-2.5 pe-3 text-muted-foreground max-md:hidden">
-        {a.skill ? `${a.skill.name}${a.skill.version ? ` · v${a.skill.version}` : ''}` : '–'}
-      </td>
-      <td className="py-2.5 pe-3">
-        <span className="flex flex-wrap gap-1.5">
-          <span
-            className={cn(
-              'rounded-[5px] px-1.5 text-xs font-medium',
-              a.enabled ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground',
-            )}
-          >
-            {a.enabled ? `On · v${a.version}` : a.version ? `Off · v${a.version}` : 'Draft'}
-          </span>
-          {a.draft && a.version > 0 && (
-            <span className="rounded-[5px] bg-ai-soft px-1.5 text-xs font-medium text-ai">
-              v{a.version + 1} waiting
-            </span>
-          )}
+    <Link
+      to="/agents/artifacts/$artifactId"
+      params={{ artifactId: a.id }}
+      className={cn(
+        'flex h-full flex-col gap-3 rounded-[10px] border p-3.5 transition-colors hover:bg-accent/40',
+        !a.enabled && 'bg-muted/40',
+      )}
+    >
+      <span className="flex items-start gap-3">
+        <FormTile />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate font-medium text-foreground">{a.name}</span>
+          <span className="line-clamp-2 text-muted-foreground">{(a.definition ?? a.draft)?.opens_on ?? ''}</span>
         </span>
-      </td>
-      <td className="py-2.5 pe-3 text-end tabular-nums max-sm:hidden">{a.stats.opened || '–'}</td>
-      <td className="py-2.5 pe-3 text-end tabular-nums max-sm:hidden">{finished === null ? '–' : `${finished}%`}</td>
-    </tr>
+      </span>
+      <span className="truncate text-muted-foreground tabular-nums">
+        {a.stats.opened ? `Opened ${a.stats.opened} times this week · ${finished}% finished` : 'Not opened this week'}
+      </span>
+      <span className="mt-auto flex items-center gap-2 border-t pt-2.5 text-xs text-muted-foreground">
+        <span
+          className={cn(
+            'rounded-[5px] px-1.5 font-medium',
+            a.enabled ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground',
+          )}
+        >
+          {a.enabled ? `On · v${a.version}` : a.version ? `Off · v${a.version}` : 'Draft'}
+        </span>
+        {a.draft && a.version > 0 && (
+          <span className="rounded-[5px] bg-ai-soft px-1.5 font-medium text-ai">v{a.version + 1} waiting</span>
+        )}
+        {a.skill && <span className="min-w-0 truncate">From {a.skill.name}</span>}
+      </span>
+    </Link>
   )
 }
 

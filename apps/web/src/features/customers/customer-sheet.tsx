@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { useAbility } from '@/hooks/use-ability'
-import { contactQuery, deleteContact, updateContact } from '@/lib/api'
+import { contactChatsQuery, contactQuery, deleteContact, updateContact } from '@/lib/api'
 import { ContactAvatar, contactLabel } from '../inbox/channel'
 import { CustomerPanel } from '../inbox/customer-panel'
 import { PastChats } from '../inbox/past-chats'
@@ -59,6 +59,9 @@ function SheetBody({
   const ability = useAbility()
   const colorFor = useLabelColors()
   const { data: profile } = useQuery(contactQuery(contactId))
+  // Newest first; also there when the customer was opened from a link and isn't on this page of the table.
+  const { data: chats } = useQuery(contactChatsQuery(contactId))
+  const chatId = customer?.lastConversationId ?? chats?.[0]?.id
   const [confirmDelete, setConfirmDelete] = useState(false)
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['contacts'] })
   const update = useMutation({
@@ -89,9 +92,9 @@ function SheetBody({
           </SheetDescription>
           <StageBadges contactId={contactId} />
         </div>
-        {customer?.lastConversationId && (
+        {chatId && (
           <Button asChild size="sm" className="ms-auto shrink-0">
-            <Link to="/inbox/$conversationId" params={{ conversationId: customer.lastConversationId }}>
+            <Link to="/inbox/$conversationId" params={{ conversationId: chatId }}>
               <MessageSquare data-icon="inline-start" />
               Open chat
             </Link>

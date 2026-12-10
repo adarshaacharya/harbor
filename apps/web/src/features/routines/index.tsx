@@ -1,4 +1,4 @@
-import { describeTrigger, ROUTINE_MODES, routineMode } from '@harbor/shared'
+import { describeTrigger, ROUTINE_MODES, type RoutineRunStatus, routineMode } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { LayoutGrid, MessagesSquare, Repeat } from 'lucide-react'
@@ -14,7 +14,7 @@ import { FollowUps } from '@/features/goals'
 import { useAbility } from '@/hooks/use-ability'
 import { goalsQuery, routinesQuery, updateRoutine } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { RUN_STATUS } from './routine-page'
+import { RUN_STATUS, shownStatus, wentWrong } from './routine-page'
 import { TriggerIcon } from './trigger-icon'
 
 export { TemplateGallery } from './templates'
@@ -63,9 +63,9 @@ export function RoutineList({
           <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
             <Repeat className="size-5" />
           </span>
-          <span className="font-medium text-foreground">No jobs yet</span>
+          <span className="font-medium text-foreground">No routines yet</span>
           <span className="max-w-96 text-pretty text-muted-foreground">
-            Jobs an agent does at set times, like a morning check or a weekly report. To react when something happens,
+            Work an agent does at set times, like a morning check or a weekly report. To react when something happens,
             open an agent’s Triggers.
           </span>
           <Button size="sm" variant="outline" className="mt-2" onClick={onBrowse}>
@@ -98,11 +98,11 @@ export function RoutineList({
           )}
           {(
             [
-              { title: 'Jobs', hint: 'At set times', items: shown },
+              { title: 'At set times', hint: 'Like a morning check or a weekly report', items: shown },
               { title: 'For customers', hint: 'Follow-ups started in a chat', items: [] },
             ] as const
           ).map((group) =>
-            group.items.length === 0 && (group.title === 'Jobs' || chatGoals.length === 0) ? null : (
+            group.items.length === 0 && (group.title === 'At set times' || chatGoals.length === 0) ? null : (
               <section key={group.title} className="flex flex-col gap-2">
                 <h2 className="flex items-baseline gap-2 text-sm font-semibold text-foreground">
                   {group.title}
@@ -138,13 +138,7 @@ export function RoutineList({
                             {r.followUp
                               ? r.running > 0 &&
                                 ` · messaging ${r.running} ${r.running === 1 ? 'customer' : 'customers'}`
-                              : r.lastRun && (
-                                  <>
-                                    {' · '}
-                                    {RUN_STATUS[r.lastRun.status].label.toLowerCase()}{' '}
-                                    {formatDistanceToNowStrict(new Date(r.lastRun.startedAt), { addSuffix: true })}
-                                  </>
-                                )}
+                              : r.lastRun && <LastRun run={r.lastRun} />}
                           </span>
                         </span>
                         <span className="ms-auto hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground md:flex">
@@ -199,6 +193,20 @@ export function RoutineList({
           </div>
         </SheetContent>
       </Sheet>
+    </>
+  )
+}
+
+/** " · failed 2 hours ago": red when it failed or got stuck, so it doesn't read as one more quiet line. */
+function LastRun({ run }: { run: { status: RoutineRunStatus; startedAt: string } }) {
+  const status = shownStatus(run)
+  return (
+    <>
+      {' · '}
+      <span className={cn(wentWrong(status) && 'font-medium text-destructive')}>
+        {RUN_STATUS[status].label.toLowerCase()}{' '}
+        {formatDistanceToNowStrict(new Date(run.startedAt), { addSuffix: true })}
+      </span>
     </>
   )
 }

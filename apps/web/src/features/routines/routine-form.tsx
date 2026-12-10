@@ -970,7 +970,7 @@ export function RoutineForm({
           className={cn(
             'flex items-center justify-end gap-2 border-t bg-background/95 py-3',
             // On the page it sticks to the bottom edge to edge; in a dialog it's the dialog's fixed last row.
-            inDialog ? 'px-6' : 'sticky bottom-0 z-10 -mx-4 px-4 backdrop-blur md:-mx-7 md:px-7',
+            inDialog ? 'px-6' : 'sticky bottom-0 z-10 -mx-4 px-4 backdrop-blur md:-mx-6 md:px-6',
           )}
         >
           <span className="me-auto text-muted-foreground">

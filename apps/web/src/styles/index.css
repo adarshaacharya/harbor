@@ -8,6 +8,8 @@
 /* shadcn's newer components (trace, item) style open/closed with these; Radix sets data-state. */
 @custom-variant data-open (&[data-state="open"]);
 @custom-variant data-closed (&[data-state="closed"]);
+/* A laptop-height window, where the app rail keeps to icons. */
+@custom-variant short (@media (max-height: 900px));
 
 @layer base {
   * {

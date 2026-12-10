@@ -4,6 +4,7 @@ import { createContext, type ReactNode, useContext, useEffect, useRef, useState 
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { invalidateConversations } from '@/lib/api'
 import { getShopId } from '@/lib/shop'
+import { clearAiReplying, setAiReplying } from './ai-replying'
 
 const MAX_BACKOFF_MS = 15_000
 
@@ -65,6 +66,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
       socket.onmessage = (message) => {
         const event = JSON.parse(message.data) as RealtimeEvent
+        if (event.type === 'replying') return setAiReplying(event.conversationId, event.on)
         if (event.type !== 'change') return
         if (event.table === 'notifications') {
           if (event.userId !== me.current) return
@@ -85,6 +87,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
       socket.onclose = () => {
         setConnected(false)
+        clearAiReplying()
         if (closed) return
         attempts += 1
         retry = setTimeout(connect, Math.min(1000 * 2 ** attempts, MAX_BACKOFF_MS))

@@ -259,12 +259,34 @@ export async function queryProducts(
   return { rows: await withVariants(db, rows), rowCount: counted[0]?.count ?? 0 }
 }
 
-/** The Products page's headline numbers and tab counts, over the whole catalogue. */
+/**
+ * How many products the shop has, and how many are for sale (not hidden), which are all the AI reads. The Products
+ * page and Agents › Knowledge both count from here, so they agree.
+ */
+export async function catalogueCounts(db: Db) {
+  const [row] = await db
+    .select({
+      products: sql<number>`count(*)::int`,
+      forSale: sql<number>`(count(*) filter (where ${products.active}))::int`,
+      withDetails: sql<number>`(count(*) filter (where ${products.active} and ${products.details} <> '{}'::jsonb))::int`,
+    })
+    .from(products)
+  return row ?? { products: 0, forSale: 0, withDetails: 0 }
+}
+
+/**
+ * The Products page's headline numbers and tab counts, over the whole catalogue. Stock counts are products (as the
+ * tabs list them) and, separately, variants.
+ */
 export async function productsSummary(db: Db): Promise<ProductsSummary> {
-  const { rows } = await db.execute<ProductsSummary>(sql`
+  const [counts, stock] = await Promise.all([catalogueCounts(db), productsStock(db)])
+  return { products: counts.products, forSale: counts.forSale, ...stock }
+}
+
+async function productsStock(db: Db) {
+  type Stock = Omit<ProductsSummary, 'products' | 'forSale'>
+  const { rows } = await db.execute<Stock>(sql`
     select
-      (select count(*)::int from products) as products,
-      (select count(*)::int from products where not active) as hidden,
       count(*)::int as variants,
       coalesce(sum(v.stock), 0)::int as units,
       (count(*) filter (where v.stock > 0 and v.stock <= ${LOW_STOCK}))::int as "lowVariants",
@@ -276,8 +298,6 @@ export async function productsSummary(db: Db): Promise<ProductsSummary> {
     from product_variants v join products p on p.id = v.product_id and p.duration_minutes is null`)
   return (
     rows[0] ?? {
-      products: 0,
-      hidden: 0,
       variants: 0,
       units: 0,
       lowVariants: 0,

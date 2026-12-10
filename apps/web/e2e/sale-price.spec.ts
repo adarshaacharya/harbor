@@ -36,8 +36,9 @@ test('a was price shows struck through on the shop page and in the Google feed',
     await field.blur()
     await expect(page.getByText('Put a price above the current one, or leave it empty')).toBeVisible()
     await field.fill(String(was))
-    await field.blur()
-    await expect(page.getByText('Saved')).toBeVisible()
+    const saving = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().includes(product.id))
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    expect((await saving).ok()).toBe(true)
     await page.screenshot({ path: test.info().outputPath('was-price-editor.png') })
 
     await page.goto(`/s/${before.slug}`)

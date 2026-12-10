@@ -17,7 +17,7 @@ const show = (n: number | null) => (n === null ? '–' : `${n}%`)
  */
 export function ResultsTab() {
   const { data } = useQuery(aiResultsQuery)
-  if (!data) return <Skeleton className="mx-4 h-80 rounded-[10px] md:mx-7" />
+  if (!data) return <Skeleton className="mx-4 h-80 rounded-[10px] md:mx-6" />
   const now = data.months.at(-1)
   const before = data.months.at(-2)
   const solved = now ? pct(now.chats - now.handed, now.chats) : null
@@ -27,10 +27,7 @@ export function ResultsTab() {
     {
       label: 'Solved with no person',
       value: show(solved),
-      hint:
-        solved !== null && solvedBefore !== null
-          ? `${solved >= solvedBefore ? '+' : ''}${solved - solvedBefore} pts on last month`
-          : 'This month',
+      hint: solvedBefore !== null ? `${solvedBefore}% last month` : 'This month',
     },
     { label: 'Orders the AI took', value: (now?.orders ?? 0).toLocaleString('en'), hint: money(now?.sales ?? 0) },
     ...(data.rated
@@ -68,7 +65,7 @@ export function ResultsTab() {
   return (
     <div className="flex flex-col gap-4">
       <StatStrip stats={stats} />
-      <div className="grid gap-4 px-4 md:px-7 @5xl/reports:grid-cols-2">
+      <div className="grid gap-4 px-4 md:px-6 @5xl/reports:grid-cols-2">
         <Panel
           title="Solved with no person, by month"
           description="Customer chats the AI answered"
@@ -112,7 +109,7 @@ function Website({ website: w }: { website: NonNullable<AiResults['website']> })
     </div>
   )
   return (
-    <div className="px-4 md:px-7">
+    <div className="px-4 md:px-6">
       <Panel
         title="Website: chatted with the AI vs didn’t"
         description={`${w.visitors.toLocaleString('en')} visitors in 30 days, ${w.chatted.toLocaleString('en')} chatted`}

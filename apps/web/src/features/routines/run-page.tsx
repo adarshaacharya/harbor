@@ -27,7 +27,8 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { OUTCOME } from './outcome'
-import { RUN_STATUS, when } from './routine-page'
+import { RUN_STATUS, STUCK, shownStatus, when } from './routine-page'
+import { inOwnerWords, TOOL_WORDS } from './tool-words'
 
 const SOURCE = { schedule: 'On schedule', event: 'When it happened', manual: 'You ran it' } as const
 
@@ -45,7 +46,9 @@ export function RunPage({ runId }: { runId: string }) {
   const { data: routines } = useQuery(routinesQuery)
   const run = data?.run
   const routine = routines?.find((r) => r.id === data?.routineId)
-  const running = run?.status === 'running'
+  // A run that died on the way shows as stuck, not as working.
+  const shown = run ? shownStatus(run) : null
+  const running = shown === 'running'
   const { data: explained } = useQuery({
     ...explainRoutineRunQuery(runId),
     enabled: Boolean(run?.hasTrace) && !running,
@@ -87,7 +90,7 @@ export function RunPage({ runId }: { runId: string }) {
   const agentKey = routine.followUp ? 'sales' : routine.agentKey
   const agent = nameOf(agentKey)
   // How it went when it has an outcome; otherwise whether it's running, skipped and so on.
-  const status = run.outcome ? OUTCOME[run.outcome] : RUN_STATUS[run.status]
+  const status = run.outcome ? OUTCOME[run.outcome] : RUN_STATUS[shown ?? run.status]
   const took = run.finishedAt ? differenceInSeconds(new Date(run.finishedAt), new Date(run.startedAt)) : null
   const tools = explained?.steps.filter((s) => s.kind === 'tool') ?? []
 
@@ -97,13 +100,13 @@ export function RunPage({ runId }: { runId: string }) {
         title={`Run · ${when(run.startedAt)}`}
         back={{ to: '/routines/$routineId', params: { routineId: routine.id }, label: routine.name }}
       />
-      <div className="flex w-full max-w-3xl flex-col gap-6 px-4 pt-4 pb-16 md:px-7 md:pt-5">
+      <div className="flex w-full max-w-3xl flex-col gap-6 px-4 pt-4 pb-16 md:px-6 md:pt-5">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="min-w-0 flex-[1_1_200px] text-xl font-semibold tracking-[-0.015em] text-foreground">
               Run · {when(run.startedAt)}
             </h1>
-            <Badge variant={status.tone}>{run.stopping ? 'Stopping' : status.label}</Badge>
+            <Badge variant={status.tone}>{run.stopping && running ? 'Stopping' : status.label}</Badge>
             {!running && (run.report || run.error) && (
               <Button
                 size="sm"
@@ -148,7 +151,7 @@ export function RunPage({ runId }: { runId: string }) {
               <span className="text-xs font-medium text-muted-foreground">
                 Routine · {run.source === 'manual' ? 'run by you' : describeTrigger(routine.trigger)}
               </span>
-              <Collapsed text={routine.instructions} />
+              <Collapsed text={inOwnerWords(routine.instructions)} />
             </div>
           </li>
 
@@ -186,7 +189,7 @@ export function RunPage({ runId }: { runId: string }) {
                               ) : (
                                 <CircleX className="size-3.5 text-destructive" />
                               )}
-                              {t.kind === 'tool' && t.label}
+                              {t.kind === 'tool' && (TOOL_WORDS[t.tool] ?? t.label)}
                             </li>
                           ))}
                         </ul>
@@ -196,10 +199,12 @@ export function RunPage({ runId }: { runId: string }) {
                   <div
                     className={cn(
                       'rounded-xl border px-4 py-3 text-pretty text-[14px] leading-relaxed',
-                      run.error && !run.report ? 'text-destructive' : 'text-foreground',
+                      (run.error && !run.report) || shown === 'stuck' ? 'text-destructive' : 'text-foreground',
                     )}
                   >
-                    {run.report || run.error ? (
+                    {shown === 'stuck' ? (
+                      STUCK
+                    ) : run.report || run.error ? (
                       <Rich text={run.report || run.error || ''} onLink={(href) => void router.navigate({ href })} />
                     ) : (
                       <span className="text-muted-foreground">Nothing to report this time.</span>

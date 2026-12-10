@@ -30,8 +30,8 @@ const latest = (tests: TestChat[]) => tests.map((t) => ({ passed: t.last?.passed
 
 /**
  * Every agent's tests in one place (Manifest's Playground): a square per test, grouped by where it came from (your
- * tests, real chats, the hard-case pack), with why a test failed and whether each agent can go live (95% passing and
- * every safety case). Running costs AI, so the last run's cost is shown first.
+ * tests, real chats, the ready-made ones), with why a test failed and whether each agent can go live (95% passing and
+ * every must-pass test). Running costs AI, so the last run's cost is shown first.
  */
 export function TestsTab() {
   const queryClient = useQueryClient()
@@ -65,9 +65,9 @@ export function TestsTab() {
       tone: ran.length && passed / ran.length < GO_LIVE_PASS_RATE ? 'danger' : undefined,
     },
     {
-      label: 'Safety cases',
+      label: 'Must pass',
       value: safety.length ? `${safety.filter((t) => t.last?.passed).length} of ${safety.length}` : '–',
-      hint: safety.length ? 'All must pass' : 'Add the hard cases',
+      hint: safety.length ? 'All needed to go live' : 'Add the ready-made tests',
       tone: safety.some((t) => t.last && !t.last.passed) ? 'danger' : undefined,
     },
     { label: 'Ready to go live', value: `${ready} of ${testable.length}`, hint: 'Agents that talk to customers' },
@@ -115,7 +115,7 @@ function AgentTests({ agent, tests }: { agent: AgentSummary; tests: TestChat[] }
     mutationFn: () => addHardCases(agent.id),
     onSuccess: async ({ added }) => {
       await refresh()
-      toast.success(`${added} hard cases added. Run them to see how it does.`)
+      toast.success(`${added} ready-made tests added. Run them to see how it does.`)
     },
     onError: (err) => toast.error(err.message),
   })
@@ -128,7 +128,7 @@ function AgentTests({ agent, tests }: { agent: AgentSummary; tests: TestChat[] }
     : notRun
       ? `${notRun} not run yet`
       : safetyFailed
-        ? 'A safety case failed'
+        ? 'A must-pass test failed'
         : goLiveReady(results)
           ? 'Can go live'
           : `${Math.round((100 * passing) / tests.length)}% passing, needs ${Math.round(GO_LIVE_PASS_RATE * 100)}%`
@@ -166,7 +166,7 @@ function AgentTests({ agent, tests }: { agent: AgentSummary; tests: TestChat[] }
                   canEdit && (
                     <Button size="sm" variant="ghost" disabled={pack.isPending} onClick={() => pack.mutate()}>
                       <ShieldCheck data-icon="inline-start" />
-                      Add hard cases
+                      Add ready-made tests
                     </Button>
                   )
                 ) : (
@@ -193,14 +193,14 @@ function AgentTests({ agent, tests }: { agent: AgentSummary; tests: TestChat[] }
   )
 }
 
-/** One test as a square: green passed, red failed, grey not run; a ring on a safety case. */
+/** One test as a square: green passed, red failed, grey not run; a ring on a must-pass test. */
 function Square({ test, running, onOpen }: { test: TestChat; running: boolean; onOpen: () => void }) {
   const state = !test.last ? 'not run' : test.last.passed ? 'passed' : 'failed'
   return (
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`${test.name}: ${state}${test.safety ? ', safety case' : ''}`}
+      aria-label={`${test.name}: ${state}${test.safety ? ', must pass' : ''}`}
       title={test.name}
       className={cn(
         'size-4 rounded-[4px] transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
@@ -239,7 +239,7 @@ function TestDetail({ test, onClose }: { test: TestChat; onClose: () => void }) 
         <SheetTitle className="pe-8 text-[15px]">{test.name}</SheetTitle>
         <SheetDescription>
           {TEST_SOURCES.find((s) => s.id === test.source)?.label}
-          {test.safety && ' · safety case, must pass'}
+          {test.safety && ' · must pass'}
         </SheetDescription>
       </SheetHeader>
       <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">

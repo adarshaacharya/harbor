@@ -63,6 +63,7 @@ import { cn } from '@/lib/utils'
 import { ToolApprovals } from './approvals'
 import { AgentSteps, agentTransport, isToolPart, messageText, toolName } from './chat-parts'
 import { type Attachment, FileChip, SharedFile, sentFiles, sharedFiles } from './files'
+import { type ChatWork, useChatWork, useChatWorkFeed } from './chat-work'
 import { RunningJobs, useAssistantJobs } from './jobs'
 import { onOpenAssistant } from './open'
 import { type PlanAnswer, PlanCards } from './plan'
@@ -518,7 +519,7 @@ function ChatView({
           </HeaderButton>
         </span>
         <HeaderButton
-          label={page ? 'Smaller' : 'Bigger'}
+          label={page ? 'Open in side panel' : 'Open full page'}
           className="hidden text-muted-foreground sm:inline-flex"
           onClick={() => surface.resize(id)}
         >
@@ -711,13 +712,28 @@ function useChats(current: string, onNew: () => void) {
 
 type ChatsProps = { current: string; onOpen: (id: string) => void; onNew: () => void }
 
-function ChatRow({ chat, onRemove }: { chat: { title: string; updatedAt: string }; onRemove: () => void }) {
+function ChatRow({
+  chat,
+  work,
+  onRemove,
+}: {
+  chat: { title: string; updatedAt: string }
+  work: ChatWork | undefined
+  onRemove: () => void
+}) {
   return (
     <>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[13px]">{chat.title || 'Untitled chat'}</span>
-        <span className="text-xs text-muted-foreground">
-          {formatDistanceToNowStrict(new Date(chat.updatedAt), { addSuffix: true })}
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          {work === 'needs' ? (
+            <span className="font-medium text-primary">Needs you</span>
+          ) : (
+            <>
+              {work === 'running' && <WorkingDot />}
+              {formatDistanceToNowStrict(new Date(chat.updatedAt), { addSuffix: true })}
+            </>
+          )}
         </span>
       </span>
       <button
@@ -738,6 +754,7 @@ function ChatRow({ chat, onRemove }: { chat: { title: string; updatedAt: string 
 /** Past chats behind the History button, in the side panel and on phones. */
 function ChatHistory({ current, onOpen, onNew }: ChatsProps) {
   const { chats, remove, confirm } = useChats(current, onNew)
+  const work = useChatWork()
   return (
     <>
       {confirm}
@@ -757,7 +774,7 @@ function ChatHistory({ current, onOpen, onNew }: ChatsProps) {
                 onClick={() => onOpen(c.id)}
                 className={cn('group', c.id === current && 'bg-accent')}
               >
-                <ChatRow chat={c} onRemove={() => remove(c)} />
+                <ChatRow chat={c} work={work.get(c.id)} onRemove={() => remove(c)} />
               </DropdownMenuItem>
             ))}
           </div>
@@ -781,15 +798,33 @@ function groupOf(updatedAt: string) {
 
 /** "5m", "3h", "2d": the row's time, short enough to sit beside the title. */
 
-/** Past chats as a column beside the conversation, on the assistant page: pinned first, then by day. */
+/** The chat list's filter: every chat, or only those with a job working or something waiting on you. */
+type Show = 'all' | ChatWork
+const SHOW: { value: Show; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'running', label: 'Working' },
+  { value: 'needs', label: 'Needs you' },
+]
+const NONE_SHOWN: Record<ChatWork, string> = { running: 'Nothing working right now', needs: 'Nothing waits on you' }
+
+/**
+ * Past chats as a column beside the conversation, on the assistant page: pinned first, then by day. Each chat shows
+ * a live dot while a job it started works, and "Needs you" while something in it waits on you; the filter on top
+ * finds those.
+ */
 export function ChatList({ current, onOpen, onNew }: ChatsProps) {
   const { chats, remove, pin, confirm } = useChats(current, onNew)
+  const work = useChatWork()
+  useChatWorkFeed()
+  const [show, setShow] = useState<Show>('all')
+  const shown = show === 'all' ? chats : chats.filter((c) => work.get(c.id) === show)
   const groups = new Map<string, ListedChat[]>()
-  for (const chat of chats) {
+  for (const chat of shown) {
     const group = chat.pinned ? 'Pinned' : groupOf(chat.updatedAt)
     groups.set(group, [...(groups.get(group) ?? []), chat])
   }
   const ordered = [...groups].sort(([a], [b]) => (a === 'Pinned' ? -1 : b === 'Pinned' ? 1 : 0))
+  const count = (s: Show) => (s === 'all' ? 0 : chats.filter((c) => work.get(c.id) === s).length)
   return (
     <nav aria-label="Your chats" className="hidden w-64 shrink-0 flex-col border-e bg-sidebar sm:flex">
       <div className="flex h-12 shrink-0 items-center ps-4 pe-2 text-xs font-medium text-muted-foreground">
@@ -799,8 +834,30 @@ export function ChatList({ current, onOpen, onNew }: ChatsProps) {
         </HeaderButton>
       </div>
       {confirm}
+      {chats.length > 0 && (
+        <fieldset aria-label="Show" className="mx-2 mb-3 flex rounded-lg bg-muted p-0.5 text-xs">
+          {SHOW.map((s) => (
+            <button
+              key={s.value}
+              type="button"
+              aria-pressed={show === s.value}
+              onClick={() => setShow(s.value)}
+              className={cn(
+                'flex h-6 flex-1 items-center justify-center gap-1 rounded-md px-1.5 text-muted-foreground hover:text-foreground',
+                show === s.value && 'bg-background text-foreground shadow-xs',
+              )}
+            >
+              {s.label}
+              {count(s.value) > 0 && <span className="text-faint-foreground tabular-nums">{count(s.value)}</span>}
+            </button>
+          ))}
+        </fieldset>
+      )}
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 pb-3">
         {chats.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">No chats yet</p>}
+        {show !== 'all' && shown.length === 0 && (
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">{NONE_SHOWN[show]}</p>
+        )}
         {ordered.map(([group, list]) => (
           <section key={group} aria-label={group} className="flex flex-col gap-0.5">
             <h3 className="flex items-center gap-1.5 px-2 pb-1 text-[11px] font-medium text-muted-foreground">
@@ -811,6 +868,7 @@ export function ChatList({ current, onOpen, onNew }: ChatsProps) {
               <ChatListRow
                 key={chat.id}
                 chat={chat}
+                work={work.get(chat.id)}
                 current={chat.id === current}
                 onOpen={() => onOpen(chat.id)}
                 onPin={() => pin(chat)}
@@ -824,18 +882,31 @@ export function ChatList({ current, onOpen, onNew }: ChatsProps) {
   )
 }
 
+/** A job working in a chat: the same live dot as the menu's. */
+function WorkingDot() {
+  return (
+    <span className="relative flex size-1.5 shrink-0" title="A job is working">
+      <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60 motion-reduce:animate-none" />
+      <span className="relative size-1.5 rounded-full bg-success" />
+      <span className="sr-only">Working</span>
+    </span>
+  )
+}
+
 /**
  * One chat in the column: its title and how long ago, lifting into a card on hover (and for the open chat), with a
  * menu to pin or delete it in place of the time.
  */
 function ChatListRow({
   chat,
+  work,
   current,
   onOpen,
   onPin,
   onRemove,
 }: {
   chat: ListedChat
+  work: ChatWork | undefined
   current: boolean
   onOpen: () => void
   onPin: () => void
@@ -857,9 +928,16 @@ function ChatListRow({
       )}
     >
       <span className="min-w-0 flex-1 truncate">{chat.title || 'Untitled chat'}</span>
-      <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums group-hover/row:hidden group-has-[[data-state=open]]/row:hidden">
-        {/* Pinning counts as using it (Mastra's thread update), so a pinned chat's time says nothing. */}
-        {chat.pinned ? null : shortAgo(chat.updatedAt)}
+      <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums group-hover/row:hidden group-has-[[data-state=open]]/row:hidden">
+        {work === 'needs' ? (
+          <span className="font-medium text-primary">Needs you</span>
+        ) : (
+          <>
+            {work === 'running' && <WorkingDot />}
+            {/* Pinning counts as using it (Mastra's thread update), so a pinned chat's time says nothing. */}
+            {chat.pinned ? null : shortAgo(chat.updatedAt)}
+          </>
+        )}
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

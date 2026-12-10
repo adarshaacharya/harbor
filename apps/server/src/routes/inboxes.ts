@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { type EmailAccount, verifyEmailAccount, verifyMetaAccount } from '@harbor/channels'
 import { and, conversations, type Db, decryptSecret, desc, encryptSecret, eq, inboxes, sql } from '@harbor/db'
 import {
+  canSendFrom,
   connectEmailBody,
   connectMetaBody,
   createWidgetInboxBody,
@@ -24,27 +25,16 @@ type Stats = { chats30d: number; lastMessageAt: Date | string | null }
 /** Email passwords, access tokens and polling state stay on the server. */
 function publicConfig(row: typeof inboxes.$inferSelect): Record<string, unknown> {
   if ((META_CHANNELS as readonly string[]).includes(row.channel)) {
-    const { accessTokenEncrypted, tokenHint, businessAccountId, health } = row.config as MetaInboxConfig
+    const { tokenHint, businessAccountId, health } = row.config as MetaInboxConfig
     return {
-      connected: Boolean(accessTokenEncrypted),
       tokenHint: tokenHint ?? null,
       businessAccountId: businessAccountId ?? null,
       health: health ?? null,
     } satisfies MetaInboxPublic
   }
   if (row.channel !== 'email') return row.config
-  const { address, username, fromName, imap, smtp, lastCheckedAt, lastError, passwordEncrypted } =
-    row.config as EmailInboxConfig
-  return {
-    address,
-    username,
-    fromName,
-    imap,
-    smtp,
-    lastCheckedAt,
-    lastError,
-    connected: Boolean(passwordEncrypted),
-  } satisfies EmailInboxPublic & { connected: boolean }
+  const { address, username, fromName, imap, smtp, lastCheckedAt, lastError } = row.config as EmailInboxConfig
+  return { address, username, fromName, imap, smtp, lastCheckedAt, lastError } satisfies EmailInboxPublic
 }
 
 const toItem = (row: typeof inboxes.$inferSelect, stats?: Stats): InboxItem => ({
@@ -58,6 +48,7 @@ const toItem = (row: typeof inboxes.$inferSelect, stats?: Stats): InboxItem => (
   createdAt: row.createdAt.toISOString(),
   chats30d: stats?.chats30d ?? 0,
   lastMessageAt: stats?.lastMessageAt ? new Date(stats.lastMessageAt).toISOString() : null,
+  connected: canSendFrom(row.channel, row.config),
   problem: problemOf(row),
 })
 

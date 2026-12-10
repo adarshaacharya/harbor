@@ -210,13 +210,13 @@ export function Reports() {
       />
 
       {isError && (
-        <p className="mx-4 rounded-[10px] border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive md:mx-7">
+        <p className="mx-4 rounded-[10px] border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive md:mx-6">
           Could not load reports: {error.message}
         </p>
       )}
 
       {isPending && (
-        <div className="flex flex-col gap-4 px-4 md:px-7">
+        <div className="flex flex-col gap-4 px-4 md:px-6">
           <Skeleton className="h-24 rounded-[10px]" />
           <div className="grid gap-4 lg:grid-cols-3">
             <Skeleton className="h-80 rounded-[10px] lg:col-span-2" />
@@ -256,7 +256,7 @@ function ReportBody({ data }: { data: ReportData }) {
     <div className="flex flex-col gap-4">
       <StatStrip stats={summaryStats(data)} />
 
-      <div className="grid gap-4 px-4 md:px-7 @5xl/reports:grid-cols-3">
+      <div className="grid gap-4 px-4 md:px-6 @5xl/reports:grid-cols-3">
         <Panel
           title="Conversations"
           description="By the day the customer first wrote"

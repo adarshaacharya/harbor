@@ -2,10 +2,10 @@ import type { Ability, Playbook } from '@harbor/shared'
 import { expect, test } from '@playwright/test'
 
 /**
- * The Agents page as Manifest's agent grid: the shop assistant first, then its abilities (Library agents and skills,
- * and the owner's own) with a switch each, then the team's agents. A skill switched on is added and on at once (no
- * AI); an agent switched on runs its tests first (mocked here: it calls the AI) and stays off, saying why, when they
- * fail; one needing setup can't be switched on. Opening one shows its example chat and what it uses.
+ * Prebuilt agents and skills, like an app store: every one the library has, as a card with Add, or Remove once it's
+ * in the shop. A skill added is in the shop and on at once (no AI), and Remove (after asking) takes it out again; an
+ * agent added runs its tests first (mocked here: it calls the AI) and says why when they fail; one needing setup
+ * can't be added. Opening one shows its example chat and what it uses.
  */
 test('abilities switch on and off, an agent stays off when its tests fail, and one needing setup says so', async ({
   page,
@@ -19,55 +19,68 @@ test('abilities switch on and off, an agent stays off when its tests fail, and o
   await remove()
   await page.setViewportSize({ width: 1440, height: 900 })
   try {
-    await page.goto('/agents')
-    await expect(page.getByRole('link', { name: /Shop assistant/ })).toBeVisible()
-    const grid = page.getByRole('region', { name: 'Abilities' })
-    await expect(grid.getByText('More abilities')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Works for you' })).toBeVisible()
-    await page.screenshot({ path: test.info().outputPath('agents-page.png') })
-    // The old Library link lands here.
+    // The old Library link lands on the prebuilt agents.
     await page.goto('/agents?tab=library')
-    await expect(page.getByRole('region', { name: 'Abilities' })).toBeVisible()
+    await expect(page).toHaveURL(/view=browse/)
+    const agents = page.getByRole('region', { name: 'Prebuilt agents' })
+    await expect(agents.getByRole('button', { name: 'Returns', exact: true })).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('prebuilt-agents.png') })
 
-    // A skill: switched on, it's added and on straight away; off again, it stays in the shop, off.
-    const routine = grid.getByRole('listitem').filter({ hasText: 'Routine builder' })
-    await routine.getByRole('switch', { name: 'Routine builder on' }).click()
-    await expect(routine.getByRole('switch', { name: 'Routine builder on' })).toBeChecked()
-    await expect(routine).toContainText('chats this week')
+    // A skill: added, it's in the shop and on straight away, among your skills too.
+    await page.goto('/agents?tab=skills&view=browse')
+    const ready = page.getByRole('region', { name: 'Prebuilt skills' })
+    await ready.getByRole('button', { name: 'Add Routine builder' }).click()
+    await expect(page.getByText('Routine builder added to your skills')).toBeVisible()
+    const routine = ready.getByRole('listitem').filter({ hasText: 'Routine builder' })
+    await expect(routine).toContainText('Added')
     const added = ((await page.request.get('/api/abilities').then((r) => r.json())) as Ability[]).find(
       (a) => a.name === 'Routine builder',
     )
     expect(added).toMatchObject({ on: true, kind: 'skill' })
-    await routine.getByRole('switch', { name: 'Routine builder on' }).click()
-    await expect(routine.getByRole('switch', { name: 'Routine builder on' })).not.toBeChecked()
+    await page
+      .getByRole('navigation', { name: /^Your skills or prebuilt/ })
+      .getByRole('link', { name: /^Your skills/ })
+      .click()
+    await expect(
+      page.getByRole('region', { name: 'Your skills' }).getByRole('button', { name: 'Remove Routine builder' }),
+    ).toBeVisible()
 
-    // One needing setup can't be switched on, and says what it needs.
-    const stores = grid.getByRole('listitem').filter({ hasText: 'Store finder' })
-    await expect(stores.getByRole('switch')).toBeDisabled()
-    await expect(stores).toContainText('Needs a page with your shops’ addresses')
+    // Remove asks first, then takes it out of the shop; it can be added again.
+    await page.goto('/agents?tab=skills&view=browse')
+    await ready.getByRole('button', { name: 'Remove Routine builder' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
+    await expect(ready.getByRole('button', { name: 'Add Routine builder' })).toBeVisible()
+    const skills = (await page.request.get('/api/playbooks').then((r) => r.json())) as Playbook[]
+    expect(skills.some((s) => s.name === 'Routine builder')).toBe(false)
 
-    // An agent: its tests run first; when they fail it stays off and says why (the run is mocked).
+    // One needing setup can't be added, and says what it needs.
+    await expect(ready.getByRole('button', { name: 'Add Store finder' })).toBeDisabled()
+    await expect(ready.getByRole('listitem').filter({ hasText: 'Store finder' })).toContainText(
+      'Needs a page with your shops’ addresses',
+    )
+    await page.screenshot({ path: test.info().outputPath('prebuilt-skills.png') })
+
+    // An agent: its tests run first; when they fail it says why (the run is mocked).
+    await page.goto('/agents?view=browse')
     await page.route('**/api/abilities/library%3Areturns', (route) =>
       route.fulfill({ json: { on: false, ref: 'returns', error: 'Only 1 of 3 tests pass. Open it to fix them.' } }),
     )
-    const returns = grid
+    const returns = agents
       .getByRole('listitem')
       .filter({ has: page.getByRole('button', { name: 'Returns', exact: true }) })
-    await returns.getByRole('switch', { name: 'Returns on' }).click()
+    await returns.getByRole('button', { name: 'Add Returns' }).click()
     await expect(returns).toContainText('Only 1 of 3 tests pass. Open it to fix them.')
-    await expect(returns.getByRole('switch', { name: 'Returns on' })).not.toBeChecked()
-    await page.screenshot({ path: test.info().outputPath('abilities.png') })
+    await page.screenshot({ path: test.info().outputPath('ready-agents.png') })
 
     // Product finder links to its searches (the Discovery tab).
-    await page.keyboard.press('Escape')
-    await grid.getByRole('button', { name: 'Product finder', exact: true }).click()
+    await agents.getByRole('button', { name: 'Product finder', exact: true }).click()
     await page.getByRole('dialog', { name: 'Product finder' }).getByRole('link', { name: 'See its searches' }).click()
     await expect(page).toHaveURL(/review\?tab=search/)
     await expect(page.getByRole('navigation', { name: 'Discovery' })).toBeVisible()
-    await page.goto('/agents')
+    await page.goto('/agents?view=browse')
 
     // Opening one: its example chat with what it did, and what it uses.
-    await returns.getByRole('button', { name: 'Returns', exact: true }).click()
+    await agents.getByRole('button', { name: 'Returns', exact: true }).click()
     const sheet = page.getByRole('dialog', { name: 'Returns' })
     await expect(sheet.getByRole('region', { name: 'What it uses' })).toContainText('Changes things')
     await expect(sheet.getByRole('region', { name: 'What it does' })).toBeVisible()

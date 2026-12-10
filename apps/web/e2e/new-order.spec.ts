@@ -44,3 +44,18 @@ test('a teammate takes an order by hand', async ({ page }) => {
     await page.request.delete(`/api/products/${product.id}`)
   }
 })
+
+/**
+ * The Orders page starts one too, for a customer who called or walked in: the owner picks them by name (the first
+ * match is ready for Enter, not "New customer") and gets the same order form. Nothing is saved.
+ */
+test('an order can be started from the Orders page', async ({ page }) => {
+  await page.goto('/orders')
+  await page.getByRole('button', { name: 'New order' }).click()
+  await page.getByPlaceholder('Who is the order for? Name or phone').fill('Priya Rai')
+  await expect(page.getByRole('option', { name: /Priya Rai/ }).first()).toHaveAttribute('aria-selected', 'true')
+  await page.screenshot({ path: test.info().outputPath('pick-customer.png') })
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'New order for Priya Rai' })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('order-form.png') })
+})

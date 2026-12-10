@@ -1,4 +1,4 @@
-import { formatMoney, type OrderEvent, type OrderView } from '@harbor/shared'
+import { type CodCheck, formatMoney, type OrderEvent, type OrderView } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { format, isToday } from 'date-fns'
@@ -146,7 +146,7 @@ function CodChecks({ order }: { order: OrderView }) {
       <span className="flex flex-col gap-0.5">
         {care.map((c) => (
           <span key={c.text} className="text-warning-foreground">
-            {c.text}
+            <CheckText check={c} contactId={order.contact.id} />
           </span>
         ))}
         {trust.map((c) => (
@@ -156,6 +156,22 @@ function CodChecks({ order }: { order: OrderView }) {
         ))}
       </span>
     </>
+  )
+}
+
+/** A check about the buyer's other orders opens them: the one order, or the customer with all of theirs. */
+function CheckText({ check, contactId }: { check: CodCheck; contactId: string }) {
+  const [only, ...more] = check.orders ?? []
+  if (only === undefined) return check.text
+  const link = 'underline-offset-2 hover:underline'
+  return more.length ? (
+    <Link to="/customers" search={{ segment: 'all', customer: contactId }} className={link}>
+      {check.text}
+    </Link>
+  ) : (
+    <Link to="/orders" search={{ status: 'all', order: only }} className={link}>
+      {check.text}
+    </Link>
   )
 }
 
@@ -216,7 +232,14 @@ export function OrderDetail({
               <ReceiptText />
             </Button>
           )}
-          <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label="Close order" className="-me-1.5">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            onClick={onClose}
+            aria-label="Close panel"
+            title="Close panel"
+            className="-me-1.5"
+          >
             <X />
           </Button>
         </div>
@@ -298,7 +321,13 @@ export function OrderDetail({
           <div className="flex items-center gap-2.5">
             <ContactAvatar name={name} channel={order.channel ?? undefined} />
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate font-medium text-foreground">{name}</span>
+              <Link
+                to="/customers"
+                search={{ segment: 'all', customer: order.contact.id }}
+                className="truncate font-medium text-foreground hover:underline"
+              >
+                {name}
+              </Link>
               <span className="text-muted-foreground">{order.phone ?? order.contact.phone ?? 'No phone number'}</span>
             </div>
             {order.conversationId && (

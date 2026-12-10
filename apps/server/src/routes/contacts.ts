@@ -70,6 +70,9 @@ const labelsOf = sql<string[]>`array(select l from unnest("contacts"."labels") l
 const ordersOf = sql<number>`(select count(*)::int from orders o where o.contact_id = "contacts"."id" and o.status <> 'cancelled')`
 const spentOf = sql<number>`(select coalesce(sum(o.total), 0)::float from orders o
   where o.contact_id = "contacts"."id" and o.status <> 'cancelled')`
+const spentByCurrencyOf = sql<Record<string, number>>`(select coalesce(jsonb_object_agg(x.currency, x.spent), '{}')
+  from (select o.currency, sum(o.total)::float as spent from orders o
+    where o.contact_id = "contacts"."id" and o.status <> 'cancelled' group by o.currency) x)`
 const lastConversationOf = sql<string | null>`(select cv.id from conversations cv where cv.contact_id = "contacts"."id"
   order by cv.last_message_at desc nulls last limit 1)`
 const lastMessageOf = sql<Date | null>`(select max(cv.last_message_at) from conversations cv where cv.contact_id = "contacts"."id")`
@@ -153,6 +156,7 @@ export function contactRoutes({ db }: { db: Db }) {
         labels: labelsOf,
         orders: ordersOf,
         spent: spentOf,
+        spentByCurrency: spentByCurrencyOf,
         lastMessageAt: lastMessageOf,
         lastConversationId: lastConversationOf,
         insight: {
@@ -184,7 +188,7 @@ export function contactRoutes({ db }: { db: Db }) {
       })
       .from(contacts)
     const [groups] = (
-      await db.execute<ContactList['stats']['groups'] & { vipSpent: number; atRiskValue: number }>(sql`
+      await db.execute<ContactList['stats']['groups']>(sql`
         select
           (count(*) filter (where ci.vip))::int as vip,
           (count(*) filter (where ci.stage = 'regular'))::int as regular,
@@ -192,11 +196,17 @@ export function contactRoutes({ db }: { db: Db }) {
           (count(*) filter (where ci.stage = 'one_time'))::int as one_time,
           (count(*) filter (where ci.stage = 'at_risk'))::int as at_risk,
           (count(*) filter (where ci.stage = 'lapsed'))::int as lapsed,
-          (count(*) filter (where ${dueSoon}))::int as due_soon,
-          coalesce(sum(ci.total_spent) filter (where ci.vip), 0)::float as "vipSpent",
-          coalesce(sum(ci.average_order) filter (where ci.stage = 'at_risk'), 0)::float as "atRiskValue"
+          (count(*) filter (where ${dueSoon}))::int as due_soon
         from customer_insights ci`)
     ).rows
+    // Money is added up per currency, never across.
+    const { rows: values } = await db.execute<{ currency: string; vip: number; atRisk: number }>(sql`
+      select ci.currency,
+        coalesce(sum(ci.total_spent) filter (where ci.vip), 0)::float as vip,
+        coalesce(sum(ci.average_order) filter (where ci.stage = 'at_risk'), 0)::float as "atRisk"
+      from customer_insights ci where ci.vip or ci.stage = 'at_risk' group by ci.currency`)
+    const perCurrency = (key: 'vip' | 'atRisk') =>
+      Object.fromEntries(values.filter((v) => v[key] !== 0).map((v) => [v.currency, v[key]]))
 
     const items: ContactListItem[] = rows.map((r) => ({
       id: r.contact.id,
@@ -207,6 +217,7 @@ export function contactRoutes({ db }: { db: Db }) {
       labels: r.labels,
       orders: r.orders,
       spent: r.spent,
+      spentByCurrency: r.spentByCurrency,
       lastMessageAt: r.lastMessageAt ? new Date(r.lastMessageAt).toISOString() : null,
       lastConversationId: r.lastConversationId,
       optedOut: r.contact.optedOutAt !== null,
@@ -237,8 +248,8 @@ export function contactRoutes({ db }: { db: Db }) {
           lapsed: groups?.lapsed ?? 0,
           due_soon: groups?.due_soon ?? 0,
         },
-        vipSpent: groups?.vipSpent ?? 0,
-        atRiskValue: groups?.atRiskValue ?? 0,
+        vipSpent: perCurrency('vip'),
+        atRiskValue: perCurrency('atRisk'),
       },
     } satisfies ContactList)
   })

@@ -23,12 +23,10 @@ test('the owner tries Compare products on two products, then a teammate sends it
   const [first, second] = two
   if (!first || !second) return
 
-  await page.goto('/agents?tab=skills')
+  await page.goto('/agents?tab=artifacts&view=browse')
   await page
-    .getByRole('region', { name: 'Ready to add' })
-    .locator('div')
-    .filter({ hasText: /^Compare products/ })
-    .getByRole('button', { name: 'Add' })
+    .getByRole('list', { name: 'Prebuilt artifacts' })
+    .getByRole('button', { name: 'Add Compare products' })
     .click()
   await expect(page).toHaveURL(/\/agents\/artifacts\//)
   const id = page.url().split('/').pop() ?? ''

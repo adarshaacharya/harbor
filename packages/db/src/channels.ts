@@ -1,4 +1,4 @@
-import type { MetaChannel, MetaInboxConfig } from '@harbor/shared'
+import { canSendFrom, type MetaChannel, type MetaInboxConfig } from '@harbor/shared'
 import { and, eq } from 'drizzle-orm'
 import type { Db } from './index.ts'
 import { inboxes } from './schema.ts'
@@ -16,7 +16,7 @@ export async function metaCredentials(db: Db, channel: MetaChannel, accountId?: 
     .select({ accountId: inboxes.externalAccountId, config: inboxes.config })
     .from(inboxes)
     .where(and(eq(inboxes.channel, channel), accountId ? eq(inboxes.externalAccountId, accountId) : undefined))
-  const saved = rows.find((r) => (r.config as MetaInboxConfig).accessTokenEncrypted)
+  const saved = rows.find((r) => canSendFrom(channel, r.config))
   if (saved) {
     const config = saved.config as MetaInboxConfig
     return {

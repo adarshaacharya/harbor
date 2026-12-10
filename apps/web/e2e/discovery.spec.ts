@@ -70,7 +70,7 @@ test('Discovery shows each product search step by step, the picking rules and wh
   await expect(page.getByText('91%')).toBeVisible()
   const funnel = page.getByLabel('Funnel')
   await expect(funnel).toContainText('412')
-  await expect(funnel).toContainText('Fit every must-have')
+  await expect(funnel).toContainText('Fit all they need')
   await expect(page.getByText('Maroon silk with gold zari: made for weddings')).toBeVisible()
   await expect(page.getByText('Ordered NPR 5,400 · order #1042')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('searches.png') })
@@ -79,8 +79,8 @@ test('Discovery shows each product search step by step, the picking rules and wh
   await expect(page.getByText('none in 6; 9 in other options').first()).toBeVisible()
   await expect(page.getByText('Nothing fit, so nothing was shown.')).toBeVisible()
 
-  // Picking rules: written here, kept as a skill the Sales agent follows.
-  await page.getByRole('button', { name: 'Picking rules' }).click()
+  // How it picks: rules written here, kept as a skill the Sales agent follows.
+  await page.getByRole('button', { name: 'How it picks' }).click()
   await page.getByRole('button', { name: 'Add a rule' }).click()
   await page.getByLabel('Rule 1', { exact: true }).fill('Show new arrivals first when they fit.')
   await page.getByRole('button', { name: 'Save' }).click()

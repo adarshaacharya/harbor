@@ -21,7 +21,7 @@ export function useAgentFile() {
       <CheckAgentFile read={file.read} onClose={file.close} />
     </>
   )
-  return { button: file.button, drop: file.drop, element }
+  return { button: file.button, drop: file.drop, choose: file.choose, element }
 }
 
 const lines = (items: string[], numbered = false) =>

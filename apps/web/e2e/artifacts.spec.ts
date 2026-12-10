@@ -13,9 +13,9 @@ test('a ready artifact is added, tried on a real order, edited as JSON and appro
   for (const a of list.artifacts.filter((a) => a.key === 'returns_and_exchanges'))
     await page.request.delete(`/api/artifacts/${a.id}`)
 
-  await page.goto('/agents?tab=skills')
-  const ready = page.getByRole('region', { name: 'Ready to add' })
-  await ready.getByRole('button', { name: 'Add' }).first().click()
+  await page.goto('/agents?tab=artifacts&view=browse')
+  const ready = page.getByRole('list', { name: 'Prebuilt artifacts' })
+  await ready.getByRole('button', { name: /^Add / }).first().click()
   await expect(page).toHaveURL(/\/agents\/artifacts\//)
   const id = page.url().split('/').pop() ?? ''
   try {
@@ -102,8 +102,10 @@ test('a ready artifact is added, tried on a real order, edited as JSON and appro
     // Approve: the waiting version becomes v1 and it's on.
     await page.getByRole('button', { name: 'Approve and turn on' }).click()
     await expect(page.getByText('v1 is on')).toBeVisible()
-    await page.goto('/agents?tab=skills')
-    await expect(page.getByRole('row', { name: /Return or exchange/ })).toContainText('On · v1')
+    await page.goto('/agents?tab=artifacts')
+    await expect(
+      page.getByRole('list', { name: 'Your artifacts' }).getByRole('link', { name: /Return or exchange/ }),
+    ).toContainText('On · v1')
     await page.screenshot({ path: test.info().outputPath('artifacts-tab.png') })
   } finally {
     await page.request.delete(`/api/artifacts/${id}`)
@@ -115,15 +117,11 @@ test('the ready "Track an order" shows where an order is, on a real order', asyn
   const list = (await page.request.get('/api/artifacts').then((r) => r.json())) as { artifacts: ArtifactItem[] }
   for (const a of list.artifacts.filter((a) => a.key === 'track_order'))
     await page.request.delete(`/api/artifacts/${a.id}`)
-  await page.goto('/agents?tab=skills')
-  const ready = page.getByRole('region', { name: 'Ready to add' })
+  await page.goto('/agents?tab=artifacts&view=browse')
+  const ready = page.getByRole('list', { name: 'Prebuilt artifacts' })
   await expect(ready.getByText('Cancel an order', { exact: true })).toBeVisible()
   await expect(ready.getByText('Size guide', { exact: true })).toBeVisible()
-  await ready
-    .locator('div')
-    .filter({ hasText: /^Track an order/ })
-    .getByRole('button', { name: 'Add' })
-    .click()
+  await ready.getByRole('button', { name: 'Add Track an order' }).click()
   await expect(page).toHaveURL(/\/agents\/artifacts\//)
   const id = page.url().split('/').pop() ?? ''
   try {

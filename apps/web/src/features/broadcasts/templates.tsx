@@ -1,6 +1,13 @@
-import { type CreateTemplateBody, createTemplateBody, type MessageTemplate, templateVariables } from '@harbor/shared'
+import {
+  type CreateTemplateBody,
+  createTemplateBody,
+  type MessageTemplate,
+  templateVariables,
+  whatsAppStep,
+} from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { ChevronRight, FileText, MoreHorizontal, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -27,7 +34,7 @@ import { ContentSection } from '@/features/settings/components/content-section'
 import { templateLabel } from '@/features/templates/names'
 import { TemplatePreview, templateStatus } from '@/features/templates/template-preview'
 import { useAbility } from '@/hooks/use-ability'
-import { createTemplate, deleteTemplate, syncTemplates, templatesQuery } from '@/lib/api'
+import { createTemplate, deleteTemplate, inboxesQuery, syncTemplates, templatesQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const ROW =
@@ -38,6 +45,10 @@ export function TemplatesTab() {
   const queryClient = useQueryClient()
   const canManage = useAbility().can('manage', 'Template')
   const { data, isPending } = useQuery(templatesQuery)
+  // The same rule as Settings › Channels and Broadcasts: a WhatsApp inbox with sample chats isn't connected.
+  const { data: inboxes } = useQuery(inboxesQuery)
+  const step = inboxes ? whatsAppStep(inboxes) : null
+  const ready = step === 'ready'
   const [creating, setCreating] = useState(false)
   const sync = useMutation({
     mutationFn: syncTemplates,
@@ -55,11 +66,11 @@ export function TemplatesTab() {
       action={
         canManage && (
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => sync.mutate()} disabled={sync.isPending || !data?.connected}>
+            <Button variant="outline" onClick={() => sync.mutate()} disabled={sync.isPending || !ready}>
               {sync.isPending ? <Spinner data-icon="inline-start" /> : <RefreshCw data-icon="inline-start" />}
               Sync
             </Button>
-            <Button onClick={() => setCreating(true)} disabled={!data?.connected}>
+            <Button onClick={() => setCreating(true)} disabled={!ready}>
               <Plus data-icon="inline-start" />
               New template
             </Button>
@@ -67,17 +78,22 @@ export function TemplatesTab() {
         )
       }
     >
-      {data && !data.connected && (
+      {step && step !== 'ready' && (
         <div className="rounded-xl border border-dashed px-4 py-3.5 text-muted-foreground">
-          <p className="font-medium text-foreground">WhatsApp is not connected yet</p>
+          <p className="font-medium text-foreground">
+            {step === 'connect' ? 'WhatsApp isn’t connected yet' : 'Add your WhatsApp Business Account ID'}
+          </p>
           <p className="mt-0.5">
-            Add your WhatsApp number’s access token and business account ID in Settings → Channels, then press Sync.
-            Templates you already made in WhatsApp Manager will show up here.
+            {step === 'connect' ? 'Replies and templates can’t be sent until it is. Connect it in ' : 'Add it in '}
+            <Link to="/settings/channels" className="text-foreground underline underline-offset-2">
+              Settings → Channels
+            </Link>
+            , then press Sync to bring in templates you made in WhatsApp Manager.
           </p>
         </div>
       )}
       {isPending && <Skeleton className="h-40 w-full" />}
-      {data && items.length === 0 && (
+      {data && ready && items.length === 0 && (
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">

@@ -4,6 +4,7 @@ import {
   type BroadcastItem,
   type CustomerFieldItem,
   formatMoney,
+  whatsAppStep,
 } from '@harbor/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
@@ -54,9 +55,10 @@ export function Broadcasts() {
   const { data: templates } = useQuery(templatesQuery)
   const { data: shop } = useQuery(workspaceQuery)
   const [creating, setCreating] = useState(false)
-  const whatsapp = inboxes.filter((i) => i.channel === 'whatsapp')
+  // The same rule as Settings › Channels and Templates, so each empty state points to the step that works next.
+  const step = whatsAppStep(inboxes)
   const approved = (templates?.items ?? []).filter((t) => t.status === 'APPROVED')
-  const ready = whatsapp.length > 0 && approved.length > 0
+  const ready = step === 'ready' && approved.length > 0
   const canCreate = ability.can('create', 'Broadcast')
 
   const done = items.filter((b) => b.status !== 'scheduled')
@@ -98,7 +100,7 @@ export function Broadcasts() {
           )
         }
       />
-      <nav aria-label="Broadcasts" className="mb-4 flex shrink-0 gap-5 border-b px-4 md:px-7">
+      <nav aria-label="Broadcasts" className="mb-4 flex shrink-0 gap-5 border-b px-4 md:px-6">
         {(
           [
             ['broadcasts', 'Broadcasts', undefined],
@@ -123,41 +125,45 @@ export function Broadcasts() {
         ))}
       </nav>
       {tab === 'templates' ? (
-        <div className="px-4 pb-10 md:px-7">
+        <div className="px-4 pb-10 md:px-6">
           <TemplatesTab />
         </div>
       ) : (
         <>
-          {isPending && <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-7" />}
+          {isPending && <Skeleton className="mx-4 mt-3 h-24 shrink-0 rounded-[10px] md:mx-6" />}
           {items.length > 0 && <StatStrip stats={stats} />}
 
           {!isPending && items.length === 0 && (
-            <div className="mx-4 my-1 flex flex-col items-center gap-4 rounded-[14px] border border-dashed px-6 pt-14 pb-12 text-center md:mx-7">
+            <div className="mx-4 my-1 flex flex-col items-center gap-4 rounded-[14px] border border-dashed px-6 pt-14 pb-12 text-center md:mx-6">
               <span className="flex size-12 items-center justify-center rounded-xl bg-muted">
                 <Megaphone className="size-6" />
               </span>
               <div className="flex max-w-110 flex-col gap-1.5">
                 <span className="text-base font-semibold text-foreground">
-                  {whatsapp.length === 0
+                  {step === 'connect'
                     ? 'Connect WhatsApp to send broadcasts'
-                    : approved.length === 0
-                      ? 'Get a template approved first'
-                      : 'Send your first broadcast'}
+                    : step === 'business-account'
+                      ? 'Add your WhatsApp Business Account ID'
+                      : approved.length === 0
+                        ? 'Get a template approved first'
+                        : 'Send your first broadcast'}
                 </span>
                 <span className="text-pretty text-muted-foreground">
-                  {whatsapp.length === 0
+                  {step === 'connect'
                     ? 'Broadcasts go out from your WhatsApp Business number.'
-                    : approved.length === 0
-                      ? 'WhatsApp only sends approved templates in broadcasts. Review usually takes minutes.'
-                      : 'Tell buyers about new arrivals, remind leads about what they asked for, or announce a festival sale.'}
+                    : step === 'business-account'
+                      ? 'Broadcasts send WhatsApp templates, and those live in your Business Account.'
+                      : approved.length === 0
+                        ? 'WhatsApp only sends approved templates in broadcasts. Review usually takes minutes.'
+                        : 'Tell buyers about new arrivals, remind leads about what they asked for, or announce a festival sale.'}
                 </span>
               </div>
-              {whatsapp.length === 0 && (
+              {step !== 'ready' && (
                 <Button asChild>
-                  <Link to="/settings/channels">Connect WhatsApp</Link>
+                  <Link to="/settings/channels">{step === 'connect' ? 'Connect WhatsApp' : 'Open Channels'}</Link>
                 </Button>
               )}
-              {whatsapp.length > 0 && approved.length === 0 && (
+              {step === 'ready' && approved.length === 0 && (
                 <Button asChild variant="outline">
                   <Link to="/broadcasts" search={{ tab: 'templates' }}>
                     Make a template

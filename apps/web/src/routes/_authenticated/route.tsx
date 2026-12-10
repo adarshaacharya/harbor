@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 import { AuthenticatedLayout } from '@/components/layout/authenticated-layout'
 import { onboardingQuery, shopsQuery } from '@/lib/api'
-import { authClient, fetchNeedsSetup } from '@/lib/auth-client'
+import { currentSession, fetchNeedsSetup } from '@/lib/auth-client'
 import { setShopId } from '@/lib/shop'
 
 export const Route = createFileRoute('/_authenticated')({
@@ -12,7 +12,7 @@ export const Route = createFileRoute('/_authenticated')({
     askAgent: z.string().max(60).optional().catch(undefined),
   }),
   beforeLoad: async ({ location, context }) => {
-    const { data } = await authClient.getSession()
+    const data = await currentSession()
     if (!data) {
       if (await fetchNeedsSetup()) throw redirect({ to: '/onboarding' })
       throw redirect({ to: '/sign-in', search: { redirect: location.href } })

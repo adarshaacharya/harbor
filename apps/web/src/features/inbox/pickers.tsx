@@ -132,16 +132,22 @@ export function HandledByPicker({
   )
 }
 
-/** An AI agent's avatar: its initial on coral, beside teammates' photos. */
-export function AgentAvatar({ name, className }: { name: string; className?: string }) {
+/** An AI agent's avatar: its initial on coral, beside teammates' photos. `working` adds a live dot while it writes. */
+export function AgentAvatar({ name, working, className }: { name: string; working?: boolean; className?: string }) {
   return (
     <span
       className={cn(
-        'flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/12 text-[10px] font-semibold text-primary',
+        'relative flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/12 text-[10px] font-semibold text-primary',
         className,
       )}
     >
       {name.trim().charAt(0).toUpperCase() || 'A'}
+      {working && (
+        <span className="absolute -end-0.5 -top-0.5 flex size-2">
+          <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60 motion-reduce:animate-none" />
+          <span className="relative size-2 rounded-full bg-success ring-2 ring-background" />
+        </span>
+      )}
     </span>
   )
 }

@@ -72,7 +72,7 @@ test('the website shows Yes / No under "Was this helpful?", and the owner can tu
   const before = (await page.request.get('/api/reports/ai/ask-rating').then((r) => r.json())) as { ask: boolean }
   try {
     await page.request.put('/api/reports/ai/ask-rating', { data: { ask: true } })
-    await page.goto('/reports?view=ai')
+    await page.goto('/agents/sales')
     const toggle = page.getByRole('switch', { name: 'Ask Was this helpful' })
     await expect(toggle).toBeChecked()
     await toggle.click()

@@ -76,7 +76,14 @@ export function useFileImport<R>(readFile: (file: File) => Promise<R>, what: 'sk
       )}
     </div>
   )
-  return { button, picker, drop, read: read.data ?? null, close: () => read.reset() }
+  return {
+    button,
+    picker,
+    drop,
+    choose: () => input.current?.click(),
+    read: read.data ?? null,
+    close: () => read.reset(),
+  }
 }
 
 /**
@@ -92,7 +99,7 @@ export function useSkillFile() {
       <CheckSkillFile read={file.read} onClose={file.close} />
     </>
   )
-  return { button: file.button, drop }
+  return { button: file.button, drop, choose: file.choose }
 }
 
 /** Text with the flagged words marked, so the owner sees where each one is. */

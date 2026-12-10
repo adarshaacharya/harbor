@@ -25,7 +25,7 @@ import { FieldGroup } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
-import { createSupplier, deleteSupplier, suppliersQuery, updateProduct, updateSupplier } from '@/lib/api'
+import { createSupplier, deleteSupplier, suppliersQuery, updateSupplier } from '@/lib/api'
 import { PurchaseOrders } from './purchase-orders'
 
 // The server's rules; the form types numbers as text.
@@ -241,23 +241,14 @@ function SupplierForm({ supplier, onDone }: { supplier: SupplierItem | null; onD
 const NONE = '__none'
 
 /** Who the shop buys a product from, picked on its page; only people who can change products see it. */
-export function ProductSupplier({ productId, supplierId }: { productId: string; supplierId: string | null }) {
-  const queryClient = useQueryClient()
+export function ProductSupplier({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
   const canEdit = useAbility().can('update', 'Product')
   const { data: suppliers = [] } = useQuery({ ...suppliersQuery, enabled: canEdit })
-  const save = useMutation({
-    mutationFn: (next: string | null) => updateProduct(productId, { supplierId: next }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['products'] })
-      void queryClient.invalidateQueries({ queryKey: suppliersQuery.queryKey })
-    },
-    onError: (err) => toast.error(err.message),
-  })
   if (!canEdit) return null
   return (
     <section className="flex items-center gap-3">
       <span className="font-medium text-foreground">Supplier</span>
-      <Select value={supplierId ?? NONE} onValueChange={(v) => save.mutate(v === NONE ? null : v)}>
+      <Select value={value ?? NONE} onValueChange={(v) => onChange(v === NONE ? null : v)}>
         <SelectTrigger aria-label="Supplier" size="sm" className="w-56">
           <SelectValue />
         </SelectTrigger>

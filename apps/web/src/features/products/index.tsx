@@ -65,7 +65,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { openAssistant } from '@/features/assistant/open'
-import { sheetStatus, sourceWord } from '@/features/settings/connectors/sheet-page'
+import { sourceWord, syncStatus } from '@/features/settings/connectors/sheet-page'
 import { useAbility } from '@/hooks/use-ability'
 import { useDataTable } from '@/hooks/use-data-table'
 import { useDebouncedCallback } from '@/hooks/use-debounced-callback'
@@ -115,16 +115,19 @@ function priceRange(p: ProductItem) {
   return min === max ? formatMoney(min, p.currency) : `${formatMoney(min, p.currency)} – ${max.toLocaleString('en')}`
 }
 
+/** Low and out count products, as their tabs list them; the variants behind them are in the hints and the bar. */
 function productStats(sum: ProductsSummary, setFilter: (f: StockFilter) => void): Stat[] {
-  const { units, variants, hidden } = sum
+  const { units, variants } = sum
+  const hidden = sum.products - sum.forSale
   const low = sum.lowVariants
   const out = sum.outVariants
   const ok = variants - low - out
+  const variantsWord = (n: number) => `${n} ${n === 1 ? 'variant' : 'variants'}`
   return [
     {
-      label: 'Products',
-      value: sum.products,
-      hint: `${variants} variants the AI can sell${hidden ? ` · ${hidden} hidden` : ''}`,
+      label: 'For sale',
+      value: sum.forSale,
+      hint: hidden ? `${hidden} hidden from the AI` : 'The AI can sell them all',
     },
     {
       label: 'Units in stock',
@@ -148,15 +151,15 @@ function productStats(sum: ProductsSummary, setFilter: (f: StockFilter) => void)
     },
     {
       label: 'Low stock',
-      value: low,
-      hint: low ? `Variants with ${LOW_STOCK} or fewer left` : 'Nothing running low',
+      value: sum.lowProducts,
+      hint: low ? `${variantsWord(low)} with ${LOW_STOCK} or fewer left` : 'Nothing running low',
       tone: low ? 'warning' : 'default',
       onClick: () => setFilter('low'),
     },
     {
       label: 'Out of stock',
-      value: out,
-      hint: out ? 'The AI offers other sizes and colours' : 'Everything available',
+      value: sum.outProducts,
+      hint: out ? `${variantsWord(out)} sold out` : 'Everything available',
       tone: out ? 'danger' : 'default',
       onClick: () => setFilter('out'),
     },
@@ -234,7 +237,7 @@ export function Products() {
         title="Products"
         description={
           sheet
-            ? `From your ${sheet.kind === 'woocommerce' ? 'WooCommerce store' : sheet.kind === 'shopify' ? 'Shopify store' : 'Google Sheet'} · ${sheetStatus(sheet)}. Change products there.`
+            ? `From your ${sheet.kind === 'woocommerce' ? 'WooCommerce store' : sheet.kind === 'shopify' ? 'Shopify store' : 'Google Sheet'} · ${syncStatus(sheet)}. Change products there.`
             : 'The catalogue the AI quotes from. It only offers prices and stock you keep here.'
         }
         actions={
@@ -299,7 +302,7 @@ export function Products() {
       <Stocktake open={counting} onClose={() => setCounting(false)} />
       <FillDetails open={filling} onClose={() => setFilling(false)} />
 
-      {!summary && <Skeleton className="mx-4 h-24 rounded-[10px] md:mx-6" />}
+      {!summary && <Skeleton className="mx-4 mt-3 h-24 shrink-0 rounded-[10px] md:mx-6" />}
       {summary && total > 0 && <StatStrip stats={productStats(summary, pickFilter)} />}
       <PriceIdeas />
 
@@ -639,7 +642,7 @@ function SheetActions({ sheet }: { sheet: CatalogSourceItem }) {
   return (
     <span className="flex items-center gap-2">
       <span className="text-xs text-muted-foreground max-lg:hidden">
-        From your {sourceWord(sheet)} · {sheetStatus(sheet)}
+        From your {sourceWord(sheet)} · {syncStatus(sheet)}
       </span>
       {canSync && (
         <Button

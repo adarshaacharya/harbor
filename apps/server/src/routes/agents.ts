@@ -25,6 +25,7 @@ import {
   agentSpend,
   aiMonthStatus,
   aiSettings,
+  catalogueCounts,
   clearAiSettingsCache,
   contacts,
   createAgent,
@@ -500,11 +501,9 @@ export function agentRoutes({ db }: { db: Db }) {
   // topic with whether the AI handled it: it noted it didn't know (a gap) in one of its chats, or handed over a
   // third or more of them.
   app.get('/knows', can('read', 'Workspace'), async (c) => {
-    const [counts, topics] = await Promise.all([
+    const [catalogue, counts, topics] = await Promise.all([
+      catalogueCounts(db),
       db.execute<{
-        products: number
-        for_sale: number
-        with_details: number
         pages: number
         skills: number
         skills_on: number
@@ -512,9 +511,6 @@ export function agentRoutes({ db }: { db: Db }) {
         private_fields: number
         remembered: number
       }>(sql`select
-        (select count(*)::int from products) as products,
-        (select count(*)::int from products where active) as for_sale,
-        (select count(*)::int from products where active and details <> '{}'::jsonb) as with_details,
         (select count(*)::int from knowledge_sources) as pages,
         (select count(*)::int from playbooks) as skills,
         (select count(*)::int from playbooks where enabled and (ends_at is null or ends_at > now())) as skills_on,
@@ -548,7 +544,7 @@ export function agentRoutes({ db }: { db: Db }) {
     if (!n) return c.json({ error: 'No counts' }, 500)
     const all = topics.rows.reduce((sum, t) => sum + t.chats, 0)
     return c.json({
-      products: { total: n.products, forSale: n.for_sale, withDetails: n.with_details },
+      products: { total: catalogue.products, forSale: catalogue.forSale, withDetails: catalogue.withDetails },
       pages: n.pages,
       skills: { total: n.skills, on: n.skills_on },
       fields: { total: n.fields, private: n.private_fields },

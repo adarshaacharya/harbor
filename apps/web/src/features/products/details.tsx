@@ -18,11 +18,12 @@ import { Spinner } from '@/components/ui/spinner'
 import { useAbility } from '@/hooks/use-ability'
 import { productDetailsNextQuery, suggestProductDetails, updateProduct } from '@/lib/api'
 
-type Row = { name: string; value: string; from?: 'text' | 'photo' }
+export type DetailRow = { name: string; value: string; from?: 'text' | 'photo' }
+type Row = DetailRow
 
-const rowsOf = (details: Record<string, string>): Row[] =>
+export const detailRowsOf = (details: Record<string, string>): Row[] =>
   Object.entries(details).map(([name, value]) => ({ name, value }))
-const detailsOf = (rows: Row[]) =>
+export const detailsOf = (rows: Row[]) =>
   Object.fromEntries(rows.filter((r) => r.name.trim() && r.value.trim()).map((r) => [r.name.trim(), r.value.trim()]))
 
 /** Name → value rows to check and edit, each saying where an AI suggestion came from. */
@@ -58,7 +59,9 @@ function DetailRows({
             onChange={(e) => set(i, { value: e.target.value })}
             className="h-8"
           />
-          <span className="w-[4.25rem] text-[11px] whitespace-nowrap text-faint-foreground">{r.from ? `from ${r.from}` : ''}</span>
+          <span className="w-[4.25rem] text-[11px] whitespace-nowrap text-faint-foreground">
+            {r.from ? `from ${r.from}` : ''}
+          </span>
           <Button
             type="button"
             size="icon-sm"
@@ -89,28 +92,25 @@ function DetailRows({
 
 /**
  * A product's details (fabric, fit, care): what search and the AI use to answer "is it cotton?". The team writes
- * them, or the AI suggests them from the product's words and photo for the team to check.
+ * them, or the AI suggests them from the product's words and photo for the team to check; the page's Save keeps them.
  */
-export function ProductDetails({ product }: { product: ProductItem }) {
-  const queryClient = useQueryClient()
+export function ProductDetails({
+  productId,
+  rows,
+  onChange,
+}: {
+  productId: string
+  rows: DetailRow[]
+  onChange: (rows: DetailRow[]) => void
+}) {
   const canEdit = useAbility().can('update', 'Product')
-  const [rows, setRows] = useState<Row[]>(rowsOf(product.details))
-  const changed = JSON.stringify(detailsOf(rows)) !== JSON.stringify(product.details)
   const fill = useMutation({
-    mutationFn: () => suggestProductDetails(product.id),
+    mutationFn: () => suggestProductDetails(productId),
     onSuccess: (s) => {
       const have = new Set(rows.map((r) => r.name.toLowerCase()))
       const added = s.details.filter((d) => !have.has(d.name.toLowerCase()))
       if (!added.length) toast('Nothing more in its words or photo')
-      setRows([...rows, ...added].slice(0, MAX_PRODUCT_DETAILS))
-    },
-    onError: (err) => toast.error(err.message),
-  })
-  const save = useMutation({
-    mutationFn: () => updateProduct(product.id, { details: detailsOf(rows) }),
-    onSuccess: () => {
-      toast.success('Details saved')
-      void queryClient.invalidateQueries({ queryKey: ['products'] })
+      onChange([...rows, ...added].slice(0, MAX_PRODUCT_DETAILS))
     },
     onError: (err) => toast.error(err.message),
   })
@@ -120,18 +120,13 @@ export function ProductDetails({ product }: { product: ProductItem }) {
       <div className="flex items-center gap-2">
         <span className="flex-1 font-medium text-foreground">Details</span>
         {canEdit && (
-          <Button size="sm" variant="ghost" disabled={fill.isPending} onClick={() => fill.mutate()}>
+          <Button type="button" size="sm" variant="ghost" disabled={fill.isPending} onClick={() => fill.mutate()}>
             {fill.isPending ? <Spinner data-icon="inline-start" /> : <Lightbulb data-icon="inline-start" />}
             Fill in with AI
           </Button>
         )}
       </div>
-      <DetailRows rows={rows} onChange={setRows} disabled={!canEdit} />
-      {canEdit && (
-        <Button size="sm" className="self-start" disabled={!changed || save.isPending} onClick={() => save.mutate()}>
-          Save details
-        </Button>
-      )}
+      <DetailRows rows={rows} onChange={onChange} disabled={!canEdit} />
     </section>
   )
 }

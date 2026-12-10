@@ -42,7 +42,7 @@ export function TargetsView({ selected }: { selected?: string }) {
     <div className="flex flex-col">
       {isPending && <Skeleton className="m-6 h-40 rounded-xl" />}
       {targets?.length === 0 && (
-        <Empty className="mx-4 border md:mx-7">
+        <Empty className="mx-4 border md:mx-6">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Target />
@@ -59,7 +59,7 @@ export function TargetsView({ selected }: { selected?: string }) {
         </Empty>
       )}
       {targets && targets.length > 0 && open && (
-        <div className="flex flex-col gap-6 px-4 md:flex-row md:px-7">
+        <div className="flex flex-col gap-6 px-4 md:flex-row md:px-6">
           <div className="flex flex-col gap-2 md:w-72 md:shrink-0">
             <ul aria-label="Targets" className="flex flex-col gap-1">
               {targets.map((t) => (
