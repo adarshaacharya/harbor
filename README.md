@@ -58,10 +58,6 @@ pnpm dev         # everything below except docs and Studio
 
 More in [run locally](apps/docs/src/content/docs/developers/run-locally.md).
 
-## Built with
-
-TypeScript, React, Hono, PostgreSQL, Drizzle and [Mastra](https://mastra.ai).
-
 ## Documentation
 
 - [Quick start](apps/docs/src/content/docs/start/quick-start.md)
