@@ -8,6 +8,7 @@ import {
   variantInput,
 } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
+import { useDebouncedCallback } from '@tanstack/react-pacer'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
@@ -68,7 +69,6 @@ import { openAssistant } from '@/features/assistant/open'
 import { sourceWord, syncStatus } from '@/features/settings/connectors/sheet-page'
 import { useAbility } from '@/hooks/use-ability'
 import { useDataTable } from '@/hooks/use-data-table'
-import { useDebouncedCallback } from '@/hooks/use-debounced-callback'
 import {
   catalogSourceQuery,
   createVariant,
@@ -202,11 +202,14 @@ export function Products() {
     getRowId: (p) => p.id,
     initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
   })
-  const debounceSearch = useDebouncedCallback((value: string) => {
-    setQuery(value)
-    setToggled({})
-    table.setPageIndex(0)
-  }, 300)
+  const debounceSearch = useDebouncedCallback(
+    (value: string) => {
+      setQuery(value)
+      setToggled({})
+      table.setPageIndex(0)
+    },
+    { wait: 300 },
+  )
   const { data, isPending, isFetching, error } = useQuery(
     productsTableQuery(toTableQuery(state, query), filter === 'all' ? undefined : filter),
   )

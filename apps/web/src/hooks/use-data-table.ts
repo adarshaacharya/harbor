@@ -1,4 +1,6 @@
 // From Dice UI (https://github.com/sadmann7/diceui, MIT), adapted to this app's folders.
+
+import { useDebouncedCallback } from '@tanstack/react-pacer'
 import {
   type ColumnFiltersState,
   functionalUpdate,
@@ -11,7 +13,6 @@ import {
 } from '@tanstack/react-table'
 import { parseAsInteger, parseAsStringEnum, type UseQueryStateOptions, useQueryState, useQueryStates } from 'nuqs'
 import * as React from 'react'
-import { useDebouncedCallback } from '@/hooks/use-debounced-callback'
 import { type DataTableFeatures, dataTableFeatures } from '@/lib/data-table-features'
 import {
   getColumnFilterParser,
@@ -238,7 +239,7 @@ function useDataTable<TData extends RowData>({
       void setPage(1)
       void setFilterParams(Object.fromEntries(params))
     },
-    debounceMs,
+    { wait: debounceMs },
   )
 
   function onColumnFiltersChange(updater: Updater<ColumnFiltersState>) {

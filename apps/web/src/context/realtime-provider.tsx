@@ -1,5 +1,6 @@
 import type { RealtimeEvent } from '@harbor/shared'
-import { useQueryClient } from '@tanstack/react-query'
+import { Batcher } from '@tanstack/react-pacer'
+import { type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { invalidateConversations } from '@/lib/api'
@@ -7,9 +8,25 @@ import { getShopId } from '@/lib/shop'
 import { clearAiReplying, setAiReplying } from './ai-replying'
 
 const MAX_BACKOFF_MS = 15_000
+/** Live changes arriving this close together refetch once. */
+const BATCH_MS = 100
+const BATCH_MAX = 200
 
 type ChangeEvent = Extract<RealtimeEvent, { type: 'change' }>
 type Listener = (event: ChangeEvent) => void
+
+const CONVERSATION_KEYS: QueryKey[] = [['conversation-list'], ['conversation-counts'], ['conversation']]
+
+/** The queries a change makes stale; none when it isn't for this user. */
+function staleKeys(event: ChangeEvent, me: string | undefined): QueryKey[] | null {
+  if (event.table === 'notifications') return event.userId === me ? [['notifications']] : null
+  if (event.table === 'orders') return [['orders']]
+  if (event.table === 'contacts') return [['contacts', event.id], ['conversation-list']]
+  if (event.table === 'messages' && event.conversationId) {
+    return [...CONVERSATION_KEYS, ['messages', event.conversationId]]
+  }
+  return CONVERSATION_KEYS
+}
 
 const RealtimeContext = createContext({
   connected: false,
@@ -28,7 +45,7 @@ export function useRealtimeEvents(listener: Listener) {
 }
 
 /**
- * One /ws connection for the signed-in app. Each change refetches the queries it affects.
+ * One /ws connection for the signed-in app. Changes refetch the queries they affect, once per burst.
  * Reconnects with exponential backoff and refetches everything after a reconnect, in case events were missed.
  */
 export function RealtimeProvider({ children }: { children: ReactNode }) {
@@ -49,6 +66,21 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     let attempts = 0
     let closed = false
 
+    // A burst (the AI sending several messages, an import touching many orders) refetches each list once.
+    const changes = new Batcher<ChangeEvent>(
+      (events) => {
+        const keys = new Map<string, QueryKey>()
+        const relevant = events.filter((event) => {
+          const stale = staleKeys(event, me.current)
+          for (const key of stale ?? []) keys.set(JSON.stringify(key), key)
+          return stale !== null
+        })
+        for (const queryKey of keys.values()) void queryClient.invalidateQueries({ queryKey })
+        for (const event of relevant) for (const listener of listeners) listener(event)
+      },
+      { wait: BATCH_MS, maxSize: BATCH_MAX },
+    )
+
     function connect() {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
       socket = new WebSocket(`${protocol}//${window.location.host}/ws?shop=${encodeURIComponent(getShopId() ?? '')}`)
@@ -67,22 +99,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       socket.onmessage = (message) => {
         const event = JSON.parse(message.data) as RealtimeEvent
         if (event.type === 'replying') return setAiReplying(event.conversationId, event.on)
-        if (event.type !== 'change') return
-        if (event.table === 'notifications') {
-          if (event.userId !== me.current) return
-          void queryClient.invalidateQueries({ queryKey: ['notifications'] })
-        } else if (event.table === 'orders') {
-          void queryClient.invalidateQueries({ queryKey: ['orders'] })
-        } else if (event.table === 'contacts') {
-          void queryClient.invalidateQueries({ queryKey: ['contacts', event.id] })
-          void queryClient.invalidateQueries({ queryKey: ['conversation-list'] })
-        } else {
-          invalidateConversations(queryClient)
-          if (event.table === 'messages' && event.conversationId) {
-            void queryClient.invalidateQueries({ queryKey: ['messages', event.conversationId] })
-          }
-        }
-        for (const listener of listeners) listener(event)
+        if (event.type === 'change') changes.addItem(event)
       }
 
       socket.onclose = () => {
@@ -98,6 +115,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     return () => {
       closed = true
       clearTimeout(retry)
+      changes.clear()
       socket?.close()
     }
   }, [queryClient, listeners])

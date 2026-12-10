@@ -112,6 +112,7 @@ import {
 import { TaskCostCap } from '../task-cost.ts'
 import { trendsTools } from '../trends/tools.ts'
 import { describeAbilities } from './abilities.ts'
+import { openPage } from './open-page.ts'
 import { ASSISTANT_SKILLS } from './assistant-skills.ts'
 import { buildChangeTools, buildReadTools } from './build-tools.ts'
 import { agentOf, ownerWords, whoYouAre } from './owner-words.ts'
@@ -2115,6 +2116,7 @@ const readTools = {
   draftProduct,
   ...buildReadTools,
   describeAbilities,
+  openPage,
 }
 
 /**

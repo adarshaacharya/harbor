@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { DataTableFeatures } from '@/lib/data-table-features'
 import type { ColumnFilterItem, FilterOperator, FilterVariant } from '@/lib/data-table-types'
+import { formatFilterDate, parseFilterDate } from '@/lib/data-table-utils'
 import { cn } from '@/lib/utils'
 
 /**
@@ -84,10 +85,10 @@ function datePresets() {
 }
 
 /** `<input type="date">` value ↔ local midnight in ms. */
-const toInputDate = (ms: string | undefined) => (ms ? format(new Date(Number(ms)), 'yyyy-MM-dd') : '')
-const fromInputDate = (value: string) => {
-  const [y, m, d] = value.split('-').map(Number)
-  return y && m && d ? String(new Date(y, m - 1, d).getTime()) : ''
+// A date filter's value is a day (YYYY-MM-DD, as links write it); older links hold a timestamp, read the same way.
+const toInputDate = (value: string | undefined) => {
+  const date = parseFilterDate(value)
+  return date ? formatFilterDate(date) : ''
 }
 
 function setColumnFilter<TData extends RowData>(
@@ -323,7 +324,7 @@ function FilterEditor<TData extends RowData>({
         type="date"
         aria-label={placeholder}
         value={toInputDate(value)}
-        onChange={(e) => set(fromInputDate(e.target.value))}
+        onChange={(e) => set(e.target.value)}
         className="h-8 text-[13px]"
       />
     ) : (
@@ -475,9 +476,10 @@ function describe<TData extends RowData>(table: Table<DataTableFeatures, TData>,
   const values = Array.isArray(f.value) ? f.value : [f.value]
   const show = (v: string) =>
     kind === 'date'
-      ? v
-        ? format(new Date(Number(v)), 'd MMM')
-        : '…'
+      ? (() => {
+          const date = parseFilterDate(v)
+          return date ? format(date, 'd MMM') : '…'
+        })()
       : kind === 'number'
         ? Number(v).toLocaleString('en')
         : (meta?.options?.find((o) => o.value === v)?.label ?? v)

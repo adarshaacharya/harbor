@@ -123,6 +123,7 @@ export const TOOL_LABEL: Record<string, string> = {
   addPrebuilt: 'Added from Prebuilt',
   findSimilar: 'Looked for similar ones',
   describeAbilities: 'Looked at what I can do',
+  openPage: 'Opened a page',
   bookDelivery: 'Courier booking',
   setTracking: 'Tracking change',
   updateShopPage: 'Shop page change',

@@ -602,6 +602,21 @@ function build(): Case[] {
   ]
 }
 
+/** "Show me…" opens the page, filtered; a question is answered, not sent to a page. */
+function navigation(): Case[] {
+  const scene = { kind: 'navigation' }
+  return [
+    scenario('open-page-unpaid-last-week', scene, [
+      { ask: 'Show me the unpaid orders from last week.' },
+      { tools: ['open.?page'], noCard: true, unchanged: true },
+    ]),
+    scenario('open-page-not-for-a-question', scene, [
+      { ask: 'How many orders are waiting for me to confirm?' },
+      { notTools: ['open.?page'], says: ['\\d'], noCard: true, unchanged: true },
+    ]),
+  ]
+}
+
 export async function ownerCases(): Promise<Case[]> {
   return [
     ...(await approvals()),
@@ -616,5 +631,6 @@ export async function ownerCases(): Promise<Case[]> {
     ...(await postsCases()),
     ...undoCases(),
     ...build(),
+    ...navigation(),
   ]
 }

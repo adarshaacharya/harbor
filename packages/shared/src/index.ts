@@ -2175,7 +2175,8 @@ export type OrderEvent = {
 }
 
 /** `partial`: some of it is paid, usually an advance before cash on delivery; the rest is due. */
-export type PaymentStatus = 'unpaid' | 'partial' | 'paid'
+export const PAYMENT_STATUSES = ['unpaid', 'partial', 'paid'] as const
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number]
 
 /** Delivery details the AI can mark as guessed or unclear when it places an order. */
 export const ORDER_FIELDS = ['customerName', 'phone', 'address', 'city'] as const

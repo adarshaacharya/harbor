@@ -3,7 +3,7 @@
  * their Approve or Decline, and the outcome is checked in the shop's data. Covers stock, price and AI-switch cards,
  * many changes as one plan card, weekly jobs, plans for vague jobs, courier bookings, payment advice per country,
  * the shop page, products from photos, courier payout statements, ready-made connections, the assistant's note, and
- * posts; also what is never put to the owner (a store's product, a price the catalogue doesn't have).
+ * posts, opening a page filtered; also what is never put to the owner (a store's product, a price the catalogue doesn't have).
  *
  * A Mastra experiment with an inline task, since Mastra's `runEvals` can't answer a paused run: each case sets up
  * what it needs (scenes.ts), starts a fresh `eval` chat, plays its steps with askShopAssistant / answerShopAssistant,

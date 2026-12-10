@@ -6,6 +6,7 @@ import {
   type OrderView,
   totalsByCurrency,
 } from '@harbor/shared'
+import { useDebouncedCallback } from '@tanstack/react-pacer'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
@@ -40,7 +41,6 @@ import { ContactAvatar } from '@/features/inbox/channel'
 import { ProductThumb } from '@/features/products/product-thumb'
 import { useAbility } from '@/hooks/use-ability'
 import { useDataTable } from '@/hooks/use-data-table'
-import { useDebouncedCallback } from '@/hooks/use-debounced-callback'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useIsMobile } from '@/hooks/use-mobile'
 import {
@@ -236,10 +236,13 @@ export function Orders() {
     },
   })
   const grouped = !sort || sort.includes('"placed"')
-  const debounceSearch = useDebouncedCallback((value: string) => {
-    setQuery(value)
-    table.setPageIndex(0)
-  }, 300)
+  const debounceSearch = useDebouncedCallback(
+    (value: string) => {
+      setQuery(value)
+      table.setPageIndex(0)
+    },
+    { wait: 300 },
+  )
   const {
     data: page,
     isPending,

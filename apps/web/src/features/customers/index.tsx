@@ -1,4 +1,5 @@
 import { type ContactListItem, CUSTOMER_STAGE_LABELS, formatMoneyTotals } from '@harbor/shared'
+import { useDebouncedCallback } from '@tanstack/react-pacer'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
@@ -16,7 +17,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAbility } from '@/hooks/use-ability'
 import { useDataTable } from '@/hooks/use-data-table'
-import { useDebouncedCallback } from '@/hooks/use-debounced-callback'
 import { contactsQuery, labelsQuery, workspaceQuery } from '@/lib/api'
 import type { DataTableFeatures } from '@/lib/data-table-features'
 import { toTableQuery } from '@/lib/data-table-query'
@@ -70,10 +70,13 @@ export function Customers() {
     getRowId: (c) => c.id,
     initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
   })
-  const debounceSearch = useDebouncedCallback((value: string) => {
-    setQuery(value)
-    table.setPageIndex(0)
-  }, 300)
+  const debounceSearch = useDebouncedCallback(
+    (value: string) => {
+      setQuery(value)
+      table.setPageIndex(0)
+    },
+    { wait: 300 },
+  )
   const { data, isPending, isFetching, error } = useQuery(
     contactsQuery({ segment: search.segment, table: toTableQuery(state, query) }),
   )

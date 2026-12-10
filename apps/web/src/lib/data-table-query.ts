@@ -1,10 +1,12 @@
 import type { TableOperator, TableQueryInput } from '@harbor/shared'
 import type { ColumnFilter, ColumnSort, PaginationState } from '@tanstack/react-table'
 import type { ColumnFilterItem } from '@/lib/data-table-types'
+import { parseFilterDate } from '@/lib/data-table-utils'
 
 const startOfDay = (ms: number) => new Date(ms).setHours(0, 0, 0, 0)
 const endOfDay = (ms: number) => new Date(ms).setHours(23, 59, 59, 999)
-const asMs = (v: string | undefined) => (v ? Number(v) : Number.NaN)
+/** A filter's day (YYYY-MM-DD) or timestamp, as a time; NaN when it has none. */
+const asMs = (v: string | undefined) => parseFilterDate(v)?.getTime() ?? Number.NaN
 
 /**
  * A date filter as whole days in the viewer's time zone, so the server only compares timestamps: "on 5 Oct" is
