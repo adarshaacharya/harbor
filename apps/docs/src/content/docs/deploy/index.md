@@ -13,7 +13,7 @@ Harbor is one Docker app with its own database. It runs anywhere Docker does, an
 | --- | --- | --- | --- |
 | **[Your own server](/deploy/server/)** (a VPS) | About $5 to $12 | One command after the server is made | Most shops. Cheapest, and everything works, including the assistant's files. |
 | **[Hosted platform](/deploy/hosted/)** (Render, Railway, Fly.io) | More than a server | Clicks, no server to look after | Shops that don't want a server. The assistant can't make files there. |
-| **[Your own computer](/deploy/install/#on-your-own-computer)** | Free | One command | Trying it out. Turn the computer off and the shop goes quiet. |
+| **[Run locally](/deploy/local/)** (your own computer) | Free | One command | Trying it out. Turn the computer off and the shop goes quiet. |
 
 Step-by-step guides for popular servers: **[Hetzner](/deploy/hetzner/)**, **[DigitalOcean](/deploy/digitalocean/)** and **[AWS](/deploy/aws/)**. Any other provider follows [the general guide](/deploy/server/). Already use a server dashboard? See [Dokploy](/deploy/dokploy/) or [Coolify](/deploy/coolify/).
 

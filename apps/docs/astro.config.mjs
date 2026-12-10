@@ -72,6 +72,7 @@ export default defineConfig({
                   'deploy/hosted',
                   'deploy/dokploy',
                   'deploy/coolify',
+                  'deploy/local',
                 ],
               },
               {

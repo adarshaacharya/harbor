@@ -90,7 +90,7 @@ When you confirm a chat order, it's created in the store as **Processing**, so t
 4. Optional: a coupon (**Marketing → Coupons**) and a shipping zone with a flat rate (**WooCommerce → Settings → Shipping**).
 5. Make the keys (steps above) and connect.
 
-To test webhooks on your own computer, the app needs a public address: see [Install](/deploy/install/#on-your-own-computer).
+To test webhooks on your own computer, the app needs a public address: see [Run locally](/deploy/local/#reach-it-from-the-internet).
 
 ## Shopify
 

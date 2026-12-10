@@ -1,6 +1,6 @@
 ---
 title: Install
-description: The one-command install, every option it takes, installing from the code, and running it on your own computer.
+description: The one-command install, every option it takes, and installing from the code.
 ---
 
 You need Docker with Compose. On a fresh Ubuntu server, Docker's own script installs both:
@@ -95,22 +95,6 @@ docker compose up -d --build
 ```
 
 Then set `PUBLIC_URL` in `.env` to the address people will open. For HTTPS, also set `DOMAIN`, `COMPOSE_PROFILES=https`, `APP_BIND=127.0.0.1` and `TRUST_PROXY=true`, as the installer does.
-
-## On your own computer
-
-The same one command works on a Mac, Windows (with WSL) or Linux computer with [Docker Desktop](https://docs.docker.com/desktop/). Use a local address:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/adarshaacharya/harbor/main/scripts/install.sh | sh -s -- --url http://localhost:3000
-```
-
-The inbox, website chat and email work. WhatsApp, Instagram, Messenger and store webhooks need a public HTTPS address. A free Cloudflare quick tunnel gives your computer one for testing:
-
-```bash
-cloudflared tunnel --url http://localhost:3000
-```
-
-It prints an address like `https://random-words.trycloudflare.com`. Set `PUBLIC_URL` to it and `TRUST_PROXY=true` in `.env`, and apply. The address changes every time the tunnel starts; for a lasting one, see [Cloudflare Tunnel](/deploy/domain-and-https/#cloudflare-tunnel).
 
 ## Check it
 

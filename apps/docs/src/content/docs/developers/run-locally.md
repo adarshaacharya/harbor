@@ -50,7 +50,7 @@ Then set `DATABASE_URL` in `.env`.
 
 ## Try the channels
 
-Website chat works straight away. WhatsApp, Instagram, Messenger and store webhooks need a public HTTPS address that reaches your computer. A free tunnel does it; see [Reach it from the internet while testing](/deploy/install/#on-your-own-computer).
+Website chat works straight away. WhatsApp, Instagram, Messenger and store webhooks need a public HTTPS address that reaches your computer. A free tunnel does it; see [Reach it from the internet while testing](/deploy/local/#reach-it-from-the-internet).
 
 ## Where things are
 

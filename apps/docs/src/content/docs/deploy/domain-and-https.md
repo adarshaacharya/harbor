@@ -62,7 +62,7 @@ A tunnel reaches a server with no public address or open ports: a computer at ho
 
 If you run `cloudflared` in Docker instead, `localhost` means its own container: use `--network host`, or point the route at the server's own IP.
 
-For a quick test without a domain, `cloudflared tunnel --url http://localhost:3000` prints a temporary address. See [On your own computer](/deploy/install/#on-your-own-computer).
+For a quick test without a domain, `cloudflared tunnel --url http://localhost:3000` prints a temporary address. See [Run locally](/deploy/local/#reach-it-from-the-internet).
 
 ## Behind your own proxy
 
