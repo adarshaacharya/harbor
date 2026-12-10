@@ -2,7 +2,7 @@
 import Brand from '../components/Brand.astro'
 import Icon from '../components/Icon.astro'
 // Product page: Channels. Facts from the docs (apps/docs/.../channels/*.md, connect/store-or-sheet.md,
-// grow/posts.md for comments); the shop is the home page's sample shop, Linden & Thread.
+// grow/posts.md for comments); the shop is the home page's sample shop, Urban Closet.
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
 import Base from '../layouts/Base.astro'
@@ -11,7 +11,7 @@ import '../styles/product.css'
 const channels = [
   { brand: 'whatsapp', name: 'WhatsApp', line: 'Connected · quality High · 1,000 new chats a day', chats: '1,284', mode: 'Auto' },
   { brand: 'instagram', name: 'Instagram', line: 'Connected · messages and comments', chats: '856', mode: 'Auto' },
-  { brand: 'messenger', name: 'Messenger', line: 'Connected · Linden & Thread Page', chats: '203', mode: 'Drafts' },
+  { brand: 'messenger', name: 'Messenger', line: 'Connected · Urban Closet Page', chats: '203', mode: 'Drafts' },
   { brand: 'gmail', name: 'Email', line: 'Connected · checks every minute', chats: '97', mode: 'Drafts' },
   { brand: '', name: 'Website chat', line: 'On your site · no approval needed', chats: '412', mode: 'Auto' },
 ]
@@ -87,7 +87,7 @@ const use = 'whitespace-nowrap rounded-[7px] border border-line-2 px-2.5 py-[3px
     <span slot="title">Product cards and buttons, <em>right in the chat</em></span>
     <div class="grid w-full grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] [align-items:start] gap-6 max-[860px]:grid-cols-[minmax(0,1fr)]">
       <div class="phone" data-ui="whatsapp">
-        <div class="phone-top"><Brand name="whatsapp" label="WhatsApp" size={18} />Linden &amp; Thread</div>
+        <div class="phone-top"><Brand name="whatsapp" label="WhatsApp" size={18} />Urban Closet</div>
         <div class="phone-body" data-play>
           <div class="msg msg--in" data-step="400">What’s new this week?</div>
           <div class="msg msg--out" data-step="900" data-typing>Here’s what just came in:</div>
@@ -157,7 +157,7 @@ const use = 'whitespace-nowrap rounded-[7px] border border-line-2 px-2.5 py-[3px
     <div class="app" data-ui="messenger">
       <div class="chat-top">
         <Brand name="messenger" label="Messenger" size={16} />
-        <b>Olivia Brown</b><small>Linden &amp; Thread Page</small>
+        <b>Olivia Brown</b><small>Urban Closet Page</small>
         <span class="ai-tag">Shop assistant</span>
       </div>
       <div class="msgs" data-play>
@@ -194,7 +194,7 @@ const use = 'whitespace-nowrap rounded-[7px] border border-line-2 px-2.5 py-[3px
           <span class="inline-flex items-center gap-1.5 [justify-self:start] rounded-[7px] bg-sunk px-2.5 py-1 font-mono text-[12.5px] leading-[normal] text-muted"><Icon name="paperclip" size={13} />box-label.jpg</span>
         </article>
         <article class:list={[mailMsg, 'border-transparent bg-accent-soft']}>
-          <span class={mailFrom}><b class={mailFromB}>Re: Order #4817: wrong size</b><small class={mailFromS}>Linden &amp; Thread · 9:42</small></span>
+          <span class={mailFrom}><b class={mailFromB}>Re: Order #4817: wrong size</b><small class={mailFromS}>Urban Closet · 9:42</small></span>
           <p class={mailP}>Sorry about that, Lucas. Your 42 is in stock, so we can swap them. Shall I set that up?</p>
         </article>
       </div>
@@ -209,14 +209,14 @@ const use = 'whitespace-nowrap rounded-[7px] border border-line-2 px-2.5 py-[3px
     ]}>
     <span slot="title">A chat box on your site, <em>ready in a minute</em></span>
     <div class="w-full overflow-hidden rounded-(--r-lg) border border-line bg-surface [box-shadow:var(--shadow)]" data-ui="website-chat">
-      <div class="app-bar"><i></i><i></i><i></i><span>Linden &amp; Thread</span></div>
+      <div class="app-bar"><i></i><i></i><i></i><span>Urban Closet</span></div>
       <div class="relative grid grid-cols-[minmax(0,1fr)_minmax(0,290px)] [align-items:end] gap-5 p-[22px] max-[860px]:grid-cols-[minmax(0,1fr)] max-[560px]:p-3">
         <div class="grid gap-2.5 [align-content:start] [align-self:start] max-[860px]:hidden" aria-hidden="true">
           <img class="aspect-[1] w-full max-w-[220px] rounded-[10px] object-cover" src="/photos/denim-jacket.jpg" alt="" width="240" height="240" />
           <span class:list={[line, 'h-3 w-[60%] bg-line']}></span><span class:list={[line, 'h-2 w-[80%] bg-sunk']}></span><span class:list={[line, 'h-2 w-[45%] bg-sunk']}></span>
         </div>
         <div class="overflow-hidden rounded-2xl border border-line bg-surface [box-shadow:0_20px_40px_-24px_rgba(20,30,20,.4)]">
-          <div class="bg-accent px-3.5 py-3 text-white"><b class="block text-[14px] font-semibold">Linden &amp; Thread</b><small class="text-[12px] opacity-85">Replies in seconds</small></div>
+          <div class="bg-accent px-3.5 py-3 text-white"><b class="block text-[14px] font-semibold">Urban Closet</b><small class="text-[12px] opacity-85">Replies in seconds</small></div>
           <div class="msgs gap-2 px-3 py-3.5" data-play>
             <div class="msg msg--in max-w-[86%] text-[13.5px]" data-step="300">Hi! How can we help you today?</div>
             <div class="msg msg--out max-w-[86%] bg-accent text-[13.5px]" data-step="700">Is this jacket true to size?</div>

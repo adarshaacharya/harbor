@@ -1,5 +1,5 @@
 ---
-// Channel page: Website chat. Facts: docs channels/website-chat.md, grow/shop-page.md. Sample shop: Linden & Thread.
+// Channel page: Website chat. Facts: docs channels/website-chat.md, grow/shop-page.md. Sample shop: Urban Closet.
 import Brand from '../../components/Brand.astro'
 import Icon from '../../components/Icon.astro'
 import Logo from '../../components/Logo.astro'
@@ -16,18 +16,18 @@ const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-c
   <PageHero label="Website chat" lead="A chat box on your site, ready in a minute with no approval from anyone. The quickest way to try the AI." more={{ label: 'Add it', href: '#install' }}>
     <span slot="title">A chat box on your site,<br /><em>live in a minute.</em></span>
     <div class="app">
-      <div class="flex h-10 items-center gap-2 border-b border-line bg-bg px-4"><i class="size-2.5 rounded-full bg-line-2"></i><i class="size-2.5 rounded-full bg-line-2"></i><i class="size-2.5 rounded-full bg-line-2"></i><span class="mx-auto rounded-md bg-surface px-16 py-1 text-xs text-muted max-[560px]:px-6">lindenandthread.com/denim-jacket</span></div>
+      <div class="flex h-10 items-center gap-2 border-b border-line bg-bg px-4"><i class="size-2.5 rounded-full bg-line-2"></i><i class="size-2.5 rounded-full bg-line-2"></i><i class="size-2.5 rounded-full bg-line-2"></i><span class="mx-auto rounded-md bg-surface px-16 py-1 text-xs text-muted max-[560px]:px-6">urbancloset.com/denim-jacket</span></div>
       <div class="relative grid min-h-[460px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 p-10 max-[860px]:grid-cols-1 max-[860px]:p-5">
         <img class="h-[380px] w-full rounded-xl object-cover max-[860px]:h-56" src="/photos/denim-jacket.jpg" alt="Denim jacket product photo" width="440" height="380" />
         <div class="grid content-start gap-3 max-[860px]:hidden">
-          <span class="text-xs tracking-wide text-muted uppercase">Linden &amp; Thread</span>
+          <span class="text-xs tracking-wide text-muted uppercase">Urban Closet</span>
           <b class="text-3xl font-semibold tracking-tight text-ink">Denim jacket</b>
           <span class="text-lg text-ink">$78</span>
           <span class="flex gap-1.5">{['S', 'M', 'L', 'XL'].map((s) => <span class="grid h-9 w-11 place-items-center rounded-lg border border-line text-sm text-ink">{s}</span>)}</span>
           <span class="mt-2 grid h-11 w-56 place-items-center rounded-lg bg-ink text-sm font-medium text-white">Add to cart</span>
         </div>
         <div class="absolute right-8 bottom-0 grid w-[300px] overflow-hidden rounded-t-2xl border border-b-0 border-line bg-surface shadow-float max-[560px]:right-3 max-[560px]:w-[270px]" data-play>
-          <div class="flex items-center gap-2.5 bg-ink px-4 py-3 text-white"><span class="grid size-7 place-items-center rounded-full bg-white/15 [&>svg]:size-3.5"><Logo /></span><span class="grid leading-tight"><b class="text-[13.5px] font-semibold">Linden &amp; Thread</b><small class="text-[11px] opacity-70">Replies in seconds</small></span></div>
+          <div class="flex items-center gap-2.5 bg-ink px-4 py-3 text-white"><span class="grid size-7 place-items-center rounded-full bg-white/15 [&>svg]:size-3.5"><Logo /></span><span class="grid leading-tight"><b class="text-[13.5px] font-semibold">Urban Closet</b><small class="text-[11px] opacity-70">Replies in seconds</small></span></div>
           <div class="flex flex-col gap-2 p-3 text-[13px]">
             <p class="max-w-[85%] self-start rounded-2xl rounded-bl-md bg-sunk px-3 py-2 text-ink">Hi! How can we help you today?</p>
             <p class="max-w-[85%] self-end rounded-2xl rounded-br-md bg-ink px-3 py-2 text-white" data-step="500">Do you ship to Canada? And does it run small?</p>
@@ -48,7 +48,7 @@ const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-c
     <div class="grid w-full min-w-0 gap-3">
       <div class:list={[card, 'grid min-w-0 gap-2 p-4']}>
         <span class="k">Copy snippet</span>
-        <code class="flex min-w-0 items-center gap-2 rounded-lg bg-night px-3 py-2.5 font-mono text-[12px] text-[#c9d1d9]"><span class="min-w-0 flex-1 truncate">&lt;script src="https://shop.lindenandthread.com/chat.js" data-shop="lt" async&gt;&lt;/script&gt;</span><Icon name="copy" size={13} /></code>
+        <code class="flex min-w-0 items-center gap-2 rounded-lg bg-night px-3 py-2.5 font-mono text-[12px] text-[#c9d1d9]"><span class="min-w-0 flex-1 truncate">&lt;script src="https://shop.urbancloset.com/chat.js" data-shop="uc" async&gt;&lt;/script&gt;</span><Icon name="copy" size={13} /></code>
       </div>
       <ul class:list={[card, 'grid']}>
         {sites.map(([n, b, how]) => (
@@ -70,7 +70,7 @@ const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-c
     <span slot="title">No website? <em>Use the shop page.</em></span>
     <a href="/shop-page" class:list={[card, 'group flex w-full max-w-[560px] items-center gap-4 p-5 transition hover:-translate-y-0.5 hover:shadow-float']}>
       <span class="grid size-12 place-items-center rounded-xl bg-ink text-white"><Icon name="store" size={20} /></span>
-      <span class="grid flex-1"><b class="text-[15px] font-semibold text-ink">Shop page</b><small class="text-[13px] text-muted">shop.lindenandthread.com/shop</small></span>
+      <span class="grid flex-1"><b class="text-[15px] font-semibold text-ink">Shop page</b><small class="text-[13px] text-muted">shop.urbancloset.com/shop</small></span>
       <span class="transition group-hover:translate-x-0.5"><Icon name="arrow-right" size={16} /></span>
     </a>
   </Feature>

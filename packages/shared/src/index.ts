@@ -1853,7 +1853,7 @@ export type WorkspaceSettings = {
   quietHours: QuietHours
   onboarding: OnboardingState
   shopPage: ShopPage
-  /** The shop's short name in links, e.g. /s/kathmandu-kurta-house. */
+  /** The shop's short name in links, e.g. /s/urban-closet. */
   slug: string | null
 }
 

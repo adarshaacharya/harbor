@@ -44,7 +44,7 @@ One inbox for every customer chat, with an AI agent that actually sells: it answ
 
 ## Evidence on Hand
 
-- Real demo data only: seeded products (Cotton Kurta, Pashmina Shawl, Silk Saree in NPR), demo widget inbox "Kathmandu Kurta House", test conversations.
+- Real demo data only: seeded products (Cotton Kurta, Pashmina Shawl, Silk Saree in NPR), demo widget inbox "Urban Closet", test conversations.
 - No customers, testimonials, logos, metrics or press yet. Do not fabricate any.
 
 ## Product Principles

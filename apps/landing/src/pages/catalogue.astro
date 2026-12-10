@@ -2,7 +2,7 @@
 import Brand from '../components/Brand.astro'
 import Icon from '../components/Icon.astro'
 // Product page: Catalogue. Facts from the docs (apps/docs/.../sell/products, connect/store-or-sheet and
-// team/checking#discovery); the shop is the home page's Linden & Thread (214 products, the Court
+// team/checking#discovery); the shop is the home page's Urban Closet (214 products, the Court
 // sneaker at $84 with two left in 42, the Washed blue denim jacket at $78).
 import Feature from '../components/page/Feature.astro'
 import PageHero from '../components/page/PageHero.astro'
@@ -18,10 +18,10 @@ const products = [
 ]
 
 const variants = [
-  { label: 'Washed blue / S', sku: 'LT-DJ-S', stock: 4 },
-  { label: 'Washed blue / M', sku: 'LT-DJ-M', stock: 3, note: 'Runs out soon' },
-  { label: 'Washed blue / L', sku: 'LT-DJ-L', stock: 3 },
-  { label: 'Washed blue / XL', sku: 'LT-DJ-XL', stock: 0, note: 'Sold out' },
+  { label: 'Washed blue / S', sku: 'UC-DJ-S', stock: 4 },
+  { label: 'Washed blue / M', sku: 'UC-DJ-M', stock: 3, note: 'Runs out soon' },
+  { label: 'Washed blue / L', sku: 'UC-DJ-L', stock: 3 },
+  { label: 'Washed blue / XL', sku: 'UC-DJ-XL', stock: 0, note: 'Sold out' },
 ]
 
 const drafts = [
@@ -204,7 +204,7 @@ const shown = 'grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3 rounded-[1
         </ul>
       </div>
       <div class="grid content-start gap-3.5 px-[22px] pt-5 pb-[22px] max-[560px]:p-4">
-        <div class="mem-top"><b>Shopify</b><small class="min-w-0 truncate">lindenandthread.myshopify.com</small></div>
+        <div class="mem-top"><b>Shopify</b><small class="min-w-0 truncate">urbancloset.myshopify.com</small></div>
         <dl class="grid grid-cols-[repeat(3,1fr)] gap-2 max-[560px]:grid-cols-[1fr_1fr]">
           <div class={statBox}><dt class={dt}>Products</dt><dd class="text-[15px] font-semibold text-ink tabular-nums">214</dd></div>
           <div class={statBox}><dt class={dt}>Sizes</dt><dd class="text-[15px] font-semibold text-ink tabular-nums">1,036</dd></div>

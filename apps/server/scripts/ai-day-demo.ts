@@ -437,7 +437,7 @@ await inShop(shopId, async () => {
         document: {
           kind: 'payment',
           caption: 'Bank transfer receipt from Nabil Bank',
-          text: 'Transferred NPR 2,200 to Kathmandu Kurta House',
+          text: 'Transferred NPR 2,200 to Urban Closet',
           payment: { amount: 2200, reference: 'NB-2026-1121', wallet: 'Nabil Bank', date: '21 Nov 2026' },
         },
       },

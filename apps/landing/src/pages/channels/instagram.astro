@@ -1,6 +1,6 @@
 ---
 // Channel page: Instagram. Facts: docs channels/instagram.md, grow/posts.md (comment rules).
-// Sample shop: Linden & Thread.
+// Sample shop: Urban Closet.
 import Icon from '../../components/Icon.astro'
 import Connect from '../../components/channel/Connect.astro'
 import Others from '../../components/channel/Others.astro'
@@ -23,10 +23,10 @@ const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-c
   <PageHero label="Instagram" lead="Direct messages, shared reels and comments on your posts, all in one inbox. The AI answers in seconds, any time of night." more={{ label: 'Set it up', href: '#setup' }}>
     <span slot="title">Turn DMs<br /><em>into orders.</em></span>
     <div class="relative mx-auto flex w-[min(1060px,100%-2*var(--side))] justify-center gap-10 max-[860px]:gap-0">
-      <Phone of="instagram" name="lindenandthread" sub="Active now" class="translate-y-10 rounded-b-none border-b-0">
+      <Phone of="instagram" name="urbancloset" sub="Active now" class="translate-y-10 rounded-b-none border-b-0">
         <div class="grid max-w-[75%] gap-1 self-end overflow-hidden rounded-[20px] border border-line">
           <img class="h-36 w-full object-cover" src="/photos/denim-jacket.jpg" alt="A shared reel showing a denim jacket" width="200" height="144" />
-          <span class="flex items-center gap-1.5 px-3 pb-2 text-[11.5px] text-muted"><Icon name="image" size={12} />lindenandthread · reel</span>
+          <span class="flex items-center gap-1.5 px-3 pb-2 text-[11.5px] text-muted"><Icon name="image" size={12} />urbancloset · reel</span>
         </div>
         <p class:list={[t.me, 'max-w-[78%] px-3 py-2']}>Is this still available in M?</p>
         <p class:list={[t.them, 'max-w-[78%] px-3 py-2']} data-step="700">Yes! The washed-blue denim jacket, 3 left in M. $78, ships tomorrow. Want one?</p>
@@ -57,7 +57,7 @@ const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-c
         {comments.map((c) => (
           <li class="grid gap-1.5 border-b border-line px-4 py-3 text-sm last:border-0">
             <span class="flex items-center gap-2"><b class="font-semibold text-ink">{c.who}</b><span class="flex-1 text-text">{c.text}</span><span class:list={['tag', c.tone && `tag--${c.tone}`]}>{c.tone && <i></i>}{c.tag}</span></span>
-            {c.reply && <span class="flex items-center gap-2 pl-3 text-[13px] text-muted"><Icon name="reply" size={13} /><b class="font-semibold text-ink">lindenandthread</b>{c.reply}</span>}
+            {c.reply && <span class="flex items-center gap-2 pl-3 text-[13px] text-muted"><Icon name="reply" size={13} /><b class="font-semibold text-ink">urbancloset</b>{c.reply}</span>}
           </li>
         ))}
       </ul>
@@ -73,7 +73,7 @@ const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-c
     <span slot="title">Your account. <em>Your Meta app.</em></span>
     <Connect title="Connect Instagram" brand="instagram" status="Connected · messages and comments"
       fields={[
-        ['Callback URL', 'https://shop.lindenandthread.com/webhooks/instagram', 'copy'],
+        ['Callback URL', 'https://shop.urbancloset.com/webhooks/instagram', 'copy'],
         ['Verify token', 'lt-91bd04aa', 'copy'],
         ['Instagram account ID', '17841405822304914'],
         ['Access token', '', 'secret'],

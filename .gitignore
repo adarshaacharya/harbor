@@ -26,3 +26,6 @@ dist
 apps/web/e2e/.auth/
 apps/web/e2e/results/
 apps/web/e2e/report/
+
+# Demo videos (Remotion project, clips and renders; kept local)
+/video/

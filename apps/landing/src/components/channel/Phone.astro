@@ -12,7 +12,7 @@ interface Props {
   sub?: string
   class?: string
 }
-const { of, name = 'Linden & Thread', sub = 'Business account', class: extra } = Astro.props
+const { of, name = 'Urban Closet', sub = 'Business account', class: extra } = Astro.props
 const t = theme[of]
 ---
 <div class:list={['w-[300px] max-w-full shrink-0 rounded-[40px] border border-line bg-[#111] p-2.5 shadow-float', extra]}>

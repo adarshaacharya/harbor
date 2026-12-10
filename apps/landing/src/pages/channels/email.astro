@@ -1,5 +1,5 @@
 ---
-// Channel page: Email. Facts: docs channels/email.md, team/permissions.md (Drafts). Sample shop: Linden & Thread.
+// Channel page: Email. Facts: docs channels/email.md, team/permissions.md (Drafts). Sample shop: Urban Closet.
 import Brand from '../../components/Brand.astro'
 import Icon from '../../components/Icon.astro'
 import Connect from '../../components/channel/Connect.astro'
@@ -64,9 +64,9 @@ const btn = 'inline-flex h-8 items-center rounded-lg px-3.5 text-[13px] font-med
       </ul>
       <Connect title="Connect email" brand="gmail" status="Connected. New emails show up within a minute."
         fields={[
-          ['Email address', 'hello@lindenandthread.com'],
+          ['Email address', 'hello@urbancloset.com'],
           ['App password', '', 'secret'],
-          ['Sender name', 'Linden & Thread'],
+          ['Sender name', 'Urban Closet'],
         ]} />
     </div>
   </Feature>
@@ -79,7 +79,7 @@ const btn = 'inline-flex h-8 items-center rounded-lg px-3.5 text-[13px] font-med
     ]}>
     <span slot="title">Feels like <em>you wrote it.</em></span>
     <div class:list={[card, 'grid w-full max-w-[720px] gap-0']}>
-      {[['Grace Kim', 'Wholesale enquiry, 40 shirts', 'Could you do a price for 40 linen shirts in mixed sizes?'], ['Linden & Thread', 'Re: Wholesale enquiry, 40 shirts', 'Thanks, Grace. For 40 we can do $36 each. I’ve passed this to Maya, who handles wholesale, to confirm sizes and delivery.']].map(([who, subj, body], i) => (
+      {[['Grace Kim', 'Wholesale enquiry, 40 shirts', 'Could you do a price for 40 linen shirts in mixed sizes?'], ['Urban Closet', 'Re: Wholesale enquiry, 40 shirts', 'Thanks, Grace. For 40 we can do $36 each. I’ve passed this to Maya, who handles wholesale, to confirm sizes and delivery.']].map(([who, subj, body], i) => (
         <div class:list={['grid gap-1 border-b border-line px-5 py-4 text-sm last:border-0', { 'bg-bg': i === 1 }]}>
           <span class="flex justify-between text-[13px]"><b class="font-medium text-ink">{who}</b><span class="text-muted">{subj}</span></span>
           <p class="text-text">{body}</p>
