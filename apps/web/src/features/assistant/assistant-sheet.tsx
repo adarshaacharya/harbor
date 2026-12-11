@@ -69,6 +69,7 @@ import { MadeCards } from './made'
 import { onOpenAssistant } from './open'
 import { type PlanAnswer, PlanCards } from './plan'
 import { QuestionCards } from './question'
+import { SaveReport, savableStep } from './save-report'
 import { Greeting, Suggestions } from './start'
 import { TEAM_TOOL_PREFIX } from './team-card'
 import { useAskPanel } from './use-ask-panel'
@@ -126,6 +127,11 @@ export const TOOL_LABEL: Record<string, string> = {
   openPage: 'Opened a page',
   bookDelivery: 'Courier booking',
   setTracking: 'Tracking change',
+  setOrderTags: 'Order tags change',
+  setPayBy: 'Pay-by day change',
+  saveReport: 'Report to save',
+  scheduleReport: 'Report schedule',
+  deleteReport: 'Report to delete',
   updateShopPage: 'Shop page change',
   updateProductDetails: 'Product details change',
   schedulePost: 'Post to schedule',
@@ -170,10 +176,15 @@ const CHANGE_TOOLS = new Set([
   'addPrebuilt',
   'bookDelivery',
   'setTracking',
+  'setOrderTags',
+  'setPayBy',
   'updateShopPage',
   'updateProductDetails',
   'schedulePost',
   'undoChanges',
+  'saveReport',
+  'scheduleReport',
+  'deleteReport',
 ])
 
 /**
@@ -624,6 +635,17 @@ function ChatView({
                                 {sharedFiles(message).map((f) => (
                                   <SharedFile key={f.url} file={f} />
                                 ))}
+                                {!streaming && savableStep(message) && (
+                                  <SaveReport
+                                    chat={id}
+                                    step={savableStep(message) as string}
+                                    asked={messageText(
+                                      messages.slice(0, messages.indexOf(message)).findLast((m) => m.role === 'user') ??
+                                        message,
+                                    )}
+                                    onLink={go}
+                                  />
+                                )}
                               </MessageContent>
                             </Message>
                           )}

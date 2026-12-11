@@ -1,16 +1,18 @@
 import { AI_DAY_RANGES } from '@harbor/shared'
-import { useQuery } from '@tanstack/react-query'
+import { type QueryClient, useQuery } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TargetsCard } from '@/features/targets'
 import { aiDayQuery, needsQuery, todayQuery } from '@/lib/api'
+import { prefetch } from '@/lib/prefetch'
 import { cn } from '@/lib/utils'
-import { Live, type Opened, Sentence, Tiles, Timeline, useWide } from './day'
+import { Activity, Live, type Opened, useWide } from './day'
 import { FinishSetup } from './finish-setup'
-import { BookingsToday, Demand, Themes } from './insights'
+import { BookingsToday, Customers } from './insights'
 import { Needs } from './needs'
+import { AskBox, Greeting, Numbers } from './numbers'
 import { RunBody } from './run'
 import { StoryBody } from './story'
 
@@ -18,16 +20,23 @@ const route = getRouteApi('/_authenticated/home/')
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /**
- * Home: the period in one sentence and four numbers, what needs you (one ranked list with a button each), then
- * everything the AI and the shop did. Beside it, what customers want and today's bookings; a chat or routine run
- * picked from the timeline opens there instead (a sheet on phones).
+ * Home (after Linear's Inbox, Stripe's and Shopify's Home): a greeting and a box to ask the Assistant, three numbers
+ * that open their pages, what needs you with same-kind asks folded into one row, then a few highlights with the full
+ * log a click away. Beside it, today's bookings and what customers wanted; a chat or routine run picked from the
+ * highlights opens there instead (a sheet on phones).
  */
+/** The week by default: a single day is often empty for a small shop. */
+const daysShown = (picked: 0 | 1 | 30 | undefined) => picked ?? 7
+
+/** What Home shows first, for its route loader. */
+export const preloadHome = (queryClient: QueryClient, picked: 0 | 1 | 30 | undefined) =>
+  prefetch(queryClient, aiDayQuery(daysShown(picked), tz), needsQuery, todayQuery)
+
 export function HomePage() {
   const { days: picked } = route.useSearch()
   const navigate = useNavigate()
   const wide = useWide()
-  // The week by default: a single day is often empty for a small shop.
-  const days = picked ?? 7
+  const days = daysShown(picked)
   const day = useQuery(aiDayQuery(days, tz))
   const needs = useQuery(needsQuery)
   const shop = useQuery(todayQuery)
@@ -39,7 +48,8 @@ export function HomePage() {
       <RunBody key={o.id} runId={o.id} onClose={onClose} />
     )
   const s = shop.data
-  const insights = s && (s.demand.asked > 0 || !!s.themes?.items.length || s.bookings.length > 0)
+  const insights =
+    s && (s.demand.asked > 0 || s.demand.notFound.length > 0 || !!s.themes?.items.length || s.bookings.length > 0)
 
   return (
     <div className="flex min-h-0 flex-1 text-[13px]">
@@ -77,18 +87,18 @@ export function HomePage() {
         ) : (
           <div className="flex flex-col gap-6 px-4 pt-5 pb-10 md:px-6">
             <section aria-label="In short" className="flex flex-col gap-3">
-              <Sentence day={day.data} needs={needs.data?.length ?? 0} />
-              <Tiles day={day.data} />
+              <Greeting />
+              <AskBox />
+              <Numbers day={day.data} />
             </section>
             <FinishSetup />
             {needs.data && <Needs items={needs.data} />}
             {s && <TargetsCard targets={s.targets} />}
-            <Timeline day={day.data} days={days} opened={opened} onOpen={setOpened} />
+            <Activity day={day.data} days={days} opened={opened} onOpen={setOpened} />
             {!wide && s && insights && (
               <>
                 <BookingsToday items={s.bookings} />
-                <Demand demand={s.demand} />
-                <Themes themes={s.themes} />
+                <Customers demand={s.demand} themes={s.themes} />
               </>
             )}
           </div>
@@ -102,8 +112,7 @@ export function HomePage() {
           ) : s ? (
             <div className="flex flex-col gap-6 px-4 pt-5 pb-10">
               <BookingsToday items={s.bookings} />
-              <Demand demand={s.demand} />
-              <Themes themes={s.themes} />
+              <Customers demand={s.demand} themes={s.themes} />
             </div>
           ) : null}
         </aside>

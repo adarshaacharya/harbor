@@ -1,7 +1,7 @@
 import { pageFilters } from '@harbor/shared/pages'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { InboxLayout } from '@/features/inbox/inbox-layout'
+import { InboxLayout, preloadInbox } from '@/features/inbox/inbox-layout'
 
 // Filters live in the URL, so a view can be bookmarked and survives reloads.
 // All optional so plain links to /inbox stay valid; the inbox applies the defaults (All, Active).
@@ -20,5 +20,7 @@ export type InboxSearch = z.infer<typeof inboxSearch>
 
 export const Route = createFileRoute('/_authenticated/inbox')({
   validateSearch: inboxSearch,
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) => preloadInbox(context.queryClient, deps),
   component: InboxLayout,
 })

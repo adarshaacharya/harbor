@@ -22,6 +22,7 @@ export * from './examples.ts'
 export * from './phone.ts'
 export * from './plain-text.ts'
 export * from './posts.ts'
+export * from './reports.ts'
 export * from './sheet.ts'
 export * from './today.ts'
 
@@ -40,6 +41,7 @@ export const QUEUES = {
   ownerAnswer: 'owner.answer',
   returnUpdate: 'return.update',
   routineRun: 'routine.run',
+  reportRun: 'report.run',
   chatEvent: 'chat.event',
   catalogSync: 'catalog.sync',
   catalogPush: 'catalog.push',
@@ -316,6 +318,29 @@ export const conversationFilters = z.object({
   q: z.string().trim().max(100).optional(),
 })
 export type ConversationFilters = z.input<typeof conversationFilters>
+
+/**
+ * One page of a list that loads more as you scroll: `before` is the last item of the page already shown. The body
+ * stays the plain list; the server names the next page's `before` in the `X-Next-Before` header, or leaves it out
+ * at the end.
+ */
+export const pageQuery = z.object({
+  before: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+})
+export const NEXT_PAGE_HEADER = 'X-Next-Before'
+
+/**
+ * Just these rows of a list, as they show now (comma-separated ids): how the browser refreshes the rows a live change
+ * touched instead of the whole list. A row left out no longer belongs in that list.
+ */
+export const idsQuery = z.object({
+  ids: z
+    .string()
+    .transform((s) => s.split(',').filter(Boolean))
+    .pipe(z.array(z.uuid()).min(1).max(50))
+    .optional(),
+})
 
 export type ConversationCounts = {
   /** Chats the AI handed over (or where it's off), waiting for a person. */
@@ -711,7 +736,11 @@ export type ApprovalCard = {
 }
 
 /** What a change made that has its own page (a new agent, skill, routine…): the chat shows it with Open. */
-export type MadeItem = { kind: 'agent' | 'skill' | 'routine' | 'artifact' | 'knowledge'; name: string; link: string }
+export type MadeItem = {
+  kind: 'agent' | 'skill' | 'routine' | 'artifact' | 'knowledge' | 'report'
+  name: string
+  link: string
+}
 
 /** low: everyday changes; medium: prices moving a lot, orders, returns; high: money, deletions, many customers. */
 export const ASK_RISKS = ['low', 'medium', 'high'] as const
@@ -4750,9 +4779,10 @@ export const ROUTINE_CHANNEL_WORDS: Record<RoutineChannel, string> = {
 }
 /**
  * Routines the app runs in code instead of the AI, for a fixed job done the same way every time: the morning brief
- * (Today, sent where the owner is). Still an ordinary routine to switch off, move or send elsewhere.
+ * (Today, sent where the owner is), and a saved report's schedule (its recipe re-run, no AI). Still an ordinary
+ * routine to switch off, move or send elsewhere.
  */
-export const ROUTINE_BUILT_INS = ['today-brief'] as const
+export const ROUTINE_BUILT_INS = ['today-brief', 'report'] as const
 export type RoutineBuiltIn = (typeof ROUTINE_BUILT_INS)[number]
 export type RoutineRunSource = 'schedule' | 'event' | 'manual'
 export type RoutineRunStatus = 'running' | 'done' | 'quiet' | 'failed' | 'skipped'
@@ -4877,6 +4907,22 @@ export const routineTriggerSchema = z.discriminatedUnion('type', [
 /** A job's extra times (Routines can have several, each firing on its own); never an event. */
 export const timedTriggerSchema = z.discriminatedUnion('type', [...timedTriggers])
 export const ROUTINE_MAX_TRIGGERS = 5
+
+/** A saved report's schedule: when it runs, where it's sent, and whether only when its numbers moved. */
+export const reportScheduleSchema = z.object({
+  trigger: timedTriggerSchema.describe('When it runs: daily, weekly, hourly, or once'),
+  channels: z
+    .array(z.enum(['inbox', 'telegram', 'email']))
+    .min(1, 'Pick where to send it')
+    .max(3)
+    .describe('Where it is sent: inbox (the bell), telegram, email'),
+  sendWhen: z.enum(['always', 'changed']).describe('changed: send only when its numbers moved since the last run'),
+  summarize: z
+    .boolean()
+    .optional()
+    .describe('Add a short AI note on what changed since the last run; only when the owner asks for one'),
+})
+export type ReportSchedule = z.infer<typeof reportScheduleSchema>
 
 export const routineFollowUpSchema = z.object({
   firstAfterHours: z.number().min(0).max(720),
@@ -5879,6 +5925,11 @@ export type AiDay = {
   month: { spentUsd: number; limitUsd: number | null }
   reasons: { kind: HandoverKind; label: string; count: number }[]
   events: AiDayEvent[]
+  /**
+   * Day by day, oldest first, for Home's sparklines: the period's days, or the 7 days up to it when it is one day.
+   * Money is in the shop's currency; `solved` counts chats the AI finished with no handover and no team reply.
+   */
+  trend: { day: string; sold: number; paid: number; chats: number; solved: number }[]
 }
 
 /** One routine run for the AI's day side panel: its steps, where it stopped, and what it changed (each undoable). */

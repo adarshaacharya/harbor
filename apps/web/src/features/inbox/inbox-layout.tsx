@@ -1,6 +1,7 @@
 import { attachmentLabel, CHANNELS, type ConversationListItem } from '@harbor/shared'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link, Outlet, useNavigate, useParams } from '@tanstack/react-router'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { Bot, Check, Flag, Image, Inbox, ListFilter, MessagesSquare, SearchIcon, UserRound, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -19,11 +20,20 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { useAiReplying } from '@/context/ai-replying'
 import { useRealtimeStatus } from '@/context/realtime-provider'
 import { useAgents } from '@/features/agents/use-agents'
 import { useListKeys } from '@/hooks/use-list-keys'
-import { bulkConversations, conversationCountsQuery, conversationListQuery, inboxesQuery, labelsQuery } from '@/lib/api'
+import {
+  bulkConversations,
+  conversationCountsQuery,
+  conversationListQuery,
+  inboxesQuery,
+  labelsQuery,
+  uniqueById,
+} from '@/lib/api'
+import { prefetch } from '@/lib/prefetch'
 import { cn } from '@/lib/utils'
 import type { InboxSearch } from '@/routes/_authenticated/inbox/route'
 import { ContactAvatar, channelMeta, contactLabel, shortTime } from './channel'
@@ -43,11 +53,35 @@ const views = [
 const statusLabel = { active: 'Active', snoozed: 'Snoozed', resolved: 'Resolved', all: 'All statuses' } as const
 const senderPrefix = { user: 'You:', ai: 'AI:', system: '', contact: '' } as const
 
+/** A chat row's usual height, the list's padding, and how near the end the next page loads. */
+const ROW_PX = 60
+const LIST_PADDING_PX = 6
+const LOAD_MORE_PX = 600
+
 type Filters = InboxSearch & { view: NonNullable<InboxSearch['view']>; status: NonNullable<InboxSearch['status']> }
+
+/** The URL's filters with the defaults filled in: All, Active. */
+const withDefaults = (raw: InboxSearch): Filters => ({
+  ...raw,
+  view: raw.view ?? 'all',
+  status: raw.status ?? 'active',
+})
+
+/** What the inbox list shows first, for its route loader. */
+export function preloadInbox(queryClient: QueryClient, raw: InboxSearch) {
+  const search = withDefaults(raw)
+  prefetch(
+    queryClient,
+    conversationListQuery(search),
+    conversationCountsQuery(search.status),
+    labelsQuery,
+    inboxesQuery,
+  )
+}
 
 export function InboxLayout() {
   const raw = route.useSearch()
-  const search: Filters = { ...raw, view: raw.view ?? 'all', status: raw.status ?? 'active' }
+  const search = withDefaults(raw)
   const navigate = route.useNavigate()
   const { connected } = useRealtimeStatus()
   const { conversationId } = useParams({ strict: false })
@@ -55,7 +89,26 @@ export function InboxLayout() {
   const setSearch = (patch: Partial<InboxSearch>) =>
     navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
 
-  const { data: conversations = [], isPending, error } = useQuery(conversationListQuery(search))
+  const list = useInfiniteQuery(conversationListQuery(search))
+  const conversations = uniqueById(list.data?.pages.flatMap((p) => p.items) ?? [])
+  const { isPending, error } = list
+  // Only the rows in view are drawn; the next page loads as the end comes near.
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
+  const rows = useVirtualizer({
+    count: conversations.length,
+    getScrollElement: () => scroller,
+    estimateSize: () => ROW_PX,
+    getItemKey: (i) => conversations[i]?.id ?? i,
+    paddingStart: LIST_PADDING_PX,
+    paddingEnd: LIST_PADDING_PX,
+    overscan: 8,
+    useFlushSync: false,
+  })
+  const loadMore = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget
+    const nearEnd = el.scrollHeight - el.scrollTop - el.clientHeight < LOAD_MORE_PX
+    if (nearEnd && list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage()
+  }
   // Chats picked for one action at once; only ones still in the list count.
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const selected = conversations.filter((c) => picked.has(c.id)).map((c) => c.id)
@@ -76,6 +129,7 @@ export function InboxLayout() {
       void (id
         ? go({ to: '/inbox/$conversationId', params: { conversationId: id }, search: true })
         : go({ to: '/inbox', search: true })),
+    (index) => rows.scrollToIndex(index, { align: 'auto' }),
   )
 
   // Type freely; the server search runs once typing pauses.
@@ -188,7 +242,7 @@ export function InboxLayout() {
           {(search.status !== 'active' || activeFilters > 0) && <ActiveFilters search={search} onChange={setSearch} />}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={setScroller} onScroll={loadMore} className="min-h-0 flex-1 overflow-y-auto">
           {isPending && (
             <div className="flex flex-col gap-1 p-2">
               {Array.from({ length: 6 }, (_, i) => (
@@ -220,19 +274,34 @@ export function InboxLayout() {
             </Empty>
           )}
 
-          <ul className="flex flex-col p-1.5">
-            {conversations.map((c) => (
-              <li key={c.id}>
-                <ConversationRow
-                  conversation={c}
-                  active={c.id === conversationId}
-                  selected={picked.has(c.id)}
-                  selecting={selected.length > 0}
-                  onToggle={() => toggle(c.id)}
-                />
-              </li>
-            ))}
+          <ul aria-label="Conversations" className="relative mx-1.5" style={{ height: rows.getTotalSize() }}>
+            {rows.getVirtualItems().map((row) => {
+              const c = conversations[row.index]
+              if (!c) return null
+              return (
+                <li
+                  key={row.key}
+                  data-index={row.index}
+                  ref={rows.measureElement}
+                  className="absolute inset-x-0 top-0"
+                  style={{ transform: `translateY(${row.start}px)` }}
+                >
+                  <ConversationRow
+                    conversation={c}
+                    active={c.id === conversationId}
+                    selected={picked.has(c.id)}
+                    selecting={selected.length > 0}
+                    onToggle={() => toggle(c.id)}
+                  />
+                </li>
+              )
+            })}
           </ul>
+          {list.isFetchingNextPage && (
+            <div className="flex justify-center pb-3 text-muted-foreground">
+              <Spinner />
+            </div>
+          )}
         </div>
         {selected.length > 0 && <BulkBar ids={selected} onClear={() => setPicked(new Set())} />}
       </section>

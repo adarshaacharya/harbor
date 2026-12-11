@@ -72,6 +72,12 @@ import type {
   ProductMustHaves,
   QuietHours,
   ReferralOffer,
+  ReportFigures,
+  ReportRecipe,
+  ReportRunFile,
+  ReportRunSource,
+  ReportRunStatus,
+  ReportSendWhen,
   ReturnItem,
   ReturnState,
   ReturnWant,
@@ -2362,6 +2368,57 @@ export const routineRuns = pgTable(
     uniqueIndex('routine_runs_key_uq').on(t.routineId, t.key),
     index('routine_runs_routine_idx').on(t.routineId, t.startedAt.desc()),
   ],
+)
+
+/**
+ * A report saved from the Assistant chat: the recipe it ran (queries, sandbox commands, files), re-run by code with
+ * no AI. A schedule is a routine pointing here (step 2).
+ */
+export const reports = pgTable(
+  'reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    title: text('title').notNull(),
+    /** What the owner asked, in their words, from the chat. */
+    question: text('question'),
+    recipe: jsonb('recipe').$type<ReportRecipe>().notNull(),
+    /** A short "what changed" line per run, on the cheap model. */
+    summarize: boolean('summarize').notNull().default(false),
+    sendWhen: text('send_when').$type<ReportSendWhen>().notNull().default('always'),
+    /** The routine that runs it on a schedule, if any. */
+    routineId: uuid('routine_id').references(() => routines.id, { onDelete: 'set null' }),
+    /** The Assistant chat it was saved from. */
+    sourceChatId: text('source_chat_id'),
+    createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [index('reports_shop_idx').on(t.shopId, t.createdAt)],
+)
+
+/** One run of a saved report: its key figures and the files it made. */
+export const reportRuns = pgTable(
+  'report_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    reportId: uuid('report_id')
+      .notNull()
+      .references(() => reports.id, { onDelete: 'cascade' }),
+    source: text('source').$type<ReportRunSource>().notNull(),
+    status: text('status').$type<ReportRunStatus>().notNull().default('running'),
+    summary: text('summary'),
+    figures: jsonb('figures').$type<ReportFigures>().notNull().default({}),
+    files: jsonb('files').$type<ReportRunFile[]>().notNull().default([]),
+    /** The recipe broke and was fixed for this run (step 3). */
+    repaired: boolean('repaired').notNull().default(false),
+    costUsd: doublePrecision('cost_usd'),
+    error: text('error'),
+    aiTraceId: text('ai_trace_id'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('report_runs_report_idx').on(t.reportId, t.startedAt.desc())],
 )
 
 /** Things that happened in a shop (an order paid, stock running low), waiting to start routines. */

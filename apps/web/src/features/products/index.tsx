@@ -9,7 +9,7 @@ import {
 } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useDebouncedCallback } from '@tanstack/react-pacer'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
 import {
@@ -82,6 +82,7 @@ import {
 } from '@/lib/api'
 import type { DataTableFeatures } from '@/lib/data-table-features'
 import { toTableQuery } from '@/lib/data-table-query'
+import { prefetch } from '@/lib/prefetch'
 import { cn } from '@/lib/utils'
 import { savedToast } from '../changes/undo'
 import { FillDetails } from './details'
@@ -166,6 +167,15 @@ function productStats(sum: ProductsSummary, setFilter: (f: StockFilter) => void)
   ]
 }
 
+/** The table before anyone pages, sorts or filters. */
+const FIRST_PAGE = { pagination: { pageIndex: 0, pageSize: PAGE_SIZE }, sorting: [], columnFilters: [] }
+
+/** What Products shows first, for its route loader; the table's first page only when the URL holds no table state. */
+export function preloadProducts(queryClient: QueryClient, tableInUrl: boolean) {
+  prefetch(queryClient, productsSummaryQuery, workspaceQuery)
+  if (!tableInUrl) prefetch(queryClient, productsTableQuery(toTableQuery(FIRST_PAGE)))
+}
+
 export function Products() {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
@@ -200,7 +210,7 @@ export function Products() {
     data: rows,
     columns,
     getRowId: (p) => p.id,
-    initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
+    initialState: FIRST_PAGE,
   })
   const debounceSearch = useDebouncedCallback(
     (value: string) => {
@@ -208,7 +218,7 @@ export function Products() {
       setToggled({})
       table.setPageIndex(0)
     },
-    { wait: 300 },
+    { key: 'product-search', wait: 300 },
   )
   const { data, isPending, isFetching, error } = useQuery(
     productsTableQuery(toTableQuery(state, query), filter === 'all' ? undefined : filter),

@@ -239,7 +239,7 @@ function useDataTable<TData extends RowData>({
       void setPage(1)
       void setFilterParams(Object.fromEntries(params))
     },
-    { wait: debounceMs },
+    { key: 'table-filters', wait: debounceMs },
   )
 
   function onColumnFiltersChange(updater: Updater<ColumnFiltersState>) {

@@ -19,14 +19,19 @@ const failed = (result: unknown): result is Failed => (result as { ok?: unknown 
 export function actionRoute<R>(
   tool: ChangeTool,
   how: {
-    /** The tool's input from the request (path params, body), checked against the tool's own schema. */
+    /**
+     * The tool's input from the request (path params, body), checked against the tool's own schema; or a response
+     * to send instead (e.g. 404 when what the path names isn't there).
+     */
     input: (c: Context<AuthEnv>) => unknown | Promise<unknown>
     /** What the page gets back; the tool's result when left out. */
     reply?: (c: Context<AuthEnv>, result: R) => Response | Promise<Response>
   },
 ) {
   const handler: Handler<AuthEnv> = async (c) => {
-    const parsed = tool.schema.safeParse(await how.input(c))
+    const raw = await how.input(c)
+    if (raw instanceof Response) return raw
+    const parsed = tool.schema.safeParse(raw)
     if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Check what you entered' }, 400)
     const input = parsed.data as never
     const checked = await tool.check(input)

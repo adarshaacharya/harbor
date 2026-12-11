@@ -7,6 +7,7 @@ const TESTS = 'Tests a setting; nothing in the shop changes'
 const PREVIEWS = 'Shows a form what would happen; in chat the approval card is the preview'
 const ACCOUNTS = 'Accounts, passwords and sign-ins stay with people'
 const KEYS = 'Connects an outside app: it needs keys or a browser sign-in, which never go through chat'
+const READS = 'Runs a saved report again: reads shop data, changes nothing'
 const OWN_LIMITS = 'The AI never changes its own limits (what needs asking first, what it may spend)'
 const SCREEN =
   'Part of a screen (drafting, reading a file into a form, marking seen, the chat itself), not a change to the shop'
@@ -108,6 +109,8 @@ export const BUTTON_ONLY: Record<string, string> = {
   'DELETE /api/push/subscriptions': ACCOUNTS,
   'POST /api/push/subscriptions': ACCOUNTS,
   'POST /api/push/test': TESTS,
+  'POST /api/reports/saved/:id/run': READS,
+  'POST /api/reports/saved/files/:name/share': 'Makes a 30-day link to one report file; changes nothing',
   'POST /api/routines/draft': SCREEN,
   'POST /api/routines/runs/:runId/seen': SCREEN,
   'POST /api/routines/updates/seen': SCREEN,
@@ -273,17 +276,9 @@ export const NOT_YET: string[] = [
   'POST /api/money/remind',
   // /api/orders
   'POST /api/orders',
-  'POST /api/orders/:id/cancel',
   'POST /api/orders/:id/change',
-  'POST /api/orders/:id/confirm',
-  'POST /api/orders/:id/delivered',
-  'POST /api/orders/:id/fulfill',
   'POST /api/orders/:id/invoice',
-  'POST /api/orders/:id/paid',
-  'PUT /api/orders/:id/pay-by',
   'POST /api/orders/:id/payment-link',
-  'POST /api/orders/:id/returned',
-  'PUT /api/orders/:id/tags',
   // /api/payments
   'POST /api/payments/methods',
   'DELETE /api/payments/methods/:id',

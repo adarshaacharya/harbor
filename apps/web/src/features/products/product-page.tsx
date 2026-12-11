@@ -1,5 +1,5 @@
 import { formatMoney, type ProductItem } from '@harbor/shared'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { MoreHorizontal, Trash2 } from 'lucide-react'
@@ -22,6 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useAbility } from '@/hooks/use-ability'
 import { deleteProduct, productsQuery, stockHistoryQuery, updateProduct } from '@/lib/api'
+import { prefetch } from '@/lib/prefetch'
 import { ChangeHistory, savedToast } from '../changes/undo'
 import { ProductForm } from './product-form'
 import { ProductReviews } from './reviews'
@@ -30,6 +31,10 @@ import { ProductReviews } from './reviews'
  * A product on its own page: everything about it is edited in one form with one Save (see ProductForm). Showing it
  * to the AI and deleting it are actions in the header, done at once.
  */
+/** What a product's page shows first, for its route loader. */
+export const preloadProduct = (queryClient: QueryClient, productId: string) =>
+  prefetch(queryClient, productsQuery, stockHistoryQuery(productId))
+
 export function ProductPage({ productId }: { productId?: string }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()

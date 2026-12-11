@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { XIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -53,6 +54,7 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const scopeId = React.useId()
   return (
     <DialogPortal data-slot='dialog-portal'>
       <DialogOverlay />
@@ -64,7 +66,10 @@ function DialogContent({
         )}
         {...props}
       >
-        {children}
+        {/* Shortcuts behind the dialog pause while it's open. */}
+        <HotkeysProvider scope={`dialog-${scopeId}`} exclusive>
+          {children}
+        </HotkeysProvider>
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot='dialog-close'

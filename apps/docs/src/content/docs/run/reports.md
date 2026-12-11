@@ -1,13 +1,13 @@
 ---
 title: Reports and targets
-description: What sold, how fast you answered, what the AI did alone, and whether you're on pace for your goal.
+description: What sold, how fast you answered, and whether you're on pace for your goal.
 sidebar:
   order: 7
 ---
 
 ## Reports
 
-**Reports** has two tabs. Pick a range (30 days by default) and each number is compared with the days before.
+**Reports** has three tabs: **Overview**, **Your reports** and **Targets**. On Overview, pick a range (30 days by default) and each number is compared with the days before.
 
 ### Overview
 
@@ -27,22 +27,37 @@ Below are charts and tables.
 - **Deliveries:** cash on delivery, parcels that came back, and what returns cost you
 - **Came back most:** the towns where parcels return, so you can ask for an advance there
 - **From ads:** appears once an ad starts a chat
-- **Links:** for links the AI sent, how many were opened and what was ordered after
+- **Links:** links the AI sent in chats (how many were opened and what was ordered after), then your [links and sale pages](/grow/links-and-codes/)
 
-### AI results
+How well the AI is doing (solved alone, right answers, product search) is in [Review → Results](/team/checking/#results).
 
-The honest scorecard for your AI team.
+## Your reports
 
-| Tile | Means |
-| --- | --- |
-| **Solved with no person** | Chats the AI finished alone |
-| **Orders the AI took** | |
-| **Rated helpful** | From customers, once you have ratings |
-| **Flagged** | Chats the quality check thought went wrong |
+Any answer the assistant gives from your shop's data (a table, a chart, a spreadsheet, a PDF) can be saved and run again.
 
-Also here: the share of product chats that ended in an order within a week, what customers ask about, and for website chat, visitors who chatted with the AI against those who didn't, by who bought.
+- Under the answer, tap **Save as report** and name it. Or ask: "Save this as a report called Weekly sales."
+- It runs once straight away, on today's data.
+- **Run now** makes it again on fresh data. No AI is used, so it costs nothing and the numbers come from the same steps every time.
+- A report's page shows its latest files (tables previewed), its past runs, and the chat it came from.
 
-Switch on **Ask "Was this helpful?"** to collect ratings. The question goes out once, when a chat the AI handled alone goes quiet.
+If a run breaks, for example because something in your data changed, the AI gets one try at fixing its steps. If it makes the same files again, the fix is kept for next time and the run says so. If not, the run says why it failed. The fix uses a little AI; it's skipped when the shop has reached its AI limit.
+
+**Ask about this** under a run opens the assistant about that run: "why did pending orders go up?"
+
+### Files
+
+A report's files open only for your team, signed in. To send one to someone else, like an accountant, tap the link icon next to it: the link is copied and works for 30 days. Files of runs older than 90 days are deleted; their numbers stay.
+
+### Send it by itself
+
+On a report's page, tap **Send by itself**:
+
+- **How often:** every day, every week on the days you pick, or every few hours.
+- **Send to:** the bell, Telegram or email. Telegram and email get the files; email when your install can send it.
+- **Only when its numbers change:** a run with the same numbers as the last one is kept, not sent.
+- **Add a note on what changed:** a line or two on the biggest moves ("Pending orders 6 → 11"). Uses AI, very cheap.
+
+Or ask: "Send me this every Monday at 8 on Telegram." Each run is the saved steps on fresh data, with no AI unless you asked for the note. A failed run is always sent, and after three in a row it stops until you fix it. The schedule also shows under [Routines](/run/routines/), made by the app. **Schedule → Stop sending** takes it off.
 
 ## Targets
 

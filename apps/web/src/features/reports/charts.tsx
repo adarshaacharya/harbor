@@ -1,7 +1,15 @@
-import type { ReactNode } from 'react'
+import { areaY, barY, defineChart, lineY, stack } from '@tanstack/charts'
+import { crosshair } from '@tanstack/charts/crosshair'
+import { Chart } from '@tanstack/charts/react/tooltip'
+import { scaleBand } from '@tanstack/charts/scales/band'
+import { scaleLinear } from '@tanstack/charts/scales/linear'
+import { scalePoint } from '@tanstack/charts/scales/point'
+import { tooltip } from '@tanstack/charts/tooltip'
+import { type ReactNode, useMemo } from 'react'
 import { cn } from '@/lib/utils'
 
-export type Series = { key: string; label: string; className: string }
+/** One coloured part of a chart; `color` is any CSS colour, usually a theme variable, so it follows dark mode. */
+export type Series = { key: string; label: string; color: string }
 export type BarRow = { key: string; label: string; title: string; values: Record<string, number> }
 
 /** 1, 2, 2.5 or 5 times a power of ten: a round top for the y-axis. */
@@ -12,11 +20,55 @@ function niceMax(value: number) {
   return step * power
 }
 
-const LABEL_COUNT = 7
+// Tick labels and the axis take the muted text colour from the chart's wrapper; gridlines are the border colour.
+const TICK_LABELS = { fontSize: 11 }
+// Day names keep a gap between them; the rest are left out when the chart is narrow.
+const DAY_LABELS = { fontSize: 11, thin: { minGap: 12 } }
+/** Keyboard focus on the chart shows our ring, not the browser's outline. */
+const FOCUS =
+  'rounded-md [&_:focus-visible]:rounded-md [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring'
+const LINE = { stroke: 'var(--border)' }
+
+export function Swatch({ color, className }: { color: string; className?: string }) {
+  return <span style={{ background: color }} className={cn('size-2 shrink-0 rounded-[2px]', className)} />
+}
+
+/** A day's numbers, as every chart's tooltip shows them. */
+function TooltipRows({
+  title,
+  lines,
+  total,
+}: {
+  title: string
+  lines: { key: string; label: string; color?: string; value: string }[]
+  total?: { label: string; value: string }
+}) {
+  return (
+    // A custom tooltip body comes without the library's card, so it draws our popover itself.
+    <span className="flex min-w-36 flex-col gap-1 rounded-lg border bg-popover px-2.5 py-2 text-xs whitespace-nowrap text-popover-foreground shadow-md">
+      <span className="font-medium">{title}</span>
+      {lines.map((l) => (
+        <span key={l.key} className="flex items-center gap-2 text-muted-foreground">
+          {l.color && <Swatch color={l.color} />}
+          <span className="flex-1">{l.label}</span>
+          <span className="text-foreground tabular-nums">{l.value}</span>
+        </span>
+      ))}
+      {total && (
+        <span className={cn('flex justify-between gap-4 tabular-nums', lines.length > 0 && 'mt-0.5 border-t pt-1.5')}>
+          <span className="text-muted-foreground">{total.label}</span>
+          <span className="font-medium">{total.value}</span>
+        </span>
+      )}
+    </span>
+  )
+}
+
+type Segment = { row: string; series: string; value: number }
 
 /**
- * Columns from one baseline, stacked when there are several series. Bars stay at most 24px wide with a
- * 2px gap between segments; hovering or focusing a column shows its numbers.
+ * Columns from one baseline, stacked when there are several series, at most 24px wide with rounded tops. Hovering a
+ * column, or moving along with the arrow keys, shows its numbers.
  */
 export function BarChart({
   rows,
@@ -25,6 +77,8 @@ export function BarChart({
   formatAxis = format,
   empty,
   label,
+  height = 200,
+  compact = false,
 }: {
   rows: BarRow[]
   series: Series[]
@@ -33,111 +87,111 @@ export function BarChart({
   /** Shown over the empty plot when every value is zero. */
   empty: ReactNode
   label: string
+  height?: number
+  /** No axes: a small strip of bars, with only the first and last day named under it. */
+  compact?: boolean
 }) {
+  const byKey = useMemo(() => new Map(rows.map((r) => [r.key, r])), [rows])
   const totals = rows.map((r) => series.reduce((sum, s) => sum + (r.values[s.key] ?? 0), 0))
-  const max = niceMax(Math.max(...totals, 0))
-  const ticks = [max, max / 2, 0]
-  const every = Math.max(1, Math.ceil(rows.length / LABEL_COUNT))
   const isEmpty = totals.every((t) => t === 0)
 
+  const definition = useMemo(() => {
+    const segments: Segment[] = rows.flatMap((r) =>
+      series.map((s) => ({ row: r.key, series: s.key, value: r.values[s.key] ?? 0 })),
+    )
+    const busiest = Math.max(...rows.map((r) => series.reduce((sum, s) => sum + (r.values[s.key] ?? 0), 0)), 0)
+    // The strip has no axis to read, so its busiest day reaches the top.
+    const max = compact ? busiest || 1 : niceMax(busiest)
+    return defineChart({
+      marks: [
+        // The hovered or focused day's column, under its bars.
+        crosshair({ x: { band: { radius: 4, fill: 'var(--muted)', fillOpacity: 0.7 } }, y: false }),
+        barY(segments, {
+          x: 'row',
+          y: 'value',
+          z: 'series',
+          layout: stack({ order: series.map((s) => s.key) }),
+          maxThickness: 24,
+          radius: { end: compact ? 3 : 4 },
+        }),
+      ],
+      scales: {
+        x: {
+          scale: () =>
+            scaleBand<string>()
+              .domain(rows.map((r) => r.key))
+              .padding(compact ? 0.15 : 0.3),
+          axis: {
+            line: LINE,
+            ticks: { size: 0, format: (key: string) => byKey.get(key)?.label ?? key },
+            tickLabels: DAY_LABELS,
+          },
+        },
+        y: {
+          scale: scaleLinear().domain([0, max]),
+          grid: LINE,
+          axis: {
+            line: false,
+            ticks: { values: [0, max / 2, max], size: 0, format: formatAxis },
+            tickLabels: TICK_LABELS,
+          },
+        },
+      },
+      color: { domain: series.map((s) => s.key), range: series.map((s) => s.color) },
+      // The strip has no axes, gridlines or margins.
+      guides: !compact,
+      ...(compact && { margin: 0 }),
+      focus: 'group-x',
+      focusRing: false,
+      maxFocusDistance: Number.POSITIVE_INFINITY,
+      tooltip: { use: tooltip, anchor: 'group-center', placement: ['top', 'right', 'left', 'bottom'], motion: false },
+    })
+  }, [rows, series, byKey, formatAxis, compact])
+
+  const first = rows[0]
+  const last = rows.at(-1)
   return (
-    <figure aria-label={label} className="flex flex-col gap-2">
-      <div className="flex h-44 gap-2 md:h-52">
-        <div className="flex w-12 shrink-0 flex-col justify-between pb-0 text-end text-[11px] text-muted-foreground tabular-nums">
-          {ticks.map((t) => (
-            <span key={t} className="-my-1.5 leading-3">
-              {formatAxis(t)}
-            </span>
-          ))}
-        </div>
-        <div className="relative flex min-w-0 flex-1">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col justify-between">
-            {ticks.map((t) => (
-              <span key={t} className={cn('h-px', t === 0 ? 'bg-border' : 'bg-border/60')} />
-            ))}
+    <figure className="flex flex-col gap-1.5">
+      <div className="relative text-muted-foreground">
+        <Chart
+          definition={definition}
+          height={height}
+          ariaLabel={label}
+          className={FOCUS}
+          renderTooltipBody={({ points }) => {
+            const row = byKey.get(String(points[0]?.datum.row))
+            if (!row) return null
+            const total = series.reduce((sum, s) => sum + (row.values[s.key] ?? 0), 0)
+            return (
+              <TooltipRows
+                title={row.title}
+                lines={
+                  series.length > 1
+                    ? series.map((s) => ({
+                        key: s.key,
+                        label: s.label,
+                        color: s.color,
+                        value: format(row.values[s.key] ?? 0),
+                      }))
+                    : []
+                }
+                total={{ label: series.length > 1 ? 'Total' : (series[0]?.label ?? ''), value: format(total) }}
+              />
+            )
+          }}
+        />
+        {isEmpty && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-[13px]">
+            {empty}
           </div>
-          {isEmpty && (
-            <div className="absolute inset-0 flex items-center justify-center text-[13px] text-muted-foreground">
-              {empty}
-            </div>
-          )}
-          <div className="relative flex flex-1 items-end">
-            {rows.map((row, i) => {
-              const total = totals[i] ?? 0
-              const edge = i < rows.length / 5 ? 'start' : i > (rows.length * 4) / 5 ? 'end' : 'center'
-              return (
-                <button
-                  type="button"
-                  key={row.key}
-                  aria-label={`${row.title}: ${format(total)}`}
-                  className="group relative flex h-full min-w-0 flex-1 cursor-default items-end justify-center rounded-sm outline-none hover:bg-muted/70 focus-visible:bg-muted/70"
-                >
-                  {total > 0 && (
-                    <span
-                      style={{ height: `${(total / max) * 100}%` }}
-                      className="flex w-[70%] max-w-6 min-w-0.5 flex-col-reverse gap-0.5 overflow-hidden rounded-t-[4px]"
-                    >
-                      {series.map((s) => {
-                        const value = row.values[s.key] ?? 0
-                        return value > 0 ? (
-                          <span
-                            key={s.key}
-                            style={{ flexGrow: value }}
-                            className={cn('min-h-0.5 basis-0', s.className)}
-                          />
-                        ) : null
-                      })}
-                    </span>
-                  )}
-                  <span
-                    role="tooltip"
-                    className={cn(
-                      'pointer-events-none absolute bottom-full z-10 mb-1 hidden min-w-36 flex-col whitespace-nowrap gap-1 rounded-lg border bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-md group-hover:flex group-focus-visible:flex',
-                      edge === 'start' && 'start-0',
-                      edge === 'end' && 'end-0',
-                      edge === 'center' && 'start-1/2 -translate-x-1/2',
-                    )}
-                  >
-                    <span className="font-medium">{row.title}</span>
-                    {series.length > 1 &&
-                      series.map((s) => (
-                        <span key={s.key} className="flex items-center gap-2 text-muted-foreground">
-                          <span className={cn('size-2 rounded-[2px]', s.className)} />
-                          <span className="flex-1">{s.label}</span>
-                          <span className="text-foreground tabular-nums">{format(row.values[s.key] ?? 0)}</span>
-                        </span>
-                      ))}
-                    <span
-                      className={cn(
-                        'flex justify-between gap-4 tabular-nums',
-                        series.length > 1 && 'mt-0.5 border-t pt-1.5',
-                      )}
-                    >
-                      <span className="text-muted-foreground">{series.length > 1 ? 'Total' : series[0]?.label}</span>
-                      <span className="font-medium">{format(total)}</span>
-                    </span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        )}
       </div>
-      <div aria-hidden="true" className="flex gap-2 ps-14 text-[11px] text-muted-foreground">
-        <div className="relative h-3 flex-1">
-          {rows.map((row, i) =>
-            i % every === 0 ? (
-              <span
-                key={row.key}
-                style={{ insetInlineStart: `${((i + 0.5) / rows.length) * 100}%` }}
-                className={cn('absolute -translate-x-1/2 whitespace-nowrap', (i / every) % 2 === 1 && 'max-md:hidden')}
-              >
-                {row.label}
-              </span>
-            ) : null,
-          )}
+      {compact && first && last && (
+        <div aria-hidden="true" className="flex justify-between text-[11px] text-muted-foreground">
+          <span>{first.label}</span>
+          <span>{last.label}</span>
         </div>
-      </div>
+      )}
     </figure>
   )
 }
@@ -147,7 +201,7 @@ export function Legend({ series }: { series: Series[] }) {
     <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
       {series.map((s) => (
         <li key={s.key} className="flex items-center gap-1.5">
-          <span className={cn('size-2 rounded-[2px]', s.className)} />
+          <Swatch color={s.color} />
           {s.label}
         </li>
       ))}
@@ -217,8 +271,8 @@ export function HourHeatmap({ hours }: { hours: number[][] }) {
 export type LinePoint = { key: string; label: string; title: string; value: number; before?: number }
 
 /**
- * A line over days on one axis, with the period before as a dashed grey line when given. Hovering or focusing a day
- * shows both numbers; the area under the main line is lightly filled.
+ * A line over days on one axis, with the period before as a dashed grey line when given, and the area under the
+ * main line lightly filled. Hovering a day, or moving along with the arrow keys, shows both numbers.
  */
 export function LineChart({
   points,
@@ -227,6 +281,7 @@ export function LineChart({
   beforeLabel,
   format = (n) => n.toLocaleString(),
   floor,
+  height = 200,
 }: {
   points: LinePoint[]
   label: string
@@ -235,120 +290,81 @@ export function LineChart({
   format?: (value: number) => string
   /** Start the axis here instead of 0, for totals that move little (followers). */
   floor?: number
+  height?: number
 }) {
-  const values = points.flatMap((p) => [p.value, ...(p.before !== undefined ? [p.before] : [])])
-  const low = floor ?? 0
-  const max = low + niceMax(Math.max(...values, low + 1) - low)
-  const ticks = [max, (max + low) / 2, low]
-  const x = (i: number) => (points.length < 2 ? 50 : (i / (points.length - 1)) * 100)
-  const y = (v: number) => 100 - ((v - low) / (max - low)) * 100
-  const line = (pick: (p: LinePoint) => number | undefined) =>
-    points
-      .map((p, i) => [x(i), pick(p)] as const)
-      .filter(([, v]) => v !== undefined)
-      .map(([px, v]) => `${px},${y(v as number)}`)
-      .join(' ')
-  const every = Math.max(1, Math.ceil(points.length / LABEL_COUNT))
-  const hasBefore = points.some((p) => p.before !== undefined)
+  const byKey = useMemo(() => new Map(points.map((p) => [p.key, p])), [points])
+  const definition = useMemo(() => {
+    const low = floor ?? 0
+    const values = points.flatMap((p) => [p.value, ...(p.before !== undefined ? [p.before] : [])])
+    const max = low + niceMax(Math.max(...values, low + 1) - low)
+    const before = points.filter((p) => p.before !== undefined)
+    return defineChart({
+      marks: [
+        ...(before.length
+          ? [
+              lineY(before, {
+                id: 'before',
+                x: 'key',
+                y: 'before',
+                stroke: 'var(--muted-foreground)',
+                strokeOpacity: 0.6,
+                strokeWidth: 2,
+                strokeDasharray: '4 3',
+              }),
+            ]
+          : []),
+        areaY(points, { x: 'key', y1: low, y2: 'value', fill: 'var(--primary)', fillOpacity: 0.08 }),
+        lineY(points, { id: 'value', x: 'key', y: 'value', stroke: 'var(--primary)', strokeWidth: 2 }),
+        crosshair({ x: { stroke: 'var(--foreground)', strokeOpacity: 0.2 }, y: false }),
+      ],
+      scales: {
+        x: {
+          scale: () => scalePoint<string>().domain(points.map((p) => p.key)),
+          axis: {
+            line: LINE,
+            ticks: { size: 0, format: (key: string) => byKey.get(key)?.label ?? key },
+            tickLabels: DAY_LABELS,
+          },
+        },
+        y: {
+          scale: scaleLinear().domain([low, max]),
+          grid: LINE,
+          axis: {
+            line: false,
+            ticks: { values: [low, (low + max) / 2, max], size: 0, format: (n: number) => format(Math.round(n)) },
+            tickLabels: TICK_LABELS,
+          },
+        },
+      },
+      focus: 'group-x',
+      maxFocusDistance: Number.POSITIVE_INFINITY,
+      tooltip: { use: tooltip, placement: ['top', 'right', 'left', 'bottom'], motion: false },
+    })
+  }, [points, byKey, floor, format])
+
   return (
-    <figure aria-label={label} className="flex flex-col gap-2">
-      <div className="flex h-44 gap-2 md:h-52">
-        <div className="flex w-12 shrink-0 flex-col justify-between text-end text-[11px] text-muted-foreground tabular-nums">
-          {ticks.map((t) => (
-            <span key={t} className="-my-1.5 leading-3">
-              {format(Math.round(t))}
-            </span>
-          ))}
-        </div>
-        <div className="relative min-w-0 flex-1">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col justify-between">
-            {ticks.map((t, i) => (
-              <span key={t} className={cn('h-px', i === ticks.length - 1 ? 'bg-border' : 'bg-border/60')} />
-            ))}
-          </div>
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            className="absolute inset-0 size-full overflow-visible"
-          >
-            {hasBefore && (
-              <polyline
-                points={line((p) => p.before)}
-                fill="none"
-                className="stroke-muted-foreground/60"
-                strokeWidth="2"
-                strokeDasharray="4 3"
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-            <polygon points={`0,100 ${line((p) => p.value)} 100,100`} className="fill-primary/8" />
-            <polyline
-              points={line((p) => p.value)}
-              fill="none"
-              className="stroke-primary"
-              strokeWidth="2"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
+    <figure className="text-muted-foreground">
+      <Chart
+        definition={definition}
+        height={height}
+        ariaLabel={label}
+        className={FOCUS}
+        renderTooltipBody={({ points: focused }) => {
+          const p = byKey.get(String(focused[0]?.datum.key))
+          if (!p) return null
+          return (
+            <TooltipRows
+              title={p.title}
+              lines={[
+                { key: 'value', label: valueLabel, value: format(p.value) },
+                ...(p.before !== undefined
+                  ? [{ key: 'before', label: beforeLabel ?? '', value: format(p.before) }]
+                  : []),
+              ]}
             />
-          </svg>
-          <div className="absolute inset-0 flex">
-            {points.map((p, i) => {
-              const edge = i < points.length / 5 ? 'start' : i > (points.length * 4) / 5 ? 'end' : 'center'
-              return (
-                <button
-                  type="button"
-                  key={p.key}
-                  aria-label={`${p.title}: ${format(p.value)}`}
-                  className="group relative h-full min-w-0 flex-1 cursor-default outline-none"
-                >
-                  <span className="absolute inset-y-0 start-1/2 hidden w-px bg-foreground/20 group-hover:block group-focus-visible:block" />
-                  <span
-                    className="absolute start-1/2 hidden size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary group-hover:block group-focus-visible:block"
-                    style={{ top: `${y(p.value)}%` }}
-                  />
-                  <span
-                    role="tooltip"
-                    className={cn(
-                      'pointer-events-none absolute top-0 z-10 hidden min-w-36 flex-col gap-1 rounded-lg border bg-popover px-2.5 py-2 text-xs whitespace-nowrap text-popover-foreground shadow-md group-hover:flex group-focus-visible:flex',
-                      edge === 'start' && 'start-0',
-                      edge === 'end' && 'end-0',
-                      edge === 'center' && 'start-1/2 -translate-x-1/2',
-                    )}
-                  >
-                    <span className="font-medium">{p.title}</span>
-                    <span className="flex justify-between gap-4 tabular-nums">
-                      <span className="text-muted-foreground">{valueLabel}</span>
-                      <span className="font-medium">{format(p.value)}</span>
-                    </span>
-                    {p.before !== undefined && (
-                      <span className="flex justify-between gap-4 tabular-nums">
-                        <span className="text-muted-foreground">{beforeLabel}</span>
-                        <span>{format(p.before)}</span>
-                      </span>
-                    )}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      </div>
-      <div aria-hidden="true" className="flex gap-2 ps-14 text-[11px] text-muted-foreground">
-        <div className="relative h-3 flex-1">
-          {points.map((p, i) =>
-            i % every === 0 ? (
-              <span
-                key={p.key}
-                style={{ insetInlineStart: `${x(i)}%` }}
-                className={cn('absolute -translate-x-1/2 whitespace-nowrap', (i / every) % 2 === 1 && 'max-md:hidden')}
-              >
-                {p.label}
-              </span>
-            ) : null,
-          )}
-        </div>
-      </div>
+          )
+        }}
+      />
     </figure>
   )
 }

@@ -18,6 +18,7 @@ import { handleChatStream } from '@mastra/ai-sdk'
 import { toAISdkMessages } from '@mastra/ai-sdk/ui'
 import { Mastra } from '@mastra/core'
 import { Agent } from '@mastra/core/agent'
+import type { MastraDBMessage } from '@mastra/core/agent/message-list'
 import type { BackgroundTask } from '@mastra/core/background-tasks'
 import type { MastraModelConfig } from '@mastra/core/llm'
 import { RequestContext } from '@mastra/core/request-context'
@@ -60,6 +61,7 @@ import {
   productPhotoReaderAgent,
   videoReaderAgent,
 } from './photos.ts'
+import { reportSummaryAgent } from './reports/summary.ts'
 import { routineAgent, runRoutineWorkflow } from './routines/run.ts'
 import { SHOP_SCORERS } from './scorers.ts'
 import { TraceLabels } from './trace-labels.ts'
@@ -340,6 +342,7 @@ export function getMastra(): Mastra {
         salesDraftAgent,
         shopAssistant: shopAssistant(),
         routineAgent,
+        reportSummary: reportSummaryAgent,
         copilot: copilotAgent,
         trends: trendsAgent,
         'trends-searcher': trendsSearcher,
@@ -543,6 +546,12 @@ async function assistantReply(key: string, result: Awaited<ReturnType<Agent['gen
     .filter(Boolean)
     .join('\n\n')
   const calls = result.steps.flatMap((s) => s.toolCalls.map((c) => c.payload))
+  // Files it shared (share-sandbox-file), sent as documents: Telegram has no file cards.
+  const files = result.steps
+    .flatMap((s) => s.toolResults.map((r) => r.payload))
+    .filter((r) => r.toolName === 'shareSandboxFile' || r.toolName === 'share-sandbox-file')
+    .map((r) => r.result as { ok?: boolean; url?: string; name?: string })
+    .flatMap((r) => (r?.ok && r.url && r.name ? [{ url: r.url, name: r.name }] : []))
   const paused =
     result.finishReason === 'suspended'
       ? (result.suspendPayload as {
@@ -562,6 +571,7 @@ async function assistantReply(key: string, result: Awaited<ReturnType<Agent['gen
   return {
     text: (text || result.text).trim(),
     tools: calls.map((c) => c.toolName),
+    files,
     waiting:
       paused && result.runId
         ? {
@@ -1248,6 +1258,21 @@ export async function pinAssistantChat(who: ChatOf, pinned: boolean) {
   await memory.updateThread({ id: threadId, title: thread.title ?? '', metadata: { pinned } })
 }
 
+/**
+ * Writes a finished chat straight to memory, with no model: for browser tests that need a real chat on the server
+ * (its stored tool calls), e.g. saving a report from it. Skips memory's own save, so nothing is embedded.
+ */
+export async function seedAssistantChat(who: ChatOf, title: string, messages: MastraDBMessage[]) {
+  const memory = await boundMemory()
+  const { thread, resource } = memoryFor(who.agentKey ?? 'assistant', who.userId, who.chat)
+  const now = new Date()
+  await memory.saveThread({
+    thread: { id: thread.id, resourceId: resource, title, metadata: thread.metadata, createdAt: now, updatedAt: now },
+  })
+  const store = await memory.storage.getStore('memory')
+  await store?.saveMessages({ messages: messages.map((m) => ({ ...m, threadId: thread.id, resourceId: resource })) })
+}
+
 export async function forgetAssistantChat(who: ChatOf) {
   const { threadId } = threadOf(who.agentKey ?? 'assistant', who.userId, who.chat)
   await (await boundMemory()).deleteThread(threadId)
@@ -1464,6 +1489,7 @@ export const agentNote = {
     decidePendingMemory(await boundMemory(), agentKey, id, keep),
 }
 export { orderActions } from './actions/orders.ts'
+export { reportActions } from './actions/reports.ts'
 export { assistantToolNames } from './agents/shop-assistant.ts'
 export { answerFromChat, artifactStepMessage, choicesAsText } from './artifacts/chat.ts'
 export { draftNewArtifact, skillWords } from './artifacts/create.ts'
@@ -1478,6 +1504,8 @@ export {
 } from './artifacts/engine.ts'
 export { ARTIFACT_TEMPLATES } from './artifacts/templates.ts'
 export { type ChangeTool, isChangeTool } from './change-tool.ts'
+export { queueReportRun, runReport } from './reports/run.ts'
+export { setReportSchedule } from './reports/schedule.ts'
 export { setTrendsModel } from './trends/agents.ts'
 export { pageText, type SearchBackend, setSearchBackend } from './trends/search.ts'
 export { answerMarketPlan, startMarketReport } from './trends/start.ts'

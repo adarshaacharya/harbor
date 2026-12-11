@@ -39,6 +39,22 @@
   --chart-4: oklch(0.7 0.15 65);
   --chart-5: oklch(0.8 0.008 90);
 
+  /* Series colours for charts, legends and swatches. Neighbours stay apart for colour-blind readers in both themes
+     (checked with the dataviz palette validator); channels sit close to their own brand. */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #7c5cd6;
+  --series-6: #e87ba4;
+  --series-7: #008300;
+  --series-8: #5b6b7a;
+  --series-whatsapp: #1daa55;
+  --series-messenger: #0084ff;
+  --series-instagram: #e1306c;
+  --series-email: #7c5cd6;
+  --series-widget: #e8673c;
+
   --sidebar: oklch(0.967 0.004 91);
   --sidebar-foreground: oklch(0.36 0.007 298);
   --sidebar-primary: var(--primary);
@@ -83,6 +99,19 @@
   --chart-3: oklch(0.733 0.143 156);
   --chart-4: oklch(0.759 0.13 75);
   --chart-5: oklch(0.45 0.01 286);
+
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #8b6ce0;
+  --series-6: #d55181;
+  --series-8: #8696a5;
+  --series-whatsapp: #1e9e50;
+  --series-messenger: #1f82e0;
+  --series-instagram: #e0457a;
+  --series-email: #8d78e3;
+  --series-widget: #e26a3e;
 
   --sidebar: oklch(0.179 0.004 286);
   --sidebar-foreground: oklch(0.82 0.007 300);

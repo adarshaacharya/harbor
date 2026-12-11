@@ -97,6 +97,7 @@ import { Route as AuthenticatedAgentsAgentIdBuildRouteImport } from './routes/_a
 import { Route as AuthenticatedAgentsArtifactsArtifactIdRouteImport } from './routes/_authenticated/agents/artifacts.$artifactId'
 import { Route as AuthenticatedAgentsNewRulesRouteImport } from './routes/_authenticated/agents/new_.rules'
 import { Route as AuthenticatedAgentsSkillsSkillIdRouteImport } from './routes/_authenticated/agents/skills.$skillId'
+import { Route as AuthenticatedReportsSavedReportIdRouteImport } from './routes/_authenticated/reports/saved/$reportId'
 import { Route as AuthenticatedSettingsConnectorsIndexRouteImport } from './routes/_authenticated/settings/connectors/index'
 import { Route as AuthenticatedSettingsConnectorsConnectorIdRouteImport } from './routes/_authenticated/settings/connectors/$connectorId'
 import { Route as AuthenticatedSettingsConnectorsNewRouteImport } from './routes/_authenticated/settings/connectors/new'
@@ -609,6 +610,12 @@ const AuthenticatedAgentsSkillsSkillIdRoute =
     path: '/agents/skills/$skillId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedReportsSavedReportIdRoute =
+  AuthenticatedReportsSavedReportIdRouteImport.update({
+    id: '/reports/saved/$reportId',
+    path: '/reports/saved/$reportId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSettingsConnectorsIndexRoute =
   AuthenticatedSettingsConnectorsIndexRouteImport.update({
     id: '/connectors/',
@@ -758,6 +765,7 @@ export interface FileRoutesByFullPath {
   '/agents/artifacts/$artifactId': typeof AuthenticatedAgentsArtifactsArtifactIdRoute
   '/agents/new/rules': typeof AuthenticatedAgentsNewRulesRoute
   '/agents/skills/$skillId': typeof AuthenticatedAgentsSkillsSkillIdRoute
+  '/reports/saved/$reportId': typeof AuthenticatedReportsSavedReportIdRoute
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
@@ -855,6 +863,7 @@ export interface FileRoutesByTo {
   '/agents/artifacts/$artifactId': typeof AuthenticatedAgentsArtifactsArtifactIdRoute
   '/agents/new/rules': typeof AuthenticatedAgentsNewRulesRoute
   '/agents/skills/$skillId': typeof AuthenticatedAgentsSkillsSkillIdRoute
+  '/reports/saved/$reportId': typeof AuthenticatedReportsSavedReportIdRoute
   '/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
@@ -956,6 +965,7 @@ export interface FileRoutesById {
   '/_authenticated/agents/artifacts/$artifactId': typeof AuthenticatedAgentsArtifactsArtifactIdRoute
   '/_authenticated/agents/new_/rules': typeof AuthenticatedAgentsNewRulesRoute
   '/_authenticated/agents/skills/$skillId': typeof AuthenticatedAgentsSkillsSkillIdRoute
+  '/_authenticated/reports/saved/$reportId': typeof AuthenticatedReportsSavedReportIdRoute
   '/_authenticated/settings/connectors/$connectorId': typeof AuthenticatedSettingsConnectorsConnectorIdRoute
   '/_authenticated/settings/connectors/new': typeof AuthenticatedSettingsConnectorsNewRoute
   '/_authenticated/settings/connectors/sheet': typeof AuthenticatedSettingsConnectorsSheetRoute
@@ -1057,6 +1067,7 @@ export interface FileRouteTypes {
     | '/agents/artifacts/$artifactId'
     | '/agents/new/rules'
     | '/agents/skills/$skillId'
+    | '/reports/saved/$reportId'
     | '/settings/connectors/$connectorId'
     | '/settings/connectors/new'
     | '/settings/connectors/sheet'
@@ -1154,6 +1165,7 @@ export interface FileRouteTypes {
     | '/agents/artifacts/$artifactId'
     | '/agents/new/rules'
     | '/agents/skills/$skillId'
+    | '/reports/saved/$reportId'
     | '/settings/connectors/$connectorId'
     | '/settings/connectors/new'
     | '/settings/connectors/sheet'
@@ -1254,6 +1266,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agents/artifacts/$artifactId'
     | '/_authenticated/agents/new_/rules'
     | '/_authenticated/agents/skills/$skillId'
+    | '/_authenticated/reports/saved/$reportId'
     | '/_authenticated/settings/connectors/$connectorId'
     | '/_authenticated/settings/connectors/new'
     | '/_authenticated/settings/connectors/sheet'
@@ -1901,6 +1914,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentsSkillsSkillIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/reports/saved/$reportId': {
+      id: '/_authenticated/reports/saved/$reportId'
+      path: '/reports/saved/$reportId'
+      fullPath: '/reports/saved/$reportId'
+      preLoaderRoute: typeof AuthenticatedReportsSavedReportIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings/connectors/': {
       id: '/_authenticated/settings/connectors/'
       path: '/connectors'
@@ -2136,6 +2156,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgentsArtifactsArtifactIdRoute: typeof AuthenticatedAgentsArtifactsArtifactIdRoute
   AuthenticatedAgentsNewRulesRoute: typeof AuthenticatedAgentsNewRulesRoute
   AuthenticatedAgentsSkillsSkillIdRoute: typeof AuthenticatedAgentsSkillsSkillIdRoute
+  AuthenticatedReportsSavedReportIdRoute: typeof AuthenticatedReportsSavedReportIdRoute
   AuthenticatedAgentsAgentIdEventsNewRoute: typeof AuthenticatedAgentsAgentIdEventsNewRoute
   AuthenticatedRoutinesRoutineIdRunsRunIdRoute: typeof AuthenticatedRoutinesRoutineIdRunsRunIdRoute
 }
@@ -2182,6 +2203,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedAgentsArtifactsArtifactIdRoute,
   AuthenticatedAgentsNewRulesRoute: AuthenticatedAgentsNewRulesRoute,
   AuthenticatedAgentsSkillsSkillIdRoute: AuthenticatedAgentsSkillsSkillIdRoute,
+  AuthenticatedReportsSavedReportIdRoute:
+    AuthenticatedReportsSavedReportIdRoute,
   AuthenticatedAgentsAgentIdEventsNewRoute:
     AuthenticatedAgentsAgentIdEventsNewRoute,
   AuthenticatedRoutinesRoutineIdRunsRunIdRoute:

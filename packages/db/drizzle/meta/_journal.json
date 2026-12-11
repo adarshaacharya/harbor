@@ -1912,6 +1912,13 @@
       "when": 1796912620702,
       "tag": "0272_narrow_jimmy_woo",
       "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1796922318208,
+      "tag": "0273_silly_madripoor",
+      "breakpoints": true
     }
   ]
 }

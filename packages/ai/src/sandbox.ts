@@ -183,6 +183,9 @@ export const ownerFilePath = (extensions: string) =>
     'i',
   )
 
+/** A saved report's own session (`report-<id>`), apart from any teammate's: its runs never touch their files. */
+export const reportSandbox = (reportId: string) => new ShopSandbox(`report-${reportId}`)
+
 /** Puts files in data/inbox/ of a teammate's sandbox: for evals, which set up files the way a script would. */
 export async function putInSandbox(userId: string, files: { name: string; bytes: Uint8Array }[]) {
   if (!files.length) return
@@ -225,7 +228,7 @@ function csvCell(v: unknown) {
 
 const csvLines = (lines: unknown[][]) => lines.map((line) => line.map(csvCell).join(',')).join('\n')
 
-function toCsv(rows: Record<string, unknown>[]) {
+export function toCsv(rows: Record<string, unknown>[]) {
   const columns = [...new Set(rows.flatMap((r) => Object.keys(r)))]
   return csvLines([columns, ...rows.map((r) => columns.map((c) => r[c]))])
 }
@@ -308,7 +311,15 @@ export const readPhoto = createTool({
   },
 })
 
-const SHAREABLE = /^out\/[\w .()-]{1,100}\.(png|jpg|jpeg|pdf|csv|xlsx)$/i
+/** The media type of a finished file, by its extension. */
+export function sandboxFileType(path: string) {
+  const ext = path.split('.').pop()?.toLowerCase() ?? ''
+  if (ext === 'xlsx') return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  if (ext === 'csv') return 'text/csv'
+  return mimeTypeOf(`x.${ext === 'jpeg' ? 'jpg' : ext}`)
+}
+
+export const SHAREABLE = /^out\/[\w .()-]{1,100}\.(png|jpg|jpeg|pdf|csv|xlsx)$/i
 
 export const shareSandboxFile = createTool({
   id: 'share-sandbox-file',
@@ -321,14 +332,7 @@ export const shareSandboxFile = createTool({
     if (!SHAREABLE.test(path)) return { ok: false as const, error: 'Save it in out/ as png, jpg, pdf, csv or xlsx' }
     try {
       const bytes = await sandboxFor(context.requestContext).readFile(path)
-      const ext = path.split('.').pop()?.toLowerCase() ?? ''
-      const type =
-        ext === 'xlsx'
-          ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-          : ext === 'csv'
-            ? 'text/csv'
-            : mimeTypeOf(`x.${ext === 'jpeg' ? 'jpg' : ext}`)
-      const url = await saveUpload(new Uint8Array(bytes), type)
+      const url = await saveUpload(new Uint8Array(bytes), sandboxFileType(path))
       const shared = { ok: true as const, url, name: path.slice(4), image: /\.(png|jpe?g)$/i.test(path) }
       // A routine sends what it shared along with its report.
       const files = context.requestContext.get('sharedFiles') as { url: string; name: string }[] | undefined

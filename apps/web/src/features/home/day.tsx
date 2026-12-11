@@ -1,9 +1,8 @@
 import type { AiDay, AiDayChat, AiDayEvent, AiDayGroup, HandoverKind } from '@harbor/shared'
-import { formatMoney } from '@harbor/shared'
 import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { Bot, CircleAlert, Megaphone, Package, Wallet } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ScrollRow } from '@/components/data/scroll-row'
 import { ContactAvatar } from '@/features/inbox/channel'
 import { cn } from '@/lib/utils'
@@ -45,103 +44,11 @@ export function Live({ live }: { live: AiDay['live'] }) {
   )
 }
 
-export const PERIOD: Record<number, { lead: string; empty: string }> = {
-  1: { lead: 'Today', empty: 'No new chats yet today.' },
-  0: { lead: 'Yesterday', empty: 'No chats yesterday.' },
-  7: { lead: 'This week', empty: 'No chats in the last 7 days.' },
-  30: { lead: 'In the last 30 days', empty: 'No chats in the last 30 days.' },
-}
-
-/** The period in one sentence: what the AI did, and how many things wait on you. */
-export function Sentence({ day, needs }: { day: AiDay; needs: number }) {
-  const period = PERIOD[day.days] ?? { lead: '', empty: '' }
-  const posted = day.events.filter((e) => e.group === 'posts' && e.title.startsWith('Posted')).length
-  const parts: ReactNode[] = []
-  if (day.chats > 0)
-    parts.push(
-      <>
-        answered <b className="font-semibold">{day.handledAlone}</b> of {day.chats} chats on its own
-      </>,
-    )
-  if (day.sales.byAi.orders > 0)
-    parts.push(
-      <>
-        took <b className="font-semibold">{day.sales.byAi.orders}</b> {day.sales.byAi.orders === 1 ? 'order' : 'orders'}{' '}
-        worth <b className="font-semibold">{formatMoney(day.sales.byAi.total, day.sales.currency)}</b>
-      </>,
-    )
-  if (posted > 0) parts.push(<>posted {posted === 1 ? 'once' : `${posted} times`}</>)
-  return (
-    <p className="max-w-170 text-[17px] leading-[1.55] text-pretty text-foreground">
-      {parts.length === 0 ? (
-        period.empty
-      ) : (
-        <>
-          {period.lead} the AI{' '}
-          {parts.map((p, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed sentence
-            <span key={i}>
-              {i > 0 && (i === parts.length - 1 ? ' and ' : ', ')}
-              {p}
-            </span>
-          ))}
-          .
-        </>
-      )}{' '}
-      {needs > 0 && (
-        <span className="text-muted-foreground">
-          {needs} {needs === 1 ? 'thing needs' : 'things need'} you.
-        </span>
-      )}
-    </p>
-  )
-}
-
-export function Tiles({ day }: { day: AiDay }) {
-  // AI providers bill in US dollars, so AI cost stays in them; US$ keeps it apart from the shop's own money.
-  const usd = (n: number) => `US$${n < 1 && n > 0 ? n.toFixed(2) : Math.round(n).toLocaleString('en-US')}`
-  const tiles = [
-    {
-      label: 'Sold',
-      value: formatMoney(day.sales.total, day.sales.currency),
-      note: `${day.sales.orders} ${day.sales.orders === 1 ? 'order' : 'orders'}${
-        day.sales.byAi.orders ? ` · ${day.sales.byAi.orders} by AI` : ''
-      }`,
-      good: day.sales.orders > 0,
-    },
-    {
-      label: 'Chats solved',
-      value: `${day.handledAlone} of ${day.chats}`,
-      note: day.handedOver ? `${day.handedOver} handed to you` : 'None handed to you',
-    },
-    {
-      label: 'Paid in',
-      value: formatMoney(day.paidIn.total, day.paidIn.currency),
-      note:
-        day.paidIn.slipsChecked > 0
-          ? `${day.paidIn.slipsChecked} ${day.paidIn.slipsChecked === 1 ? 'slip' : 'slips'} checked`
-          : `${day.paidIn.payments} ${day.paidIn.payments === 1 ? 'payment' : 'payments'}`,
-    },
-    {
-      label: 'AI cost',
-      value: `US$${day.costUsd.toFixed(2)}`,
-      note:
-        day.month.limitUsd !== null
-          ? `${usd(day.month.spentUsd)} of ${usd(day.month.limitUsd)} this month`
-          : `${usd(day.month.spentUsd)} this month`,
-    },
-  ]
-  return (
-    <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
-      {tiles.map((t) => (
-        <div key={t.label} className="flex flex-col gap-0.5 rounded-lg border px-3 py-2.5">
-          <dt className="text-xs text-muted-foreground">{t.label}</dt>
-          <dd className="text-[17px] font-semibold text-foreground tabular-nums">{t.value}</dd>
-          <dd className={cn('text-xs text-muted-foreground', t.good && 'text-success-foreground')}>{t.note}</dd>
-        </div>
-      ))}
-    </dl>
-  )
+const PERIOD: Record<number, { empty: string; quiet: string }> = {
+  1: { empty: 'No new chats yet today.', quiet: 'Nothing stood out today.' },
+  0: { empty: 'No chats yesterday.', quiet: 'Nothing stood out yesterday.' },
+  7: { empty: 'No chats in the last 7 days.', quiet: 'Nothing stood out this week.' },
+  30: { empty: 'No chats in the last 30 days.', quiet: 'Nothing stood out this month.' },
 }
 
 type Filter = 'all' | AiDayGroup
@@ -164,16 +71,18 @@ type Line = { at: string; chat: AiDayChat; event?: never } | { at: string; event
 const PAGE = 30
 
 /** Everything in the period, newest first: chats by how they ended, and the shop's orders, money, posts and runs. */
-export function Timeline({
+function Timeline({
   day,
   days,
   opened,
   onOpen,
+  onBack,
 }: {
   day: AiDay
   days: number
   opened: Opened | null
   onOpen: (o: Opened) => void
+  onBack: () => void
 }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [chats, setChats] = useState<ChatFilter>({})
@@ -199,8 +108,11 @@ export function Timeline({
     <section aria-labelledby="done" className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 id="done" className="flex-1 text-[11px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
-          What it did
+          Everything
         </h2>
+        <button type="button" onClick={onBack} className="text-xs text-muted-foreground hover:text-foreground">
+          Highlights
+        </button>
         <ScrollRow role="tablist" aria-label="Show" className="flex gap-1">
           {FILTERS.map((f) => (
             <button
@@ -302,6 +214,94 @@ export function Timeline({
         >
           {all ? 'Show less' : `Show all ${shown.length}`}
         </button>
+      )}
+    </section>
+  )
+}
+
+/** How many highlights show: a glance, the full log is one click away. */
+const HIGHLIGHTS = 5
+
+/**
+ * What the AI did worth knowing, newest first: sales it closed, posts that went out, routines that stopped. Order
+ * steps and payments stay on Orders and Money; chats waiting on you are in Needs you.
+ */
+function highlights(day: AiDay): Line[] {
+  const chats = day.chatList.filter((c) => c.outcome === 'sold').map((chat) => ({ at: chat.at, chat }))
+  const events = day.events
+    .filter(
+      (e) =>
+        (e.group === 'routines' && e.tone === 'bad') ||
+        (e.group === 'posts' && e.title.startsWith('Posted')) ||
+        (e.group === 'money' && e.tone === 'bad'),
+    )
+    // A routine that stopped again and again is one line: its latest.
+    .filter((e, i, all) => all.findIndex((o) => o.group === e.group && o.title === e.title) === i)
+    .map((event) => ({ at: event.at, event }))
+  return [...chats, ...events].sort((a, b) => b.at.localeCompare(a.at)).slice(0, HIGHLIGHTS)
+}
+
+/** A few highlights of the period, or every line of it with filters once "See all" is picked. */
+export function Activity({
+  day,
+  days,
+  opened,
+  onOpen,
+}: {
+  day: AiDay
+  days: number
+  opened: Opened | null
+  onOpen: (o: Opened) => void
+}) {
+  const [all, setAll] = useState(false)
+  if (all) return <Timeline day={day} days={days} opened={opened} onOpen={onOpen} onBack={() => setAll(false)} />
+  const lines = highlights(day)
+  const when = (at: string) => format(new Date(at), days <= 1 ? 'h:mm a' : 'd MMM')
+  return (
+    <section aria-labelledby="highlights" className="flex flex-col gap-2">
+      <div className="flex items-center gap-3">
+        <h2
+          id="highlights"
+          className="flex-1 text-[11px] font-semibold tracking-[0.04em] text-muted-foreground uppercase"
+        >
+          Highlights
+        </h2>
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="text-xs text-muted-foreground hover:text-foreground"
+        >
+          See all
+        </button>
+      </div>
+      {lines.length === 0 ? (
+        <p className="rounded-lg border border-dashed px-3 py-2.5 text-muted-foreground">
+          {PERIOD[day.days]?.quiet ?? 'Nothing stood out.'}
+        </p>
+      ) : (
+        <ol className="flex flex-col divide-y overflow-hidden rounded-lg border">
+          {lines.map((l) =>
+            l.chat ? (
+              <li key={`c-${l.chat.conversationId}`}>
+                <ChatRow
+                  chat={l.chat}
+                  when={when(l.at)}
+                  active={opened?.kind === 'chat' && opened.id === l.chat.conversationId}
+                  onOpen={() => onOpen({ kind: 'chat', id: l.chat.conversationId })}
+                />
+              </li>
+            ) : (
+              <li key={`e-${l.event.id}`}>
+                <EventRow
+                  event={l.event}
+                  when={when(l.at)}
+                  active={opened?.kind === 'run' && l.event.opens?.kind === 'run' && opened.id === l.event.opens.runId}
+                  onOpen={onOpen}
+                />
+              </li>
+            ),
+          )}
+        </ol>
       )}
     </section>
   )

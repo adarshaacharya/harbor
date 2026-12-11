@@ -125,6 +125,45 @@ export function aiDayRoutes({ db }: { db: Db }) {
     left join inboxes i on i.id = c.inbox_id
     where ${where}`
 
+  // Day by day for Home's sparklines: the period's days, or the 7 days up to it when it is a single day.
+  const dailyTrend = async (days: number, tz: string, currency: string): Promise<AiDay['trend']> => {
+    const span = Math.max(days, 7)
+    const last = days === 0 ? 1 : 0
+    const result = await db.execute<{ day: string; sold: number; paid: number; chats: number; solved: number }>(sql`
+      with d as (
+        select g::date as day,
+          (g::date::timestamp at time zone ${tz}) as start,
+          ((g::date + 1)::timestamp at time zone ${tz}) as stop
+        from generate_series(
+          (now() at time zone ${tz})::date - ${span + last - 1}::int,
+          (now() at time zone ${tz})::date - ${last}::int,
+          interval '1 day') g
+      )
+      select to_char(d.day, 'YYYY-MM-DD') as day,
+        (select coalesce(sum(o.total) filter (where o.currency = ${currency}), 0)::float from orders o
+          where o.status <> 'cancelled' and o.created_at >= d.start and o.created_at < d.stop) as sold,
+        (select coalesce(sum(e.amount) filter (where o.currency = ${currency}), 0)::float
+          from order_events e join orders o on o.id = e.order_id
+          where e.kind = 'paid' and e.created_at >= d.start and e.created_at < d.stop) as paid,
+        ch.chats, ch.solved
+      from d
+      cross join lateral (
+        select count(*)::int as chats,
+          count(*) filter (where
+            exists (select 1 from messages r where r.conversation_id = c.id and r.sender_type = 'ai'
+              and r.direction = 'outbound' and r.created_at >= d.start and r.created_at < d.stop)
+            and not exists (select 1 from ai_activity a where a.conversation_id = c.id and a.kind = 'handed_over'
+              and a.created_at >= d.start and a.created_at < d.stop)
+            and not exists (select 1 from messages r where r.conversation_id = c.id and r.sender_type = 'user'
+              and r.direction = 'outbound' and not r.is_private and r.created_at >= d.start and r.created_at < d.stop)
+          )::int as solved
+        from (select distinct m.conversation_id as id from messages m
+          where m.direction = 'inbound' and m.created_at >= d.start and m.created_at < d.stop) c
+      ) ch
+      order by d.day`)
+    return result.rows
+  }
+
   app.get('/', can('read', 'Report'), zValidator('query', aiDayQuery), async (c) => {
     const { days, tz } = c.req.valid('query')
     const { from, to } = bounds(days, tz)
@@ -277,6 +316,7 @@ export function aiDayRoutes({ db }: { db: Db }) {
       aiLimitCached(db),
       aiMonthStatus(db),
     ])
+    const trend = await dailyTrend(days, tz, currency)
 
     // Raw queries return times as text.
     const all = rows.rows.map((r) => ({ ...r, created_at: new Date(r.created_at) }))
@@ -394,6 +434,7 @@ export function aiDayRoutes({ db }: { db: Db }) {
           }),
         ),
       ].sort((a, b) => b.at.localeCompare(a.at)),
+      trend,
     } satisfies AiDay)
   })
 

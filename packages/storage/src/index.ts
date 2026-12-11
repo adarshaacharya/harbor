@@ -144,9 +144,20 @@ const bucket = () => {
   })
   return s3
 }
+/**
+ * Where a stored file lives, from its path: "/uploads/<name>" is public (photos, chat files), "/private/<name>" is
+ * opened only through a signed-in route or a signed link (saved reports' files). Private files sit in a "private"
+ * folder inside the uploads folder (so the same volume keeps them) that /uploads never serves.
+ */
+type Area = 'uploads' | 'private'
+const areaOf = (path: string): Area => (path.startsWith('/private/') ? 'private' : 'uploads')
+
 /** Path-style object URL, which every S3-compatible service accepts. */
-const objectUrl = (name: string) =>
-  `${(env.S3_ENDPOINT ?? '').replace(/\/$/, '')}/${env.S3_BUCKET}/uploads/${encodeURIComponent(name)}`
+const objectUrl = (name: string, area: Area = 'uploads') =>
+  `${(env.S3_ENDPOINT ?? '').replace(/\/$/, '')}/${env.S3_BUCKET}/${area}/${encodeURIComponent(name)}`
+
+const diskPath = (name: string, area: Area) =>
+  area === 'private' ? join(uploadDir(), 'private', name) : join(uploadDir(), name)
 
 /** "/uploads/ab12….jpg" → "ab12….jpg", refusing anything that isn't one of our names. */
 export function uploadName(path: string) {
@@ -163,10 +174,18 @@ export async function saveUpload(bytes: Uint8Array, mimeType: string) {
   return `/uploads/${name}`
 }
 
+/** Saves a private file (a saved report's) under a random name; returns "/private/<name>". */
+export async function savePrivateFile(bytes: Uint8Array, mimeType: string) {
+  const ext = EXTENSIONS[baseType(mimeType)] ?? 'bin'
+  const name = `${randomBytes(16).toString('hex')}.${ext}`
+  await putUpload(name, bytes, 'private')
+  return `/private/${name}`
+}
+
 /** Stores bytes under a name we chose, in the bucket or on disk. */
-export async function putUpload(name: string, bytes: Uint8Array) {
+export async function putUpload(name: string, bytes: Uint8Array, area: Area = 'uploads') {
   if (storageConfigured) {
-    const res = await bucket().fetch(objectUrl(name), {
+    const res = await bucket().fetch(objectUrl(name, area), {
       method: 'PUT',
       body: bytes,
       headers: { 'Content-Type': mimeTypeOf(name) },
@@ -174,20 +193,21 @@ export async function putUpload(name: string, bytes: Uint8Array) {
     if (!res.ok) throw new Error(`file storage refused the upload (${res.status})`)
     return
   }
-  const dir = uploadDir()
-  await mkdir(dir, { recursive: true })
-  await writeFile(join(dir, name), bytes)
+  const file = diskPath(name, area)
+  await mkdir(dirname(file), { recursive: true })
+  await writeFile(file, bytes)
 }
 
-/** Reads a stored upload back, e.g. to hand it to WhatsApp. */
+/** Reads a stored file back (public or private), e.g. to hand it to WhatsApp or attach it to an email. */
 export async function readUpload(path: string) {
   const name = uploadName(path)
+  const area = areaOf(path)
   if (storageConfigured) {
-    const res = await bucket().fetch(objectUrl(name))
+    const res = await bucket().fetch(objectUrl(name, area))
     if (!res.ok) throw new Error(`upload not found: ${name} (${res.status})`)
     return { bytes: new Uint8Array(await res.arrayBuffer()), mimeType: mimeTypeOf(name) }
   }
-  const bytes = await readFile(join(uploadDir(), name))
+  const bytes = await readFile(diskPath(name, area))
   return { bytes: new Uint8Array(bytes), mimeType: mimeTypeOf(name) }
 }
 
@@ -199,15 +219,16 @@ export async function openUpload(name: string) {
   return { body: res.body, size: res.headers.get('content-length'), mimeType: mimeTypeOf(name) }
 }
 
-/** Removes an upload nothing points to any more. Missing files are fine. */
+/** Removes a stored file nothing points to any more (public or private). Missing files are fine. */
 export async function deleteUpload(path: string) {
   const name = uploadName(path)
+  const area = areaOf(path)
   if (storageConfigured) {
-    const res = await bucket().fetch(objectUrl(name), { method: 'DELETE' })
+    const res = await bucket().fetch(objectUrl(name, area), { method: 'DELETE' })
     if (!res.ok && res.status !== 404) throw new Error(`file storage refused the delete (${res.status})`)
     return
   }
-  await rm(join(uploadDir(), name), { force: true })
+  await rm(diskPath(name, area), { force: true })
 }
 
 export function mimeTypeOf(path: string) {

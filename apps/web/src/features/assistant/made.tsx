@@ -1,6 +1,6 @@
 import type { MadeItem } from '@harbor/shared'
 import type { UIMessage } from 'ai'
-import { BookOpen, Bot, ClipboardList, PanelTop, PenLine, Repeat } from 'lucide-react'
+import { BookOpen, Bot, ChartColumn, ClipboardList, PanelTop, PenLine, Repeat } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { isToolPart } from './chat-parts'
@@ -11,6 +11,7 @@ const KIND: Record<MadeItem['kind'], { word: string; icon: typeof Bot }> = {
   routine: { word: 'Routine', icon: Repeat },
   artifact: { word: 'Artifact', icon: ClipboardList },
   knowledge: { word: 'Knowledge', icon: BookOpen },
+  report: { word: 'Report', icon: ChartColumn },
 }
 
 const isMade = (value: unknown): value is MadeItem =>

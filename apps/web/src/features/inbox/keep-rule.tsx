@@ -1,10 +1,10 @@
 import { playbookBody, type RuleDraft, type RuleDraftBody } from '@harbor/shared'
 import { useStore } from '@tanstack/react-form'
 import { useQuery } from '@tanstack/react-query'
+import { createStore, useSelector } from '@tanstack/react-store'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { create } from 'zustand'
 import { submitWith, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -17,13 +17,10 @@ import { draftRule, playbooksQuery } from '@/lib/api'
  * procedures; every change approved by the team, like Manifest's Auditor). The rule waiting for the owner here, until
  * they keep it or close it: closing changes nothing.
  */
-export const useRuleOffer = create<{ offer: RuleDraft | null; put: (offer: RuleDraft) => void; clear: () => void }>(
-  (set) => ({
-    offer: null,
-    put: (offer) => set({ offer }),
-    clear: () => set({ offer: null }),
-  }),
-)
+export const ruleOffer = createStore({ offer: null as RuleDraft | null }, ({ setState }) => ({
+  put: (offer: RuleDraft) => setState(() => ({ offer })),
+  clear: () => setState(() => ({ offer: null })),
+}))
 
 /** A rule drafted from a correction, or null when it's a fact or the draft failed (the correction is saved anyway). */
 export const ruleFrom = (body: RuleDraftBody) =>
@@ -38,13 +35,14 @@ export async function offerRuleQuietly(body: RuleDraftBody) {
   toast('Keep this as a rule?', {
     description: draft.rule,
     duration: 12_000,
-    action: { label: 'Review', onClick: () => useRuleOffer.getState().put(draft) },
+    action: { label: 'Review', onClick: () => ruleOffer.actions.put(draft) },
   })
 }
 
 /** Mounted once: the rule offer, wherever the correction was made. */
 export function KeepRuleDialog() {
-  const { offer, clear } = useRuleOffer()
+  const offer = useSelector(ruleOffer, (s) => s.offer)
+  const { clear } = ruleOffer.actions
   return (
     <Dialog open={offer !== null} onOpenChange={(open) => !open && clear()}>
       <DialogContent className="sm:max-w-lg">

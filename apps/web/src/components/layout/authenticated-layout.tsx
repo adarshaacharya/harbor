@@ -1,5 +1,6 @@
 import { Outlet, useRouterState } from '@tanstack/react-router'
 import { ConfirmPasswordProvider } from '@/components/secret-value'
+import { Shortcuts } from '@/components/shortcuts'
 import { SkipToMain } from '@/components/skip-to-main'
 import { RealtimeProvider } from '@/context/realtime-provider'
 import { SearchProvider } from '@/context/search-provider'
@@ -27,6 +28,7 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
           <SkipToMain />
           <ShopColor />
           <LiveAlerts />
+          <Shortcuts />
           <KeepRuleDialog />
           {/* On desktop the work area is one framed panel on the grey app background, like Twenty. */}
           <div className="flex h-svh overflow-hidden bg-background md:bg-sidebar">

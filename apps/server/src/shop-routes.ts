@@ -48,6 +48,7 @@ import { returnRoutes } from './routes/returns.ts'
 import { revisionRoutes } from './routes/revisions.ts'
 import { routineRoutes } from './routes/routines.ts'
 import { salePageRoutes } from './routes/sale-pages.ts'
+import { savedReportRoutes } from './routes/saved-reports.ts'
 import { secretRoutes } from './routes/secrets.ts'
 import { securityRoutes } from './routes/security.ts'
 import { shopRoutes } from './routes/shops.ts'
@@ -111,6 +112,7 @@ export function mountShopRoutes(app: Hono, { db, boss }: { db: Db; boss: PgBoss 
   app.route('/api/onboarding', onboardingRoutes({ db }))
   app.route('/api/notifications', notificationRoutes({ db }))
   app.route('/api/broadcasts', broadcastRoutes({ db, boss }))
+  app.route('/api/reports/saved', savedReportRoutes({ db }))
   app.route('/api/reports', reportRoutes({ db }))
   app.route('/api/money', moneyRoutes({ db }))
   app.route('/api/trends', trendsRoutes({ db }))

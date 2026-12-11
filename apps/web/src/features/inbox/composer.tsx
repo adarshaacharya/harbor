@@ -8,6 +8,7 @@ import {
   UPLOAD_TYPES,
 } from '@harbor/shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { useSelector } from '@tanstack/react-store'
 import {
   ArrowUp,
   Bot,
@@ -37,7 +38,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cannedResponsesQuery, rewriteText, suggestReplyFor, uploadFile, uploadImage, usersQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ContactAvatar } from './channel'
-import { useComposerDraft } from './composer-draft'
+import { composerDraft } from './composer-draft'
 
 export type ComposerMode = 'reply' | 'note'
 
@@ -129,7 +130,6 @@ const imagesIn = (list: DataTransferItemList | FileList | null | undefined) =>
 export function Composer({
   contactName,
   aiOn,
-  pending,
   error,
   onSend,
   onTemplate,
@@ -140,7 +140,7 @@ export function Composer({
 }: {
   contactName: string | null
   aiOn: boolean
-  pending: boolean
+  /** Why the last message didn't go; its text is back in the box. */
   error?: string
   /** WhatsApp chats: opens the template picker. */
   onTemplate?: () => void
@@ -167,7 +167,7 @@ export function Composer({
   const [forAi, setForAi] = useState(false)
   const [text, setText] = useState('')
   // A draft written elsewhere on the screen (Remind in the customer panel) replaces what's typed, once.
-  const handed = useComposerDraft((s) => s.pending)
+  const handed = useSelector(composerDraft, (s) => s.pending)
   const [tookDraft, setTookDraft] = useState(handed?.at ?? 0)
   if (handed && handed.conversationId === conversationId && handed.at !== tookDraft) {
     setTookDraft(handed.at)
@@ -232,14 +232,20 @@ export function Composer({
     const body = text.trim()
     const images = photos.drafts.flatMap((d) => (d.kind === 'image' && d.path ? [d.path] : []))
     const files = photos.drafts.flatMap((d) => (d.kind === 'file' && d.path ? [{ path: d.path, name: d.name }] : []))
-    if ((!body && images.length === 0 && files.length === 0) || pending || photos.uploading) return
+    if ((!body && images.length === 0 && files.length === 0) || photos.uploading) return
     // Only people still @named in the final text count as mentioned.
     const mentions = note ? [...mentioned.current].filter(([, n]) => body.includes(`@${n}`)).map(([id]) => id) : []
-    await onSend(body, { private: note, forAi: note && forAi, mentions, images, files })
+    // The message shows in the chat at once, so the box empties for the next one; if it doesn't go, the text comes
+    // back (unless something new was typed meanwhile).
     setText('')
     setForAi(false)
-    photos.clear()
     mentioned.current.clear()
+    try {
+      await onSend(body, { private: note, forAi: note && forAi, mentions, images, files })
+      photos.clear()
+    } catch {
+      setText((now) => now || body)
+    }
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -543,10 +549,10 @@ export function Composer({
             type="submit"
             size="icon-sm"
             className={cn('ms-auto shrink-0 rounded-full', note && 'bg-warning text-white hover:bg-warning/90')}
-            disabled={pending || photos.uploading || (!text.trim() && photos.drafts.length === 0)}
+            disabled={photos.uploading || (!text.trim() && photos.drafts.length === 0)}
             aria-label={note ? 'Add note' : 'Send'}
           >
-            {pending ? <Spinner /> : <ArrowUp />}
+            <ArrowUp />
           </Button>
         </div>
       </div>

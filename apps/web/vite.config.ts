@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => {
         '^/s/': `http://${api}`,
         '^/tools': `http://${api}`,
         '^/invoice/': `http://${api}`,
+        // Share links to saved reports' files.
+        '^/f/': `http://${api}`,
         '^/statement/': `http://${api}`,
         '/widget-wordpress.zip': `http://${api}`,
         '/ws': { target: `ws://${api}`, ws: true },

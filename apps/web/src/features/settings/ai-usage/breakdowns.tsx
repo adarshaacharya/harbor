@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { format, parseISO } from 'date-fns'
 import { ChevronRight } from 'lucide-react'
 import { channelMeta } from '@/features/inbox/channel'
-import type { Series } from '@/features/reports/charts'
+import { type Series, Swatch } from '@/features/reports/charts'
 import { cn } from '@/lib/utils'
 import { NOT_A_CHANNEL, NOT_AN_AGENT } from './chart'
 import { OTHER_COLOR } from './colors'
@@ -25,7 +25,7 @@ type Line = { key: string; name: string; count: string; cost: number }
 
 /** One line each, in the chart's colours: name, how much and its share; the count shows on hover. */
 function ShareList({ label, lines, total, series }: { label: string; lines: Line[]; total: number; series: Series[] }) {
-  const colors = new Map(series.map((s) => [s.key, s.className]))
+  const colors = new Map(series.map((s) => [s.key, s.color]))
   return (
     <ul aria-label={label} className="flex flex-col">
       {lines.map((l) => {
@@ -33,7 +33,7 @@ function ShareList({ label, lines, total, series }: { label: string; lines: Line
         const color = colors.get(l.key) ?? OTHER_COLOR
         return (
           <li key={l.key} title={l.count} className="flex items-center gap-3 py-2.5">
-            <span className={cn('size-2.5 shrink-0 rounded-[3px]', color)} />
+            <Swatch color={color} className="size-2.5 rounded-[3px]" />
             <span className="min-w-0 flex-1 truncate text-foreground">{l.name}</span>
             <span className="font-medium text-foreground tabular-nums">{formatUsd(l.cost)}</span>
             <span className="w-10 text-end text-muted-foreground tabular-nums">{share}%</span>
@@ -85,7 +85,7 @@ export function ModelList({
   series: Series[]
   onPrice: (model: AiUsageModel) => void
 }) {
-  const colors = new Map(series.map((s) => [s.key, s.className]))
+  const colors = new Map(series.map((s) => [s.key, s.color]))
   return (
     <div className="no-scrollbar -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
       <table aria-label="Spend by model" className="w-full min-w-100 text-[13px]">
@@ -103,11 +103,9 @@ export function ModelList({
             <tr key={`${m.provider}/${m.model}`}>
               <td className="py-2.5">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span
-                    className={cn(
-                      'size-2.5 shrink-0 rounded-[3px]',
-                      colors.get(`${m.provider}/${m.model}`) ?? OTHER_COLOR,
-                    )}
+                  <Swatch
+                    color={colors.get(`${m.provider}/${m.model}`) ?? OTHER_COLOR}
+                    className="size-2.5 rounded-[3px]"
                   />
                   <span className="truncate font-medium text-foreground">{m.model}</span>
                 </span>

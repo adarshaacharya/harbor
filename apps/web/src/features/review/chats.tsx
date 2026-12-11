@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { ruleFrom, useRuleOffer } from '@/features/inbox/keep-rule'
+import { ruleFrom, ruleOffer } from '@/features/inbox/keep-rule'
 import { useAbility } from '@/hooks/use-ability'
 import { createTestChat, qualitySummaryQuery, setReviewVerdict } from '@/lib/api'
 
@@ -97,7 +97,7 @@ function FixIt({ messageId, problem, onDone }: { messageId: string; problem: str
         onDone()
         return
       }
-      useRuleOffer.getState().put(rule)
+      ruleOffer.actions.put(rule)
       onDone()
     },
   })

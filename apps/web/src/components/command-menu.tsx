@@ -1,4 +1,5 @@
 import { formatMoney } from '@harbor/shared'
+import { useHotkey } from '@tanstack/react-hotkeys'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowRight, BookOpen, Package, ShoppingBag, User } from 'lucide-react'
@@ -15,6 +16,7 @@ import {
 import { useSearch } from '@/context/search-provider'
 import { useAbility } from '@/hooks/use-ability'
 import { contactsQuery, ordersTableQuery, productsTableQuery } from '@/lib/api'
+import { appHotkeys } from '@/lib/hotkeys'
 import { DOCS_URL } from '@/lib/links'
 import { sidebarData } from './layout/data/sidebar-data'
 import { ScrollArea } from './ui/scroll-area'
@@ -131,6 +133,13 @@ export function CommandMenu() {
           </CommandGroup>
         </ScrollArea>
       </CommandList>
+      <CloseOnKey onClose={() => setOpen(false)} />
     </CommandDialog>
   )
+}
+
+/** ⌘K again closes the menu; it sits inside the dialog, where the opening shortcut is paused. */
+function CloseOnKey({ onClose }: { onClose: () => void }) {
+  useHotkey(appHotkeys['search.open'], onClose)
+  return null
 }

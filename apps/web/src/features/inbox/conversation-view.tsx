@@ -3,9 +3,11 @@ import type {
   ConversationListItem,
   MessageItem,
   ReturnSummary,
+  SendMessageBody,
+  TeamMember,
   UpdateConversationBody,
 } from '@harbor/shared'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { format, isToday, isYesterday } from 'date-fns'
 import {
@@ -27,7 +29,7 @@ import {
   Target,
   UserRound,
 } from 'lucide-react'
-import { Fragment, type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { AiTag } from '@/components/ai-tag'
 import { Button } from '@/components/ui/button'
@@ -56,9 +58,9 @@ import { useAgents } from '@/features/agents/use-agents'
 import { ArtifactCardView } from '@/features/artifacts/card'
 import { SendArtifactDialog } from '@/features/artifacts/send-dialog'
 import { useAbility } from '@/hooks/use-ability'
+import { useCurrentUser } from '@/hooks/use-current-user'
 import {
   conversationQuery,
-  invalidateConversations,
   markConversationRead,
   markReturnReceived,
   messagesQuery,
@@ -68,9 +70,12 @@ import {
   setNoteForAi,
   summarizeConversation,
   translateMessage,
+  uniqueById,
   updateConversation,
   usersQuery,
 } from '@/lib/api'
+import { addMessage, patchChat, refreshChats, refreshMessages, replaceMessage } from '@/lib/live-cache'
+import { prefetch } from '@/lib/prefetch'
 import { cn } from '@/lib/utils'
 import { GiveGoalDialog } from '../goals/give-goal-dialog'
 import { CustomerOrders } from '../orders/customer-orders'
@@ -91,21 +96,23 @@ import { ReviewBanner } from './review-banner'
 const senderLabel = { contact: 'Customer', user: 'You', ai: 'AI', system: 'System' } as const
 const GROUP_GAP_MS = 5 * 60_000
 
+/** How close to the top of a chat its older messages start loading. */
+const LOAD_OLDER_PX = 400
+
 function dayLabel(date: Date) {
   if (isToday(date)) return 'Today'
   if (isYesterday(date)) return 'Yesterday'
   return format(date, 'EEEE, d MMM')
 }
 
-function groupByDay(messages: MessageItem[]) {
-  const groups: { day: string; messages: MessageItem[] }[] = []
-  for (const m of messages) {
-    const day = dayLabel(new Date(m.createdAt))
-    const last = groups.at(-1)
-    if (last?.day === day) last.messages.push(m)
-    else groups.push({ day, messages: [m] })
-  }
-  return groups
+/** The day a message starts, when it's the first of its day; it heads the message rather than standing alone, so
+ * older messages loaded above keep the view still. */
+function startsDay(messages: MessageItem[], index: number) {
+  const current = messages[index]
+  if (!current) return undefined
+  const day = dayLabel(new Date(current.createdAt))
+  const previous = messages[index - 1]
+  return previous && dayLabel(new Date(previous.createdAt)) === day ? undefined : day
 }
 
 const runKey = (m: MessageItem) => `${m.senderType}:${m.isPrivate}:${m.sender?.id ?? ''}`
@@ -116,19 +123,38 @@ function endsRun(messages: MessageItem[], index: number) {
   const next = messages[index + 1]
   if (!current || !next) return true
   return (
+    startsDay(messages, index + 1) !== undefined ||
     runKey(next) !== runKey(current) ||
     new Date(next.createdAt).getTime() - new Date(current.createdAt).getTime() > GROUP_GAP_MS
   )
 }
 
-/** Shared conversation mutations with optimistic list refresh. */
+/** What a change to a chat looks like in the lists, shown before the server confirms it. */
+function patchFor(body: UpdateConversationBody, team: TeamMember[] | undefined): Partial<ConversationListItem> {
+  const patch: Partial<ConversationListItem> = {}
+  if (body.status) patch.status = body.status
+  if (body.labels) patch.labels = body.labels
+  if (body.snoozeUntil !== undefined) patch.snoozedUntil = body.snoozeUntil
+  if (body.resumeAi) patch.aiPausedUntil = null
+  if (body.assigneeUserId !== undefined) {
+    const member = team?.find((u) => u.id === body.assigneeUserId)
+    patch.assignee = member ? { id: member.id, name: member.name } : null
+  }
+  return patch
+}
+
+/** Shared conversation mutations: changes show at once and are put back if the server refuses them. */
 function useConversationActions(conversationId: string) {
   const queryClient = useQueryClient()
-  const refresh = () => invalidateConversations(queryClient)
+  const refresh = () => refreshChats(queryClient, [conversationId])
   const update = useMutation({
     mutationFn: (body: UpdateConversationBody) => updateConversation(conversationId, body),
-    onSuccess: refresh,
-    onError: (err) => toast.error(err.message),
+    onMutate: (body) => patchChat(queryClient, conversationId, patchFor(body, queryClient.getQueryData(['users']))),
+    onError: (err, _body, undo) => {
+      undo?.()
+      toast.error(err.message)
+    },
+    onSettled: refresh,
   })
   const summarize = useMutation({
     mutationFn: () => summarizeConversation(conversationId),
@@ -143,11 +169,22 @@ function useConversationActions(conversationId: string) {
   return { update, handOff, summarize }
 }
 
+/** What a chat shows first, for its route loader. */
+export const preloadChat = (queryClient: QueryClient, conversationId: string) =>
+  prefetch(queryClient, messagesQuery(conversationId), conversationQuery(conversationId))
+
 export function ConversationView() {
   const { conversationId } = useParams({ from: '/_authenticated/inbox/$conversationId' })
   const queryClient = useQueryClient()
   const ability = useAbility()
-  const { data: messages = [] } = useQuery(messagesQuery(conversationId))
+  const chat = useInfiniteQuery(messagesQuery(conversationId))
+  // Pages come newest first; the thread reads oldest to newest.
+  const messages = uniqueById(chat.data?.pages.toReversed().flatMap((p) => p.items) ?? [])
+  // Scrolled near the top: the page of older messages above.
+  const loadOlder = (e: React.UIEvent<HTMLDivElement>) => {
+    if (e.currentTarget.scrollTop < LOAD_OLDER_PX && chat.hasNextPage && !chat.isFetchingNextPage)
+      void chat.fetchNextPage()
+  }
   const { data: conversation } = useQuery(conversationQuery(conversationId))
   const [showDetails, setShowDetails] = useState(true)
   const [pickingTemplate, setPickingTemplate] = useState(false)
@@ -164,19 +201,46 @@ export function ConversationView() {
   useEffect(() => {
     if (!latest) return
     markConversationRead(conversationId)
-      .then(() => {
-        void queryClient.invalidateQueries({ queryKey: ['conversation-list'] })
-        void queryClient.invalidateQueries({ queryKey: ['conversation-counts'] })
-      })
+      .then(() => refreshChats(queryClient, [conversationId]))
       .catch(() => {})
   }, [conversationId, latest, queryClient])
 
+  // The message shows in the thread at once as "Sending…", takes its real id when the server has it, and goes
+  // away again (its text back in the box) if the server refuses it.
+  const me = useCurrentUser()
   const send = useMutation({
-    mutationFn: (input: { text: string; private: boolean; forAi: boolean; mentions: string[]; images: string[] }) =>
-      sendMessage(conversationId, input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
-      invalidateConversations(queryClient)
+    mutationFn: (input: SendMessageBody) => sendMessage(conversationId, input),
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: ['messages', conversationId] })
+      const id = `pending-${crypto.randomUUID()}`
+      addMessage(queryClient, conversationId, {
+        id,
+        direction: 'outbound',
+        senderType: 'user',
+        sender: me ? { id: me.id, name: me.name } : null,
+        agentKey: null,
+        content: input.text ?? '',
+        attachments: [],
+        template: null,
+        subject: null,
+        explainable: false,
+        translation: null,
+        artifact: null,
+        status: 'pending',
+        isPrivate: Boolean(input.private),
+        forAi: Boolean(input.forAi),
+        mentions: input.mentions ?? [],
+        createdAt: new Date().toISOString(),
+      })
+      return id
+    },
+    onSuccess: ({ id }, _input, pendingId) => {
+      replaceMessage(queryClient, conversationId, pendingId, id)
+      void refreshMessages(queryClient, conversationId, [id])
+      void refreshChats(queryClient, [conversationId])
+    },
+    onError: (_err, _input, pendingId) => {
+      if (pendingId) replaceMessage(queryClient, conversationId, pendingId)
     },
   })
 
@@ -349,37 +413,42 @@ export function ConversationView() {
 
         <MessageScrollerProvider autoScroll>
           <MessageScroller className="min-h-0 flex-1">
-            <MessageScrollerViewport>
+            {/* Over the chat, not in it: the scroller keeps the reader's place by the thread's first message. */}
+            {chat.isFetchingNextPage && (
+              <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center text-muted-foreground">
+                <Spinner />
+              </div>
+            )}
+            <MessageScrollerViewport onScroll={loadOlder}>
               <MessageScrollerContent className="mx-auto w-full max-w-3xl px-4 py-6">
-                {groupByDay(messages).map((group) => (
-                  <Fragment key={group.day}>
-                    <MessageScrollerItem messageId={`day-${group.day}`}>
-                      <div className="my-3 flex items-center gap-3 text-xs text-faint-foreground">
-                        <span className="h-px flex-1 bg-border" />
-                        {group.day}
-                        <span className="h-px flex-1 bg-border" />
-                      </div>
+                {messages.map((m, i) => {
+                  const day = startsDay(messages, i)
+                  return (
+                    <MessageScrollerItem key={m.id} messageId={m.id} scrollAnchor={m.senderType === 'user'}>
+                      {day && (
+                        <div className="mt-3 mb-11 flex items-center gap-3 text-xs text-faint-foreground">
+                          <span className="h-px flex-1 bg-border" />
+                          {day}
+                          <span className="h-px flex-1 bg-border" />
+                        </div>
+                      )}
+                      <MessageRow
+                        message={m}
+                        last={endsRun(messages, i)}
+                        subject={newSubject(messages, i)}
+                        onExplain={m.explainable ? () => setExplaining(m.id) : undefined}
+                        onCorrect={
+                          canCorrect && m.senderType === 'ai' && !m.isPrivate ? () => setCorrecting(m.id) : undefined
+                        }
+                        onForAi={
+                          m.isPrivate && m.senderType === 'user' && canNote
+                            ? (forAi) => noteForAi.mutate({ id: m.id, forAi })
+                            : undefined
+                        }
+                      />
                     </MessageScrollerItem>
-                    {group.messages.map((m, i) => (
-                      <MessageScrollerItem key={m.id} messageId={m.id} scrollAnchor={m.senderType === 'user'}>
-                        <MessageRow
-                          message={m}
-                          last={endsRun(group.messages, i)}
-                          subject={newSubject(group.messages, i)}
-                          onExplain={m.explainable ? () => setExplaining(m.id) : undefined}
-                          onCorrect={
-                            canCorrect && m.senderType === 'ai' && !m.isPrivate ? () => setCorrecting(m.id) : undefined
-                          }
-                          onForAi={
-                            m.isPrivate && m.senderType === 'user' && canNote
-                              ? (forAi) => noteForAi.mutate({ id: m.id, forAi })
-                              : undefined
-                          }
-                        />
-                      </MessageScrollerItem>
-                    ))}
-                  </Fragment>
-                ))}
+                  )
+                })}
                 <MessageScrollerItem messageId="ai-writing">
                   <AiWritingBubble conversationId={conversationId} name={agentName} />
                 </MessageScrollerItem>
@@ -402,7 +471,6 @@ export function ConversationView() {
             conversationId={conversationId}
             contactName={conversation?.contact.name ?? null}
             aiOn={aiOn}
-            pending={send.isPending}
             error={send.error?.message}
             onSend={(text, options) => send.mutateAsync({ text, ...options })}
             windowClosed={windowClosed}

@@ -5,6 +5,7 @@ import {
   and,
   catalogSources,
   claimShopEvents,
+  clearOldReportFiles,
   type Db,
   decryptSecret,
   detectShopEvents,
@@ -32,8 +33,15 @@ import {
 import { publicUrl as base, emailConfigured } from '@harbor/env'
 import { log } from '@harbor/log'
 import { sendMail } from '@harbor/mail'
-import { type CatalogPushJob, type ChatEventJob, isRoutineEvent, QUEUES, type RoutineRunJob } from '@harbor/shared'
-import { readUpload } from '@harbor/storage'
+import {
+  type CatalogPushJob,
+  type ChatEventJob,
+  isRoutineEvent,
+  QUEUES,
+  REPORT_FILES_KEEP_DAYS,
+  type RoutineRunJob,
+} from '@harbor/shared'
+import { deleteUpload, readUpload } from '@harbor/storage'
 import type { PgBoss } from 'pg-boss'
 import { hasChatListeners } from './chat-events.ts'
 import { fanOutToWebhooks } from './webhooks.ts'
@@ -65,27 +73,50 @@ const plainLines = (text: string) =>
     .split(/\n+/)
     .filter((l) => l.trim())
 
-/** Emails a routine's report to the owners, when the install can send email. One failing never stops the rest. */
-async function emailOwners(db: Db, userIds: string[], subject: string, text: string) {
+type Attachment = { bytes: Uint8Array; name: string; type: string }
+
+/**
+ * Emails a routine's report to the owners, with its files, when the install can send email. Its button opens the
+ * routine's own page (a saved report's), or Home. One failing never stops the rest.
+ */
+async function emailOwners(
+  db: Db,
+  userIds: string[],
+  mail: { subject: string; text: string; link?: string; attachments: Attachment[] },
+) {
   if (!emailConfigured || userIds.length === 0) return
   const [shop] = await db.select({ name: workspaceSettings.name }).from(workspaceSettings)
   const people = await db.select({ email: users.email }).from(users).where(inArray(users.id, userIds))
+  const action = mail.link
+    ? { label: 'Open the report', url: `${publicUrl()}${mail.link}` }
+    : { label: 'Open Home', url: `${publicUrl()}/home` }
   for (const { email } of people) {
     await sendMail({
       to: email,
-      subject,
+      subject: mail.subject,
       from: shop?.name ?? 'Your shop',
-      lines: plainLines(text),
-      action: { label: 'Open Home', url: `${publicUrl()}/home` },
+      lines: plainLines(mail.text),
+      action,
+      attachments: mail.attachments,
     }).catch((err) => log.warn('[routines] email', err instanceof Error ? err.message : err))
   }
+}
+
+/** A run's files, read back from storage for email and Telegram. One missing file is left out. */
+async function readFiles(files: { url: string; name: string }[] = []): Promise<Attachment[]> {
+  const read: Attachment[] = []
+  for (const f of files) {
+    const file = await readUpload(f.url).catch(() => null)
+    if (file) read.push({ bytes: file.bytes, name: f.name, type: file.mimeType })
+  }
+  return read
 }
 
 /**
  * Tells the owners about a run. Every run is in Updates on the Routines page; the bell rings only when it needs
  * them or failed, or the routine switched itself off. Telegram gets what the routine is set to tell.
  */
-async function deliver(db: Db, { routine, run, notify, paused, files, buttons }: RoutineRunResult) {
+async function deliver(db: Db, { routine, run, notify, paused, files, buttons, link }: RoutineRunResult) {
   const urgent = run.outcome === 'needs_you' || run.outcome === 'failed'
   const bell = paused || (urgent && run.source !== 'manual' && routine.channels.includes('inbox'))
   if (!notify && !bell) return
@@ -104,7 +135,9 @@ async function deliver(db: Db, { routine, run, notify, paused, files, buttons }:
     })
   }
   if (!(notify || paused)) return
-  if (routine.channels.includes('email')) await emailOwners(db, recipients, routine.name, text)
+  const attachments = paused || run.outcome === 'failed' ? [] : await readFiles(files)
+  if (routine.channels.includes('email'))
+    await emailOwners(db, recipients, { subject: routine.name, text, link, attachments })
   if (!routine.channels.includes('telegram')) return
   const [bot] = await db.select().from(telegramBots)
   if (!bot) return
@@ -114,12 +147,6 @@ async function deliver(db: Db, { routine, run, notify, paused, files, buttons }:
     .where(and(isNotNull(telegramLinks.chatId), inArray(telegramLinks.userId, recipients)))
   const token = decryptSecret(bot.tokenEncrypted)
   const html = toTelegramHtml(`**${routine.name}**\n\n${text}`, publicUrl())
-  const attachments = await Promise.all(
-    (files ?? []).map(async (f) => {
-      const { bytes, mimeType } = await readUpload(f.url)
-      return { bytes, name: f.name, type: mimeType }
-    }),
-  ).catch(() => [])
   for (const { chatId } of links) {
     if (!chatId) continue
     // The brief's one-tap buttons (approve, confirm) work like the ones on alerts.
@@ -264,7 +291,10 @@ export async function nudgeIdleRoutines(db: Db) {
   }
 }
 
-/** In every shop: the idle-routine notes, and skipped runs older than 30 days cleared. Part of the daily upkeep. */
+/**
+ * In every shop: the idle-routine notes, skipped runs older than 30 days cleared, and saved reports' files older than
+ * 90 days deleted. Part of the daily upkeep.
+ */
 export async function dailyRoutineChecks(db: Db) {
   for (const shop of await db.select({ id: organizations.id }).from(organizations)) {
     await inShop(shop.id, async () => {
@@ -277,6 +307,9 @@ export async function dailyRoutineChecks(db: Db) {
           ),
         )
       await nudgeIdleRoutines(db)
+      // Saved reports' old runs keep their numbers; their files go.
+      for (const path of await clearOldReportFiles(db, REPORT_FILES_KEEP_DAYS))
+        await deleteUpload(path).catch(() => undefined)
     }).catch((err) => log.error('[routines] daily check failed', { shopId: shop.id, error: err }))
   }
 }

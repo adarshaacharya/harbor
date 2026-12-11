@@ -125,13 +125,17 @@ function TwoWeeks({ agent }: { agent: AgentSummary }) {
   const series: Series[] =
     agent.kind === 'customer'
       ? [
-          { key: 'replied', label: 'Replies', className: 'bg-primary' },
-          { key: 'handed', label: 'Handed to you', className: 'bg-muted-foreground/45' },
+          { key: 'replied', label: 'Replies', color: 'var(--primary)' },
+          {
+            key: 'handed',
+            label: 'Handed to you',
+            color: 'color-mix(in oklab, var(--muted-foreground) 45%, transparent)',
+          },
         ]
       : [
-          { key: 'done', label: 'Jobs done', className: 'bg-primary' },
-          { key: 'chats', label: 'Chats', className: 'bg-primary/40' },
-          { key: 'failed', label: 'Jobs failed', className: 'bg-destructive' },
+          { key: 'done', label: 'Jobs done', color: 'var(--primary)' },
+          { key: 'chats', label: 'Chats', color: 'color-mix(in oklab, var(--primary) 40%, transparent)' },
+          { key: 'failed', label: 'Jobs failed', color: 'var(--destructive)' },
         ]
   const rows: BarRow[] = agent.days.map((d) => {
     const date = new Date(`${d.date}T00:00:00`)

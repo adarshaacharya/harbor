@@ -46,8 +46,8 @@ export function ResultsTab({ days }: { days: 7 | 30 }) {
   ]
   const month = (m: AiResults['months'][number]) => format(parseISO(m.month), 'MMM')
   const solvedSeries: Series[] = [
-    { key: 'alone', label: 'Alone', className: 'bg-ai' },
-    { key: 'handed', label: 'Handed over', className: 'bg-muted-foreground/30' },
+    { key: 'alone', label: 'Alone', color: 'var(--ai)' },
+    { key: 'handed', label: 'Handed over', color: 'color-mix(in oklab, var(--muted-foreground) 30%, transparent)' },
   ]
   const solvedRows: BarRow[] = data.months.map((m) => ({
     key: m.month,
@@ -74,7 +74,7 @@ export function ResultsTab({ days }: { days: 7 | 30 }) {
             <Panel title="Product chats that ended in an order">
               <BarChart
                 rows={productRows}
-                series={[{ key: 'ordered', label: 'Ended in an order', className: 'bg-ai' }]}
+                series={[{ key: 'ordered', label: 'Ended in an order', color: 'var(--ai)' }]}
                 format={(n) => `${n}%`}
                 empty="No product chats yet"
                 label="Product chats that ended in an order"

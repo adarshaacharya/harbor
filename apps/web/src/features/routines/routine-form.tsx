@@ -187,7 +187,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 }
 
 /** Toggle pills over a list of keys. */
-function Chips<K extends string>({
+export function Chips<K extends string>({
   options,
   value,
   onChange,

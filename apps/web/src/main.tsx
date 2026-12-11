@@ -1,3 +1,4 @@
+import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { MotionConfig } from 'motion/react'
@@ -8,6 +9,7 @@ import { GeneralError } from '@/features/errors/general-error'
 import { registerServiceWorker, watchInstallPrompt } from '@/features/notifications/push'
 import { ApiError } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
+import { appHotkeys } from '@/lib/hotkeys'
 import { DirectionProvider } from './context/direction-provider'
 import { FontProvider } from './context/font-provider'
 import { ThemeProvider } from './context/theme-provider'
@@ -63,7 +65,10 @@ if (rootElement && !rootElement.innerHTML) {
             <DirectionProvider>
               {/* Animations calm down for people whose device asks for less motion. */}
               <MotionConfig reducedMotion="user">
-                <RouterProvider router={router} />
+                {/* Radix and cmdk mark keys they handle; shortcuts leave those alone. */}
+                <HotkeysProvider appHotkeys={appHotkeys} defaultOptions={{ hotkey: { ignoreDefaultPrevented: true } }}>
+                  <RouterProvider router={router} />
+                </HotkeysProvider>
               </MotionConfig>
             </DirectionProvider>
           </FontProvider>

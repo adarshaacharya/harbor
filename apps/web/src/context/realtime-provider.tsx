@@ -4,6 +4,7 @@ import { type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { invalidateConversations } from '@/lib/api'
+import { refreshChats, refreshMessages } from '@/lib/live-cache'
 import { getShopId } from '@/lib/shop'
 import { clearAiReplying, setAiReplying } from './ai-replying'
 
@@ -15,17 +16,27 @@ const BATCH_MAX = 200
 type ChangeEvent = Extract<RealtimeEvent, { type: 'change' }>
 type Listener = (event: ChangeEvent) => void
 
-const CONVERSATION_KEYS: QueryKey[] = [['conversation-list'], ['conversation-counts'], ['conversation']]
-
-/** The queries a change makes stale; none when it isn't for this user. */
+/** The queries a change makes stale; none when it isn't for this user. Chats and messages are patched instead. */
 function staleKeys(event: ChangeEvent, me: string | undefined): QueryKey[] | null {
   if (event.table === 'notifications') return event.userId === me ? [['notifications']] : null
   if (event.table === 'orders') return [['orders']]
   if (event.table === 'contacts') return [['contacts', event.id], ['conversation-list']]
-  if (event.table === 'messages' && event.conversationId) {
-    return [...CONVERSATION_KEYS, ['messages', event.conversationId]]
+  return []
+}
+
+/** The chats a burst changed, and per chat the messages it added or changed. */
+function touched(events: ChangeEvent[]) {
+  const chats = new Set<string>()
+  const messages = new Map<string, Set<string>>()
+  for (const event of events) {
+    if (event.table === 'conversations') chats.add(event.id)
+    if (event.table === 'messages' && event.conversationId) {
+      chats.add(event.conversationId)
+      const ids = messages.get(event.conversationId) ?? new Set()
+      messages.set(event.conversationId, ids.add(event.id))
+    }
   }
-  return CONVERSATION_KEYS
+  return { chats, messages }
 }
 
 const RealtimeContext = createContext({
@@ -45,7 +56,8 @@ export function useRealtimeEvents(listener: Listener) {
 }
 
 /**
- * One /ws connection for the signed-in app. Changes refetch the queries they affect, once per burst.
+ * One /ws connection for the signed-in app. Changed chats and messages are fetched by id and patched into the cached
+ * lists; other changes refetch the queries they affect. Either way, once per burst.
  * Reconnects with exponential backoff and refetches everything after a reconnect, in case events were missed.
  */
 export function RealtimeProvider({ children }: { children: ReactNode }) {
@@ -66,7 +78,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     let attempts = 0
     let closed = false
 
-    // A burst (the AI sending several messages, an import touching many orders) refetches each list once.
+    // A burst (the AI sending several messages, an import touching many orders) is handled once.
     const changes = new Batcher<ChangeEvent>(
       (events) => {
         const keys = new Map<string, QueryKey>()
@@ -76,9 +88,12 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           return stale !== null
         })
         for (const queryKey of keys.values()) void queryClient.invalidateQueries({ queryKey })
+        const { chats, messages } = touched(relevant)
+        for (const [conversationId, ids] of messages) void refreshMessages(queryClient, conversationId, ids)
+        void refreshChats(queryClient, chats)
         for (const event of relevant) for (const listener of listeners) listener(event)
       },
-      { wait: BATCH_MS, maxSize: BATCH_MAX },
+      { key: 'live-changes', wait: BATCH_MS, maxSize: BATCH_MAX },
     )
 
     function connect() {

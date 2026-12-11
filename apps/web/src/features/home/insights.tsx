@@ -1,92 +1,99 @@
 import type { CustomerThemes, TodayData, UnmetDemand } from '@harbor/shared'
 import { Link } from '@tanstack/react-router'
 import { format } from 'date-fns'
+import { type ReactNode, useState } from 'react'
 
 const heading = 'text-[11px] font-semibold tracking-[0.04em] text-muted-foreground uppercase'
 
-/** Ready-to-buy chats against the ones that got a checkout link, and why the rest didn't. Hidden until one asks. */
-export function Demand({ demand }: { demand: UnmetDemand }) {
-  if (demand.asked === 0 && demand.notFound.length === 0) return null
+/**
+ * What customers wanted in one card: ready-to-buy chats against the ones that got a checkout link (why the rest
+ * didn't, on a click), what they asked for that isn't stocked, and the top two things they talked about. Hidden
+ * until there's something to show.
+ */
+export function Customers({ demand, themes }: { demand: UnmetDemand; themes: CustomerThemes | null }) {
+  const [why, setWhy] = useState(false)
+  const topics = themes?.items.slice(0, 2) ?? []
+  if (demand.asked === 0 && demand.notFound.length === 0 && topics.length === 0) return null
   const missed = demand.asked - demand.linked
   const share = demand.asked ? Math.round((demand.linked / demand.asked) * 100) : 0
   return (
-    <section aria-labelledby="unmet-demand" className="flex flex-col gap-2">
-      <h2 id="unmet-demand" className={heading}>
-        Unmet demand · {demand.days} days
+    <section aria-labelledby="customers" className="flex flex-col gap-2">
+      <h2 id="customers" className={heading}>
+        Customers · {demand.days} days
       </h2>
-      <div className="flex flex-col gap-2.5 rounded-lg border bg-card p-3.5">
+      <div className="flex flex-col divide-y rounded-lg border bg-card">
         {demand.asked > 0 && (
-          <>
-            <p className="flex flex-wrap items-baseline gap-x-2 text-muted-foreground">
-              <b className="text-[22px] font-semibold text-foreground tabular-nums">{demand.asked}</b> asked to buy
-              <b className="ml-2 text-[22px] font-semibold text-foreground tabular-nums">{demand.linked}</b> got a
-              checkout link
+          <div className="flex flex-col gap-2 px-3 py-2.5">
+            <p className="flex items-baseline gap-1.5 text-muted-foreground">
+              <b className="text-[17px] font-semibold text-foreground tabular-nums">{demand.asked}</b> asked to buy
+              <span className="px-1">·</span>
+              <b className="text-[17px] font-semibold text-foreground tabular-nums">{demand.linked}</b> got a link
             </p>
             <div
               role="img"
               aria-label={`${demand.linked} of ${demand.asked} got a link`}
-              className="flex h-2 overflow-hidden rounded-full bg-muted"
+              className="flex h-1.5 overflow-hidden rounded-full bg-muted"
             >
               <span className="bg-success" style={{ width: `${share}%` }} />
               <span className="bg-primary/40" style={{ width: `${100 - share}%` }} />
             </div>
-          </>
+            {missed > 0 && demand.reasons.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={why}
+                onClick={() => setWhy((w) => !w)}
+                className="self-start text-xs text-muted-foreground hover:text-foreground"
+              >
+                Why {missed} didn’t
+              </button>
+            )}
+            {why && (
+              <ul aria-label="Why not" className="flex flex-col">
+                {demand.reasons.map((r) => (
+                  <li key={r.reason} className="flex gap-2 py-1 text-xs">
+                    <span className="min-w-0 flex-1 text-foreground">{r.reason}</span>
+                    <span className="text-muted-foreground tabular-nums">{r.chats}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
         {demand.notFound.length > 0 && (
-          <>
-            <p className="text-xs text-muted-foreground">Asked for, not in your catalogue:</p>
-            <ul aria-label="Not in your catalogue" className="flex flex-col">
-              {demand.notFound.map((q) => (
-                <li key={q.query} className="flex gap-2 border-t py-1.5 first:border-t-0">
-                  <span className="min-w-0 flex-1 truncate text-foreground">{q.query}</span>
-                  <span className="text-muted-foreground tabular-nums">{q.times}×</span>
-                </li>
-              ))}
-            </ul>
-          </>
+          <List label="Not stocked" rows={demand.notFound.slice(0, 3).map((q) => [q.query, `${q.times}×`])} />
         )}
-        {missed > 0 && (
-          <>
-            <p className="text-xs text-muted-foreground">{missed} didn’t, because:</p>
-            <ul className="flex flex-col">
-              {demand.reasons.map((r) => (
-                <li key={r.reason} className="flex gap-2 border-t py-1.5 first:border-t-0">
-                  <span className="min-w-0 flex-1 text-foreground">{r.reason}</span>
-                  <span className="text-muted-foreground tabular-nums">{r.chats}</span>
-                </li>
-              ))}
-            </ul>
-          </>
+        {topics.length > 0 && (
+          <List label="Talked about" rows={topics.map((t) => [t.title, `${t.chats}`])}>
+            <Link
+              to="/review"
+              search={{ tab: 'results' }}
+              className="text-xs text-muted-foreground hover:text-foreground"
+            >
+              See all
+            </Link>
+          </List>
         )}
       </div>
     </section>
   )
 }
 
-/** The top two things customers talked about last night; the rest, with quotes, are in Review›Chats. */
-export function Themes({ themes }: { themes: CustomerThemes | null }) {
-  if (!themes?.items.length) return null
+function List({ label, rows, children }: { label: string; rows: [string, string][]; children?: ReactNode }) {
   return (
-    <section aria-labelledby="customer-themes" className="flex flex-col gap-2">
-      <h2 id="customer-themes" className={heading}>
-        What customers talked about
-      </h2>
-      <div className="divide-y rounded-lg border bg-card">
-        {themes.items.slice(0, 2).map((t) => (
-          <div key={t.title} className="flex items-baseline gap-2 px-3.5 py-2.5">
-            <span className="flex-1 font-medium text-foreground">{t.title}</span>
-            <span className="text-xs text-muted-foreground">{t.chats} chats</span>
-          </div>
-        ))}
-        <Link
-          to="/review"
-          search={{ tab: 'results' }}
-          className="block px-3.5 py-2 text-xs text-muted-foreground hover:text-foreground"
-        >
-          See all in Review
-        </Link>
+    <div className="flex flex-col gap-1 px-3 py-2.5">
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        {children}
       </div>
-    </section>
+      <ul aria-label={label} className="flex flex-col">
+        {rows.map(([name, n]) => (
+          <li key={name} className="flex gap-2 py-0.5">
+            <span className="min-w-0 flex-1 truncate text-foreground">{name}</span>
+            <span className="text-muted-foreground tabular-nums">{n}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

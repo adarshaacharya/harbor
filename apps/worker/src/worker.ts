@@ -6,6 +6,7 @@ import {
   onFrequentChecks,
   onRoutineFire,
   recoverAssistantRuns,
+  runReport,
   setJobQueue,
 } from '@harbor/ai'
 import {
@@ -45,6 +46,7 @@ import {
   type OwnerAnswerJob,
   QUEUE_POLICIES,
   QUEUES,
+  type ReportRunJob,
   type ReturnJob,
   type RoutineRunJob,
   type SendMessageJob,
@@ -145,6 +147,10 @@ export async function startWorker({ db, boss }: { db: Db; boss: PgBoss }) {
   })
   await boss.work<RoutineRunJob>(QUEUES.routineRun, async ([job]) => {
     if (job) await processRoutineRun(db, job.data)
+  })
+  // A saved report's Run now: its recipe re-run by code, no AI (packages/ai/src/reports/run.ts).
+  await boss.work<ReportRunJob>(QUEUES.reportRun, async ([job]) => {
+    if (job) await inShop(job.data.shopId, () => runReport(job.data.reportId, 'manual', job.data.runId))
   })
   // Once a day, on a Mastra schedule (daily-upkeep): clean-ups, idle-routine notes and what customers talked about.
   onDailyUpkeep(async () => {

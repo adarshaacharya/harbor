@@ -14,7 +14,7 @@ import { mountShopRoutes } from './shop-routes.ts'
  */
 
 /** How many buttons still wait for their chat twin. Lower it as they get one; never raise it. */
-const GAP = 184
+const GAP = 176
 
 const CHANGES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 

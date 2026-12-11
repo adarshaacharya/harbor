@@ -24,19 +24,14 @@ import { TargetsView } from '@/features/targets'
 import { chatLinksQuery, reportQuery, salePagesQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { BarChart, type BarRow, HourHeatmap, Legend, type Series } from './charts'
+import { SavedReports } from './saved'
 
 const route = getRouteApi('/_authenticated/reports/')
 
-// Brand hues stepped for each theme, in an order where neighbours in a stack stay apart for
-// colour-blind readers (checked with the dataviz palette validator).
+// Brand hues from the series palette in theme.css, in an order where neighbours in a stack stay apart for
+// colour-blind readers.
 const CHANNEL_ORDER: Channel[] = ['whatsapp', 'messenger', 'instagram', 'email', 'widget']
-const channelColor: Record<Channel, string> = {
-  whatsapp: 'bg-[#1DAA55] dark:bg-[#1E9E50]',
-  messenger: 'bg-[#0084FF] dark:bg-[#1F82E0]',
-  instagram: 'bg-[#E1306C] dark:bg-[#E0457A]',
-  email: 'bg-[#7C5CD6] dark:bg-[#8D78E3]',
-  widget: 'bg-[#E8673C] dark:bg-[#E26A3E]',
-}
+const channelColor = (channel: Channel) => `var(--series-${channel})`
 
 /** "8s", "12m", "3h 20m", "2d 4h". */
 export function formatDuration(seconds: number | null) {
@@ -165,20 +160,31 @@ export function Reports() {
   const { days = 30, view, target } = route.useSearch()
   const navigate = route.useNavigate()
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const { data, isPending, isError, error } = useQuery({ ...reportQuery({ days, tz }), enabled: view !== 'targets' })
+  const { data, isPending, isError, error } = useQuery({ ...reportQuery({ days, tz }), enabled: !view })
   const views = (
     <ViewTabs
       label="Report"
       value={view ?? 'overview'}
       onChange={(v) =>
-        void navigate({ search: (s) => ({ ...s, view: v === 'targets' ? 'targets' : undefined }), replace: true })
+        void navigate({
+          search: (s) => ({ ...s, view: v === 'targets' || v === 'saved' ? v : undefined }),
+          replace: true,
+        })
       }
       tabs={[
         { value: 'overview', label: 'Overview' },
+        { value: 'saved', label: 'Your reports' },
         { value: 'targets', label: 'Targets' },
       ]}
     />
   )
+  if (view === 'saved')
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-8 text-[13px]">
+        <PageHeader className="mb-4" title="Reports" actions={views} />
+        <SavedReports />
+      </div>
+    )
   if (view === 'targets')
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-8 text-[13px]">
@@ -236,7 +242,7 @@ function ReportBody({ data }: { data: ReportData }) {
   const series: Series[] = CHANNEL_ORDER.filter((c) => present.has(c)).map((c) => ({
     key: c,
     label: channelMeta[c].label,
-    className: channelColor[c],
+    color: channelColor(c),
   }))
   const chatRows: BarRow[] = data.daily.map((d) => ({
     key: d.date,
@@ -266,7 +272,7 @@ function ReportBody({ data }: { data: ReportData }) {
           <BarChart
             label="Conversations per day by channel"
             rows={chatRows}
-            series={series.length ? series : [{ key: 'none', label: 'Chats', className: 'bg-primary' }]}
+            series={series.length ? series : [{ key: 'none', label: 'Chats', color: 'var(--primary)' }]}
             empty="No customer messages in this range"
           />
         </Panel>
@@ -297,8 +303,8 @@ function ReportBody({ data }: { data: ReportData }) {
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                       <div
-                        style={{ width: `${pct(c.conversations, totalChats)}%` }}
-                        className={cn('h-full rounded-full', channelColor[c.channel])}
+                        style={{ width: `${pct(c.conversations, totalChats)}%`, background: channelColor(c.channel) }}
+                        className="h-full rounded-full"
                       />
                     </div>
                     <p className="flex flex-wrap gap-x-2.5 text-xs text-muted-foreground">
@@ -321,7 +327,7 @@ function ReportBody({ data }: { data: ReportData }) {
           <BarChart
             label="Sales per day"
             rows={salesRows}
-            series={[{ key: 'sales', label: 'Sales', className: 'bg-primary' }]}
+            series={[{ key: 'sales', label: 'Sales', color: 'var(--primary)' }]}
             format={(n) => formatMoney(n, currency)}
             formatAxis={compact}
             empty="No orders in this range"

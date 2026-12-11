@@ -8,15 +8,12 @@ import {
   aiSettings,
   aiTools,
   and,
-  cancelOrder,
   checkedChanges,
   clearAiSettingsCache,
-  confirmOrder,
   conversations,
   createProduct,
   type Db,
   eq,
-  fulfillOrder,
   getAgentCached,
   getAiSettingsCached,
   getCustomerInsights,
@@ -77,6 +74,7 @@ import { askUserTool, createCodeMode, createTool, submitPlanTool, type Tool } fr
 import { QuickJsCodeModeTransport } from '@mastra/quickjs'
 import { z } from 'zod'
 import { orderActions } from '../actions/orders.ts'
+import { reportActions } from '../actions/reports.ts'
 import { AGENT_MEMORY_RULES, assistantMemory } from '../agent-memory.ts'
 import { type ChangeCheck, type ChangeTool, changeTool, isChangeTool } from '../change-tool.ts'
 import { competitorTools } from '../competitor-tools.ts'
@@ -112,9 +110,9 @@ import {
 import { TaskCostCap } from '../task-cost.ts'
 import { trendsTools } from '../trends/tools.ts'
 import { describeAbilities } from './abilities.ts'
-import { openPage } from './open-page.ts'
 import { ASSISTANT_SKILLS } from './assistant-skills.ts'
 import { buildChangeTools, buildReadTools } from './build-tools.ts'
+import { openPage } from './open-page.ts'
 import { agentOf, ownerWords, whoYouAre } from './owner-words.ts'
 import { queryShopData, shopDataGuide } from './shop-data.ts'
 import { JOB_AGENT_KEY, JOB_TIMEOUT_MS, jobAgent, startJob } from './shop-job.ts'
@@ -230,6 +228,10 @@ const findOrders = createTool({
       customer: z.string().nullable(),
       items: z.array(z.string()).describe('e.g. "3 × Kurta (M)"'),
       placed: z.string().describe('YYYY-MM-DD HH:MM'),
+      delivery: z
+        .string()
+        .optional()
+        .describe('For a sent (fulfilled) order: on the way, delivered or returned, with the day'),
       link: z.string(),
       checks: z
         .array(z.string())
@@ -257,6 +259,15 @@ const findOrders = createTool({
           (l) => `${l.quantity} × ${l.productName}${l.variantLabel === 'Default' ? '' : ` (${l.variantLabel})`}`,
         ),
         placed: o.createdAt.slice(0, 16).replace('T', ' '),
+        // "fulfilled" only means sent: say whether it arrived, so a sent order isn't taken for a delivered one.
+        delivery:
+          o.status !== 'fulfilled'
+            ? undefined
+            : o.deliveredAt
+              ? `delivered ${o.deliveredAt.slice(0, 10)}`
+              : o.returnedAt
+                ? `returned ${o.returnedAt.slice(0, 10)}`
+                : `on the way${o.fulfilledAt ? ` since ${o.fulfilledAt.slice(0, 10)}` : ''}`,
         link: `/orders?order=${o.number}`,
         checks: o.codChecks.length
           ? o.codChecks.map((c) => `${c.kind === 'care' ? 'Care' : 'Trust'}: ${c.text}`)
@@ -821,61 +832,7 @@ const applyChanges = changeTool({
   },
 })
 
-const orderAction = changeTool({
-  id: 'update-order',
-  page: '/orders',
-  permission: ['update', 'Order'],
-  refused: 'You do not have permission to change orders',
-  description:
-    'Confirm a pending order (takes stock off), mark it sent (ship), cancel it (stock goes back), or mark it paid.',
-  inputSchema: z.object({
-    orderNumber: z.number().int(),
-    action: z.enum(['confirm', 'ship', 'cancel', 'mark-paid']),
-    reason: z.string().max(300).optional().describe('Only for cancel'),
-    deliveryFee: z.number().min(0).optional().describe('Only for confirm; defaults to the shop’s usual charge'),
-  }),
-  check: async ({ orderNumber, action, deliveryFee, reason }) => {
-    const [order] = await db().select().from(orders).where(eq(orders.number, orderNumber))
-    if (!order) return { error: `No order #${orderNumber}` }
-    const money = (n: number) => formatMoney(n, order.currency)
-    const fee = deliveryFee ?? (await getWorkspace(db())).deliveryFee
-    const card = {
-      confirm: {
-        title: `Confirm order #${orderNumber}?`,
-        notes: [`${money(order.subtotal)} + ${money(fee)} delivery. Its items come off stock.`],
-      },
-      ship: { title: `Mark order #${orderNumber} as sent?` },
-      cancel: {
-        title: `Cancel order #${orderNumber}?`,
-        notes: [reason ? `Reason: ${reason}` : '', 'Any stock it took goes back.'].filter(Boolean),
-      },
-      'mark-paid': { title: `Mark order #${orderNumber} paid?`, notes: [money(order.total)] },
-    }[action]
-    // Marking paid moves money on the books: high, and no Undo; the rest change one order and can be reversed by hand.
-    const risk: AskRisk = action === 'mark-paid' ? 'high' : 'medium'
-    return { card: { ...card, link: `/orders?order=${orderNumber}`, risk, undo: 'no' as const } }
-  },
-  execute: async ({ orderNumber, action, deliveryFee, reason }, context) => {
-    const [order] = await db().select().from(orders).where(eq(orders.number, orderNumber))
-    if (!order) return { ok: false, error: `No order #${orderNumber}` }
-    const fee = deliveryFee ?? (await getWorkspace(db())).deliveryFee
-    const u = who(context)
-    try {
-      if (action === 'confirm') await confirmOrder(db(), order.id, u, { deliveryFee: fee })
-      else if (action === 'ship') await fulfillOrder(db(), order.id, u)
-      else if (action === 'cancel') await cancelOrder(db(), order.id, u, reason)
-      else await markOrderPaid(db(), order.id, u)
-    } catch (err) {
-      if (err instanceof OrderError) return { ok: false, error: err.message }
-      throw err
-    }
-    return {
-      ok: true,
-      done: `Order #${orderNumber} ${{ confirm: 'confirmed', ship: 'marked sent', cancel: 'cancelled', 'mark-paid': 'marked paid' }[action]}.`,
-      link: `/orders?order=${orderNumber}`,
-    }
-  },
-})
+const orderAction = orderActions.updateOrder
 
 const courierIds = COURIERS
 
@@ -2143,6 +2100,8 @@ const PLAN_TOOLS: Record<string, ChangeTool> = {
   schedulePost: postTools.schedulePost,
   recordExpense: expenseTools.recordExpense,
   setTracking: orderActions.setTracking,
+  setOrderTags: orderActions.setTags,
+  setPayBy: orderActions.setPayDay,
 }
 const MAX_PLAN_STEPS = 25
 
@@ -2398,6 +2357,11 @@ const changeTools = {
   ...buildChangeTools,
   bookDelivery: bookDeliveryTool,
   setTracking: orderActions.setTracking,
+  setOrderTags: orderActions.setTags,
+  setPayBy: orderActions.setPayDay,
+  saveReport: reportActions.saveReport,
+  scheduleReport: reportActions.scheduleReport,
+  deleteReport: reportActions.deleteReport,
   updateShopPage,
   updateProductDetails,
   schedulePost: postTools.schedulePost,
@@ -2421,6 +2385,11 @@ const ON_DEMAND = new Set<string>([
   'compareCouriers',
   'bookDelivery',
   'setTracking',
+  'setOrderTags',
+  'setPayBy',
+  'saveReport',
+  'scheduleReport',
+  'deleteReport',
   'setupForCountry',
   ...Object.keys(buildChangeTools),
   'skillVersions',
@@ -2507,7 +2476,10 @@ const outsideWords = new UntrustedInputLock(
 
 /** What a paused tool call asks the owner to approve, as its card; null for a tool that isn't ours. */
 export async function approvalCard(toolName: string, args: unknown): Promise<ApprovalCard | null> {
-  const tool = (changeTools as Record<string, unknown>)[toolName]
+  // By its key in the chat, or by its id when tool search loaded it (on-demand tools are named by id then).
+  const tool =
+    (changeTools as Record<string, unknown>)[toolName] ??
+    Object.values(changeTools).find((t) => (t as { id?: string }).id === toolName)
   if (!isChangeTool(tool)) return null
   const checked = await tool.check(args as never)
   return 'card' in checked ? checked.card : { title: checked.error }

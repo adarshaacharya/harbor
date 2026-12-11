@@ -14,6 +14,7 @@ import {
   markTemplatesInstalled,
   notifications,
   notifyTeam,
+  reports,
   requireShopId,
   routineRuns,
   routines,
@@ -52,6 +53,7 @@ import { routinePostTools } from '../post-tools.ts'
 import { pricingTools } from '../pricing-tools.ts'
 import { purchaseOrderTools } from '../purchase-order-tools.ts'
 import { ReplyLanguage } from '../reply-language.ts'
+import { runScheduledReport } from '../reports/schedule.ts'
 import { copyToSandbox, readPhoto, shareSandboxFile, shopWorkspace } from '../sandbox.ts'
 import { TaskCostCap } from '../task-cost.ts'
 import { trendsTools } from '../trends/tools.ts'
@@ -176,6 +178,29 @@ export type RoutineRunResult = {
   paused: boolean
   /** One-tap answers to send with the report on Telegram (the brief's). */
   buttons?: BriefButton[][]
+  /** The app page the report links to (a saved report's), instead of Home. */
+  link?: string
+}
+
+/**
+ * One more failed run in a row; the third switches the routine off (its schedule too) with why. Returns the routine
+ * as it is now, and whether it just switched off.
+ */
+async function countFailure(routine: Routine, message: string) {
+  const failures = routine.failures + 1
+  const paused = failures >= ROUTINE_MAX_FAILURES && routine.enabled
+  const [updated] = await getDb()
+    .update(routines)
+    .set({
+      failures,
+      ...(paused
+        ? { enabled: false, pausedReason: `Switched off after ${failures} failed runs in a row: ${message}` }
+        : {}),
+    })
+    .where(eq(routines.id, routine.id))
+    .returning()
+  if (paused && updated) await syncRoutineSchedule(updated)
+  return { routine: updated ?? routine, paused }
 }
 
 /** The shop event a run started on. */
@@ -310,6 +335,35 @@ export async function runRoutine(input: {
 
   // Built in: the app does the job in code (the daily digest), so it never touches the AI or its caps. It retells
   // Home, so it never waits on Home or rings the bell as something of its own that needs you.
+  // A saved report's schedule: its recipe re-run in code (no AI). A failure is always sent, and counts toward the
+  // three that switch it off; "only when its numbers change" keeps a run with the same figures quiet.
+  if (routine.builtIn === 'report') {
+    const done = await runScheduledReport(routine)
+    const link = done.reportId ? `/reports/saved/${done.reportId}` : undefined
+    if (done.ok === 'busy') {
+      const skipped = await finish({ status: 'skipped', error: 'It was already running' })
+      return { routine, run: skipped, notify: false, paused: false, link }
+    }
+    if (!done.ok) {
+      const failed = await finish({ status: 'failed', error: done.error, outcome: 'failed' })
+      const counted = await countFailure(routine, done.error)
+      return { routine: counted.routine, run: failed, notify: true, paused: counted.paused, link }
+    }
+    const [report] = await db
+      .select({ sendWhen: reports.sendWhen })
+      .from(reports)
+      .where(eq(reports.routineId, routine.id))
+    const tell = report?.sendWhen !== 'changed' || done.changed
+    const finished = await finish({
+      status: tell ? 'done' : 'quiet',
+      report: done.report,
+      outcome: tell ? 'found' : 'nothing',
+      seenAt: input.source === 'manual' ? new Date() : null,
+    })
+    if (routine.failures > 0) await db.update(routines).set({ failures: 0 }).where(eq(routines.id, routine.id))
+    return { routine, run: finished, notify: tell, paused: false, files: tell ? done.files : [], link }
+  }
+
   if (routine.builtIn) {
     const brief = await buildBrief(db)
     const done = await finish({
@@ -467,20 +521,8 @@ export async function runRoutine(input: {
       outcome: 'failed',
       seenAt: input.source === 'manual' ? new Date() : null,
     })
-    const failures = routine.failures + 1
-    const paused = failures >= ROUTINE_MAX_FAILURES && routine.enabled
-    const [updated] = await db
-      .update(routines)
-      .set({
-        failures,
-        ...(paused
-          ? { enabled: false, pausedReason: `Switched off after ${failures} failed runs in a row: ${message}` }
-          : {}),
-      })
-      .where(eq(routines.id, routine.id))
-      .returning()
-    if (paused && updated) await syncRoutineSchedule(updated)
-    return { routine: updated ?? routine, run: failed, notify: false, paused }
+    const counted = await countFailure(routine, message)
+    return { routine: counted.routine, run: failed, notify: false, paused: counted.paused }
   }
 }
 

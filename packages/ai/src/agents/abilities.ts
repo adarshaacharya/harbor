@@ -73,11 +73,13 @@ export const ABILITIES: Ability[] = [
   {
     area: 'Orders and delivery',
     page: '/orders',
-    can: 'Find orders, confirm, cancel or mark them sent or paid, add tracking, receive returns, compare couriers and book a delivery.',
+    can: 'Find orders, confirm, cancel or mark them sent, delivered, returned or paid, add tracking and tags, set the day they’ll be paid by, receive returns, compare couriers and book a delivery.',
     tools: [
       'findOrders',
       'orderAction',
       'setTracking',
+      'setOrderTags',
+      'setPayBy',
       'returnReceived',
       'findDeliveryArea',
       'compareCouriers',
@@ -114,8 +116,17 @@ export const ABILITIES: Ability[] = [
   {
     area: 'Reports and files',
     page: '/reports',
-    can: 'Answer questions from your shop’s data, make charts, spreadsheets and PDFs, and run long jobs in the background.',
-    tools: ['shopStats', 'queryShopData', 'copyToSandbox', 'shareSandboxFile', 'readPhoto'],
+    can: 'Answer questions from your shop’s data, make charts, spreadsheets and PDFs, save them as reports to run again, and run long jobs in the background.',
+    tools: [
+      'shopStats',
+      'queryShopData',
+      'copyToSandbox',
+      'shareSandboxFile',
+      'readPhoto',
+      'saveReport',
+      'scheduleReport',
+      'deleteReport',
+    ],
   },
   {
     area: 'Settings',

@@ -7,7 +7,7 @@ import {
   totalsByCurrency,
 } from '@harbor/shared'
 import { useDebouncedCallback } from '@tanstack/react-pacer'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
 import { formatDistanceToNowStrict } from 'date-fns'
@@ -56,6 +56,7 @@ import {
 import type { DataTableFeatures } from '@/lib/data-table-features'
 import { toTableQuery } from '@/lib/data-table-query'
 import { getVisibleSelectedRows } from '@/lib/data-table-utils'
+import { prefetch } from '@/lib/prefetch'
 import { cn } from '@/lib/utils'
 import { ExportOrders } from './export-menu'
 import { NewOrderButton } from './new-order-button'
@@ -184,6 +185,28 @@ function orderStats(summary: OrdersSummary, openTab: (tab: OrdersTab) => void): 
   ]
 }
 
+/** The table before anyone pages, sorts or filters: newest first. */
+const FIRST_PAGE = {
+  pagination: { pageIndex: 0, pageSize: PAGE_SIZE },
+  sorting: [{ id: 'placed', desc: true }],
+  columnFilters: [],
+}
+
+/** What Orders shows first, for its route loader; the table's first page only when the URL holds no table state. */
+export function preloadOrders(
+  queryClient: QueryClient,
+  search: { status: Parameters<typeof ordersTableQuery>[1] | 'all' },
+  tableInUrl: boolean,
+) {
+  prefetch(queryClient, ordersSummaryQuery, workspaceQuery, orderTagsQuery)
+  if (!tableInUrl) {
+    prefetch(
+      queryClient,
+      ordersTableQuery(toTableQuery(FIRST_PAGE), search.status === 'all' ? undefined : search.status),
+    )
+  }
+}
+
 export function Orders() {
   const { status, order: openNumber } = route.useSearch()
   const navigate = route.useNavigate()
@@ -229,11 +252,7 @@ export function Orders() {
     data: rows,
     columns,
     getRowId: (o) => o.id,
-    initialState: {
-      pagination: { pageIndex: 0, pageSize: PAGE_SIZE },
-      sorting: [{ id: 'placed', desc: true }],
-      columnPinning: { start: [], end: ['actions'] },
-    },
+    initialState: { ...FIRST_PAGE, columnPinning: { start: [], end: ['actions'] } },
   })
   const grouped = !sort || sort.includes('"placed"')
   const debounceSearch = useDebouncedCallback(
@@ -241,7 +260,7 @@ export function Orders() {
       setQuery(value)
       table.setPageIndex(0)
     },
-    { wait: 300 },
+    { key: 'order-search', wait: 300 },
   )
   const {
     data: page,

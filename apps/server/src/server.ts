@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 import { recoverAssistantRuns } from '@harbor/ai'
@@ -23,6 +24,7 @@ import { invoiceRoutes } from './routes/invoice.ts'
 import { linkRoutes } from './routes/links.ts'
 import { mcpEndpoint } from './routes/mcp.ts'
 import { payRoutes } from './routes/pay.ts'
+import { sharedFileRoutes } from './routes/report-files.ts'
 import { robotsTxt, shopPageRoutes } from './routes/shop-page.ts'
 import { statementRoutes } from './routes/statement.ts'
 import { storeWebhookRoutes } from './routes/store-webhooks.ts'
@@ -32,6 +34,15 @@ import { widgetRoutes } from './routes/widget.ts'
 import { mountShopRoutes } from './shop-routes.ts'
 import { telegramNotification } from './telegram-alerts.ts'
 import { wordpressPlugin } from './wordpress-plugin.ts'
+
+/** /uploads/private/… however it's spelled (encoded, "./", "//"): never served as a public file. */
+function isPrivateUpload(path: string) {
+  try {
+    return /^\/uploads\/private(\/|$)/i.test(posix.normalize(decodeURIComponent(path)))
+  } catch {
+    return true
+  }
+}
 
 /**
  * Starts the web app: the API, webhooks, live updates and the built pages. The caller opens the database (with
@@ -69,6 +80,8 @@ export async function startServer({ db, boss }: { db: Db; boss: PgBoss }) {
   app.use(
     '/uploads/*',
     async (c, next) => {
+      // Saved reports' files sit in uploads/private on disk: only their own routes open them.
+      if (isPrivateUpload(c.req.path)) return c.notFound()
       await next()
       if (!c.res.ok) return
       c.header('Cache-Control', 'public, max-age=31536000, immutable')
@@ -124,6 +137,8 @@ export async function startServer({ db, boss }: { db: Db; boss: PgBoss }) {
   // Customer-facing payment pages: public, outside /api.
   app.route('/pay', payRoutes({ db, boss }))
   app.route('/invoice', invoiceRoutes({ db }))
+  // Share links to saved reports' files (signed, expiring).
+  app.route('/f', sharedFileRoutes())
   app.route('/statement', statementRoutes({ db }))
   // Short links sent to customers: count the open, then go on.
   app.route('/l', linkRoutes({ db }))

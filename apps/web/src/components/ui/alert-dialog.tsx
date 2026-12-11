@@ -1,5 +1,6 @@
 import * as React from 'react'
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog'
+import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
 
@@ -43,8 +44,10 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
+  const scopeId = React.useId()
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -55,7 +58,12 @@ function AlertDialogContent({
           className
         )}
         {...props}
-      />
+      >
+        {/* Shortcuts behind the confirm pause while it's open. */}
+        <HotkeysProvider scope={`alert-${scopeId}`} exclusive>
+          {children}
+        </HotkeysProvider>
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   )
 }

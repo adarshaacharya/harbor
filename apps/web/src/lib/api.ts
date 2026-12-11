@@ -181,7 +181,10 @@ import type {
   REWRITE_MODE_IDS,
   ReferralOffer,
   ReportData,
+  ReportDetail,
+  ReportItem,
   ReportQuery,
+  ReportSchedule,
   ReturnOrderBody,
   ReturnSummary,
   RevealSecretBody,
@@ -259,6 +262,7 @@ import type {
   WorkspaceSettings,
   webhookSettingsBody,
 } from '@harbor/shared'
+import { NEXT_PAGE_HEADER } from '@harbor/shared'
 import { infiniteQueryOptions, keepPreviousData, type QueryClient, queryOptions } from '@tanstack/react-query'
 import type { UIMessage } from 'ai'
 import type { z } from 'zod'
@@ -292,6 +296,20 @@ function errorMessage(error: string | { message?: string } | undefined) {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await send(path, init)
+  if (res.status === 204) return undefined as T
+  return res.json() as Promise<T>
+}
+
+/** One page of a list that loads more as you scroll, and the `before` for the page after it (null at the end). */
+export type Page<T> = { items: T[]; next: string | null }
+
+async function requestPage<T>(path: string): Promise<Page<T>> {
+  const res = await send(path)
+  return { items: (await res.json()) as T[], next: res.headers.get(NEXT_PAGE_HEADER) }
+}
+
+async function send(path: string, init?: RequestInit) {
   const shop = getShopId()
   const res = await fetch(`/api${path}`, {
     ...init,
@@ -306,8 +324,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = (await res.json().catch(() => null)) as { error?: string | { message?: string }; code?: string } | null
     throw new ApiError(res.status, errorMessage(body?.error) ?? `${res.status} ${res.statusText}`, body?.code)
   }
-  if (res.status === 204) return undefined as T
-  return res.json() as Promise<T>
+  return res
 }
 
 // WebSocket events (useRealtime) trigger refetches; this slow poll is only a safety net.
@@ -318,13 +335,27 @@ const toQuery = (params: Record<string, string | number | undefined>) => {
   return entries.length ? `?${new URLSearchParams(entries)}` : ''
 }
 
+/** Chats per page of the inbox list, and messages per page of a chat. */
+const INBOX_PAGE = 50
+const CHAT_PAGE = 100
+
+/** The inbox list, newest first, a page at a time as it scrolls. */
 export const conversationListQuery = (filters: ConversationFilters) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: ['conversation-list', filters],
-    queryFn: () => request<ConversationListItem[]>(`/conversations${toQuery(filters)}`),
+    queryFn: ({ pageParam }) =>
+      requestPage<ConversationListItem>(
+        `/conversations${toQuery({ ...filters, before: pageParam, limit: INBOX_PAGE })}`,
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next ?? undefined,
     refetchInterval: LIVE_INTERVAL_MS,
-    placeholderData: (previous) => previous,
+    placeholderData: keepPreviousData,
   })
+
+/** Just these chats as `filters` would list them now; chats left out no longer belong there. */
+export const conversationsByIds = (filters: ConversationFilters, ids: string[]) =>
+  request<ConversationListItem[]>(`/conversations${toQuery({ ...filters, ids: ids.join(',') })}`)
 
 export const conversationCountsQuery = (status: NonNullable<ConversationFilters['status']> = 'active') =>
   queryOptions({
@@ -370,12 +401,27 @@ export const conversationQuery = (conversationId: string) =>
     queryFn: () => request<ConversationListItem>(`/conversations/${conversationId}`),
   })
 
+/** A chat's messages, the newest page first; each next page is older. */
 export const messagesQuery = (conversationId: string) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: ['messages', conversationId],
-    queryFn: () => request<MessageItem[]>(`/conversations/${conversationId}/messages`),
+    queryFn: ({ pageParam }) =>
+      requestPage<MessageItem>(
+        `/conversations/${conversationId}/messages${toQuery({ before: pageParam, limit: CHAT_PAGE })}`,
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next ?? undefined,
     refetchInterval: LIVE_INTERVAL_MS,
   })
+
+/** Just these messages of a chat, as the thread shows them now. */
+export const messagesByIds = (conversationId: string, ids: string[]) =>
+  request<MessageItem[]>(`/conversations/${conversationId}/messages${toQuery({ ids: ids.join(',') })}`)
+
+/** Each item once, in order: a list can shift while it pages, so one can land on two pages. */
+export function uniqueById<T extends { id: string }>(items: T[]) {
+  return [...new Map(items.map((item) => [item.id, item])).values()]
+}
 
 export const sendMessage = (conversationId: string, body: SendMessageBody) =>
   request<{ id: string }>(`/conversations/${conversationId}/messages`, {
@@ -1032,6 +1078,40 @@ export const reportQuery = (params: ReportQuery) =>
     placeholderData: (previous) => previous,
     refetchInterval: LIVE_INTERVAL_MS,
   })
+
+/** Reports saved from the Assistant chat (Reports › Your reports). */
+export const savedReportsQuery = queryOptions({
+  queryKey: ['saved-reports'],
+  queryFn: () => request<ReportItem[]>('/reports/saved'),
+  refetchInterval: (q) => (q.state.data?.some((r) => r.lastRun?.status === 'running') ? 2000 : LIVE_INTERVAL_MS),
+})
+
+/** One saved report with its runs; read again every two seconds while one runs. */
+export const savedReportQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['saved-reports', id],
+    queryFn: () => request<ReportDetail>(`/reports/saved/${id}`),
+    refetchInterval: (q) => (q.state.data?.lastRun?.status === 'running' ? 2000 : false),
+  })
+
+/** The Save button on an answer in the chat. */
+export const saveReport = (body: { chat: string; toolCallId: string; title: string }) =>
+  request<{ id: string }>('/reports/saved', { method: 'POST', body: JSON.stringify(body) })
+
+export const runSavedReport = (id: string) => request<{ runId: string }>(`/reports/saved/${id}/run`, { method: 'POST' })
+
+export const deleteSavedReport = (id: string) => request<void>(`/reports/saved/${id}`, { method: 'DELETE' })
+
+/** A 30-day link to one report file, for someone outside the shop. */
+export const shareReportFile = (name: string, download: string) =>
+  request<{ url: string; expiresAt: string }>(`/reports/saved/files/${name}/share`, {
+    method: 'POST',
+    body: JSON.stringify({ download }),
+  })
+
+/** Schedule on a saved report's page; null stops it running by itself. */
+export const scheduleSavedReport = (id: string, schedule: ReportSchedule | null) =>
+  request<{ ok: true }>(`/reports/saved/${id}/schedule`, { method: 'PUT', body: JSON.stringify({ schedule }) })
 
 export const aiSettingsQuery = queryOptions({
   queryKey: ['ai-settings'],

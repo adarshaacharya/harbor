@@ -47,8 +47,11 @@ import {
   conversationHandlerBody,
   correctionBody,
   type HandoverNote,
+  idsQuery,
   type MessageItem,
+  NEXT_PAGE_HEADER,
   noteForAiBody,
+  pageQuery,
   renderTemplate,
   sendMessageBody,
   sendTemplateBody,
@@ -64,6 +67,10 @@ import type { AuthEnv } from '../auth.ts'
 import { forbidden } from '../authorize.ts'
 import { messageAttachments, queueTeammateMessage } from '../outbound.ts'
 import { modelError } from './ai.ts'
+
+/** Chats per page of the inbox list, and messages per page of a chat, when the caller doesn't say. */
+const CONVERSATION_PAGE = 100
+const MESSAGE_PAGE = 200
 
 const DRAFT_ASK_IDS = Object.keys(DRAFT_ASKS) as [keyof typeof DRAFT_ASKS]
 
@@ -101,10 +108,21 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     where r.conversation_id = ${conversations.id} and r.flagged and r.verdict is null
     order by r.created_at desc limit 1`
 
-  /** The inbox list query; `id` narrows it to one conversation for the thread header. */
-  async function listConversations(userId: string, f: z.output<typeof conversationFilters>, id?: string) {
+  /** The inbox list query; `ids` narrows it to those conversations (the thread header, live refreshes). */
+  async function listConversations(
+    userId: string,
+    f: z.output<typeof conversationFilters>,
+    ids?: string[],
+    page: z.output<typeof pageQuery> = {},
+  ) {
+    // Newest message first; chats with none yet sort by when they started. The id breaks ties so pages never overlap.
+    const recency = sql`coalesce(${conversations.lastMessageAt}, ${conversations.createdAt})`
     const filters: (SQL | undefined)[] = [
-      id ? eq(conversations.id, id) : undefined,
+      ids ? inArray(conversations.id, ids) : undefined,
+      page.before
+        ? sql`(${recency}, ${conversations.id}) < (select coalesce(c.last_message_at, c.created_at), c.id
+            from conversations c where c.id = ${page.before})`
+        : undefined,
       f.status === 'active'
         ? and(
             inArray(conversations.status, ['open', 'pending']),
@@ -168,8 +186,8 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       .innerJoin(inboxes, eq(inboxes.id, conversations.inboxId))
       .leftJoin(users, eq(users.id, conversations.assigneeUserId))
       .where(and(...filters))
-      .orderBy(desc(conversations.lastMessageAt))
-      .limit(100)
+      .orderBy(desc(recency), desc(conversations.id))
+      .limit(page.limit ?? CONVERSATION_PAGE)
 
     const items: ConversationListItem[] = rows.map((r) => ({
       id: r.id,
@@ -195,9 +213,15 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return items
   }
 
-  app.get('/conversations', zValidator('query', conversationFilters), async (c) =>
-    c.json(await listConversations(c.get('user').id, c.req.valid('query'))),
-  )
+  const listQuery = conversationFilters.extend(pageQuery.shape).extend(idsQuery.shape)
+  app.get('/conversations', zValidator('query', listQuery), async (c) => {
+    const { before, limit = CONVERSATION_PAGE, ids, ...filters } = c.req.valid('query')
+    // Chosen chats come back whole, unpaged; those that no longer match the filters are left out.
+    if (ids) return c.json(await listConversations(c.get('user').id, filters, ids))
+    const items = await listConversations(c.get('user').id, filters, undefined, { before, limit })
+    if (items.length === limit) c.header(NEXT_PAGE_HEADER, items.at(-1)?.id)
+    return c.json(items)
+  })
 
   // Tab counts for the inbox views, within a status filter.
   app.get(
@@ -234,38 +258,54 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   )
 
   app.get('/conversations/:id', async (c) => {
-    const [item] = await listConversations(
-      c.get('user').id,
-      conversationFilters.parse({ status: 'all' }),
+    const [item] = await listConversations(c.get('user').id, conversationFilters.parse({ status: 'all' }), [
       c.req.param('id'),
-    )
+    ])
     if (!item) return c.json({ error: 'Conversation not found' }, 404)
     return c.json(item)
   })
 
-  app.get('/conversations/:id/messages', async (c) => {
-    const rows = await db
+  // The newest messages first come back as one page, oldest to newest; `before` loads the page above it, and `ids`
+  // just those messages (a live refresh).
+  app.get('/conversations/:id/messages', zValidator('query', pageQuery.extend(idsQuery.shape)), async (c) => {
+    const { before, ids, limit = ids ? ids.length : MESSAGE_PAGE } = c.req.valid('query')
+    const newestFirst = await db
       .select({ message: messages, senderName: users.name })
       .from(messages)
       .leftJoin(users, eq(users.id, messages.senderUserId))
-      .where(eq(messages.conversationId, c.req.param('id')))
-      .orderBy(messages.createdAt)
-      .limit(500)
+      .where(
+        and(
+          eq(messages.conversationId, c.req.param('id')),
+          ids ? inArray(messages.id, ids) : undefined,
+          before
+            ? sql`(${messages.createdAt}, ${messages.id}) < (select m.created_at, m.id from messages m where m.id = ${before})`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(messages.createdAt), desc(messages.id))
+      .limit(limit)
+    if (!ids && newestFirst.length === limit) c.header(NEXT_PAGE_HEADER, newestFirst.at(-1)?.message.id)
+    const rows = newestFirst.reverse()
 
-    const cards = await artifactCards(
-      db,
-      rows.map((r) => r.message.artifactRunId),
-    )
+    const runIds = [...new Set(rows.flatMap((r) => (r.message.artifactRunId ? [r.message.artifactRunId] : [])))]
+    const cards = await artifactCards(db, runIds)
     // On channels that can't draw a card, each step of an artifact goes out as its own message: the card shows
     // once, on the message that opened it, as it stands now, and the empty step messages after it are left out.
-    const seen = new Set<string>()
-    const shown = rows.filter(({ message: m }) => {
-      if (!m.artifactRunId) return true
-      const first = !seen.has(m.artifactRunId)
-      seen.add(m.artifactRunId)
-      return first || Boolean(m.content) || m.attachments.length > 0
-    })
-    const opened = new Set<string>()
+    // Which message opened a run is looked up across the whole chat, so it holds whichever page it falls on.
+    const openers = new Set(
+      runIds.length === 0
+        ? []
+        : (
+            await db
+              .selectDistinctOn([messages.artifactRunId], { id: messages.id })
+              .from(messages)
+              .where(and(eq(messages.conversationId, c.req.param('id')), inArray(messages.artifactRunId, runIds)))
+              .orderBy(messages.artifactRunId, messages.createdAt, messages.id)
+          ).map((r) => r.id),
+    )
+    const shown = rows.filter(
+      ({ message: m }) => !m.artifactRunId || openers.has(m.id) || Boolean(m.content) || m.attachments.length > 0,
+    )
     const items: MessageItem[] = shown.map(({ message: m, senderName }) => ({
       id: m.id,
       direction: m.direction,
@@ -278,10 +318,7 @@ export function apiRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
       subject: m.email?.subject ?? null,
       explainable: Boolean(m.aiTraceId),
       translation: m.translation,
-      artifact:
-        m.artifactRunId && !opened.has(m.artifactRunId) && opened.add(m.artifactRunId)
-          ? (cards.get(m.artifactRunId) ?? null)
-          : null,
+      artifact: m.artifactRunId && openers.has(m.id) ? (cards.get(m.artifactRunId) ?? null) : null,
       status: m.status,
       isPrivate: m.isPrivate,
       forAi: m.forAi,

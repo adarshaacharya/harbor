@@ -37,7 +37,7 @@ import {
 import { cn } from '@/lib/utils'
 import { BuyingSummary, StageBadges } from '../customers/insights-card'
 import { ContactAvatar, channelMeta } from './channel'
-import { useComposerDraft } from './composer-draft'
+import { composerDraft } from './composer-draft'
 
 /**
  * Customer memory: what the AI and the team know about this person. `withHeader` false leaves out the name,
@@ -280,7 +280,7 @@ function Balance({ contactId, conversationId }: { contactId: string; conversatio
   const queryClient = useQueryClient()
   const { data } = useQuery(customerBalanceQuery(contactId))
   const canRecord = useAbility().can('update', 'Order')
-  const putDraft = useComposerDraft((s) => s.put)
+  const putDraft = composerDraft.actions.put
   const [amount, setAmount] = useState('')
   const [recording, setRecording] = useState(false)
   const receive = useMutation({

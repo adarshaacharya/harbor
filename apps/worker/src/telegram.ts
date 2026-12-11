@@ -44,7 +44,7 @@ import { publicUrl as base } from '@harbor/env'
 import { log } from '@harbor/log'
 import { type OwnerAnswerJob, QUEUES } from '@harbor/shared'
 import { defineAbilityFor } from '@harbor/shared/ability'
-import { assistantFileType, safeFileName, saveUpload } from '@harbor/storage'
+import { assistantFileType, readUpload, safeFileName, saveUpload } from '@harbor/storage'
 import type { PgBoss } from 'pg-boss'
 
 const POLL_MS = 3_000
@@ -204,6 +204,13 @@ type AssistantReply = Awaited<ReturnType<typeof askShopAssistant>>
 async function sendReply(bot: Bot, chatId: string, reply: AssistantReply) {
   const content = reply.text || (reply.waiting ? '' : 'Sorry, I could not answer that.')
   if (content) await telegram.sendMessage(bot.token, chatId, toTelegramHtml(content, publicUrl()))
+  for (const file of reply.files ?? []) {
+    const read = await readUpload(file.url).catch(() => null)
+    if (!read) continue
+    await telegram
+      .sendDocument(bot.token, chatId, { bytes: read.bytes, name: file.name, type: read.mimeType })
+      .catch((err) => log.warn('[telegram] file', err instanceof Error ? err.message : err))
+  }
   // A question the agent asked: its choices as buttons; a typed reply answers it too.
   if (reply.waiting?.question) {
     const { text, options } = reply.waiting.question

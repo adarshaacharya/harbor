@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { correctReply } from '@/lib/api'
-import { ruleFrom, useRuleOffer } from './keep-rule'
+import { ruleFrom, ruleOffer } from './keep-rule'
 
 /**
  * "Correct this" on an AI reply: what it should have said goes into the shop's knowledge (under the customer's
@@ -60,7 +60,7 @@ function CorrectForm({
       void queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
       void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
       onDone()
-      if (rule) useRuleOffer.getState().put(rule)
+      if (rule) ruleOffer.actions.put(rule)
     },
   })
   const form = useAppForm({

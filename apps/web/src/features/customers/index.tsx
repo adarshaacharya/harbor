@@ -1,6 +1,6 @@
 import { type ContactListItem, CUSTOMER_STAGE_LABELS, formatMoneyTotals } from '@harbor/shared'
 import { useDebouncedCallback } from '@tanstack/react-pacer'
-import { useQuery } from '@tanstack/react-query'
+import { type QueryClient, useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import type { Column, ColumnDef } from '@tanstack/react-table'
 import { differenceInCalendarDays, format } from 'date-fns'
@@ -20,6 +20,7 @@ import { useDataTable } from '@/hooks/use-data-table'
 import { contactsQuery, labelsQuery, workspaceQuery } from '@/lib/api'
 import type { DataTableFeatures } from '@/lib/data-table-features'
 import { toTableQuery } from '@/lib/data-table-query'
+import { prefetch } from '@/lib/prefetch'
 import { cn } from '@/lib/utils'
 import { ContactAvatar, contactLabel, shortTime } from '../inbox/channel'
 import { LabelChip, useLabelColors } from '../inbox/pickers'
@@ -45,6 +46,19 @@ const EXTRA_TABS = {
 
 const PAGE_SIZE = 50
 
+/** The table before anyone pages, sorts or filters. */
+const FIRST_PAGE = { pagination: { pageIndex: 0, pageSize: PAGE_SIZE }, sorting: [], columnFilters: [] }
+
+/** What Customers shows first, for its route loader; the table's first page only when the URL holds no table state. */
+export function preloadCustomers(
+  queryClient: QueryClient,
+  segment: Parameters<typeof contactsQuery>[0]['segment'],
+  tableInUrl: boolean,
+) {
+  prefetch(queryClient, labelsQuery, workspaceQuery)
+  if (!tableInUrl) prefetch(queryClient, contactsQuery({ segment, table: toTableQuery(FIRST_PAGE) }))
+}
+
 export function Customers() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -68,14 +82,14 @@ export function Customers() {
     data: rows,
     columns,
     getRowId: (c) => c.id,
-    initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
+    initialState: FIRST_PAGE,
   })
   const debounceSearch = useDebouncedCallback(
     (value: string) => {
       setQuery(value)
       table.setPageIndex(0)
     },
-    { wait: 300 },
+    { key: 'customer-search', wait: 300 },
   )
   const { data, isPending, isFetching, error } = useQuery(
     contactsQuery({ segment: search.segment, table: toTableQuery(state, query) }),

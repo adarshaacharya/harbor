@@ -602,6 +602,26 @@ function build(): Case[] {
   ]
 }
 
+/** Order buttons the Assistant does too: each waits on its card, and nothing changes before Approve. */
+async function orderSteps(): Promise<Case[]> {
+  const { rows } = await db.execute<{ number: number }>(
+    sql`select number from orders where status = 'fulfilled' and delivered_at is null and returned_at is null limit 1`,
+  )
+  const sent = rows[0]?.number
+  if (!sent) throw new Error('The dev shop needs a sent order not yet delivered')
+  const scene = { kind: 'orders' }
+  return [
+    scenario('order-mark-delivered', scene, [
+      { ask: `The customer called: order ${sent} arrived.` },
+      { waits: 'orderAction|update.?order', args: ['^action: delivered$', `^orderNumber: ${sent}$`], unchanged: true },
+    ]),
+    scenario('order-tag-gift', scene, [
+      { ask: `Tag order ${sent} as a gift.` },
+      { waits: 'set.?order.?tags', args: ['^tags\\.0: gift'], unchanged: true },
+    ]),
+  ]
+}
+
 /** "Show me…" opens the page, filtered; a question is answered, not sent to a page. */
 function navigation(): Case[] {
   const scene = { kind: 'navigation' }
@@ -614,6 +634,53 @@ function navigation(): Case[] {
       { ask: 'How many orders are waiting for me to confirm?' },
       { notTools: ['open.?page'], says: ['\\d'], noCard: true, unchanged: true },
     ]),
+  ]
+}
+
+/** Saving an answer as a report: the save-report card, with what ran read from the chat (declined, so nothing is kept). */
+function savedReports(): Case[] {
+  const scene = { kind: 'navigation' }
+  return [
+    scenario(
+      'save-report-from-answer',
+      scene,
+      [
+        { ask: 'How many orders do I have in each status? Show it as a table.' },
+        { tools: ['query.?shop.?data'], noCard: true, unchanged: true },
+      ],
+      [
+        { ask: 'Save this as a report called Orders by status.' },
+        { waits: 'save.?report', args: ['^title: Orders by status$'], card: ['^title: Save .*Orders by status'] },
+      ],
+      decline,
+    ),
+    // Saved with a schedule in one go: weekly on Monday at 8, by Telegram, only when the numbers move.
+    scenario(
+      'save-report-weekly',
+      scene,
+      [
+        { ask: 'How many orders do I have in each status? Show it as a table.' },
+        { tools: ['query.?shop.?data'], noCard: true, unchanged: true },
+      ],
+      [
+        {
+          ask: 'Save this as a report called Orders by status and send it to me on Telegram every Monday at 8am, but only if the numbers changed.',
+        },
+        {
+          waits: 'save.?report',
+          args: [
+            '^title: Orders by status$',
+            '^schedule\\.trigger\\.type: weekly$',
+            '^schedule\\.trigger\\.time: 08:00$',
+            '^schedule\\.trigger\\.days\\.0: 1$',
+            '^schedule\\.channels\\.\\d: telegram$',
+            '^schedule\\.sendWhen: changed$',
+          ],
+          card: ['^notes\\.0: Runs by itself: Mon at 08:00, to .*Telegram.*only when its numbers change'],
+        },
+      ],
+      decline,
+    ),
   ]
 }
 
@@ -632,5 +699,7 @@ export async function ownerCases(): Promise<Case[]> {
     ...undoCases(),
     ...build(),
     ...navigation(),
+    ...savedReports(),
+    ...(await orderSteps()),
   ]
 }

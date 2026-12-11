@@ -1,3 +1,4 @@
+import { useAppHotkeys, useFormatForAria, useFormatForDisplay } from '@tanstack/react-hotkeys'
 import { MessageSquareText, Search } from 'lucide-react'
 import { Logo } from '@/assets/logo'
 import { useSearch } from '@/context/search-provider'
@@ -11,6 +12,9 @@ import { UserMenu } from './user-menu'
 /** Shop switcher, search and whether the AI is answering, above every page. */
 export function TopBar() {
   const { setOpen } = useSearch()
+  const searchKeys = useAppHotkeys()['search.open'].hotkey
+  const formatKeys = useFormatForDisplay()
+  const formatAria = useFormatForAria()
   const ask = useAskPanel()
 
   return (
@@ -23,12 +27,16 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-keyshortcuts="Meta+K Control+K"
+          aria-keyshortcuts={searchKeys ? formatAria(searchKeys) : undefined}
           className="flex h-8 w-full max-w-80 items-center gap-2 rounded-md bg-muted px-2.5 text-faint-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <Search className="size-3.5" />
           <span className="flex-1 truncate text-start">Search orders, products, customers</span>
-          <kbd className="rounded border bg-background px-1.25 font-sans text-[11px] leading-4">⌘K</kbd>
+          {searchKeys && (
+            <kbd dir="ltr" className="rounded border bg-background px-1.25 font-sans text-[11px] leading-4">
+              {formatKeys(searchKeys)}
+            </kbd>
+          )}
         </button>
       </div>
       <AiSwitch className="hidden md:inline-flex" />

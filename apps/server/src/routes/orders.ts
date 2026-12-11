@@ -1,34 +1,26 @@
 import { orderActions } from '@harbor/ai'
-import { refreshStoreStock } from '@harbor/connectors'
 import {
   and,
-  cancelOrder,
   changeOrder,
   confirmOrder,
   conversations,
   countOrdersByStatus,
   type Db,
   eq,
-  fulfillOrder,
   getOrder,
   getWorkspace,
   invoiceToken,
   listOrders,
-  markDelivered,
-  markOrderPaid,
-  markReturned,
   type OrderChange,
   OrderError,
-  orderItems,
   orderProfit,
+  orders,
   ordersForExport,
   ordersSummary,
   orderTagCounts,
   placeOrder,
   previewOrderChange,
   queryOrders,
-  setOrderTags,
-  setPayBy,
 } from '@harbor/db'
 import { publicUrl } from '@harbor/env'
 import { PaymentError } from '@harbor/payments'
@@ -42,7 +34,6 @@ import {
   ORDER_STATUSES,
   type OrderChangeBody,
   orderChangeBody,
-  orderTagsBody,
   parseTableQuery,
   returnOrderBody,
 } from '@harbor/shared'
@@ -247,41 +238,45 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     }
   })
 
-  /** Runs a status change, then sends the teammate's message to the customer if they wrote one. */
-  async function act(
-    id: string,
-    change: () => Promise<string | undefined>,
-    notify: string | undefined,
-    userId: string,
-  ) {
-    try {
-      if (!(await change())) return { error: 'Order not found', status: 404 as const }
-    } catch (err) {
-      if (err instanceof OrderError) return { error: err.message, status: 409 as const }
-      throw err
-    }
-    const order = await getOrder(db, id)
-    if (order?.conversationId && notify)
-      await queueTeammateMessage({ db, boss }, order.conversationId, notify, userId, { pauseAi: false })
-    return { order }
+  /**
+   * An order's next step from its buttons, run by the same update-order action the Assistant uses (confirming
+   * refreshes stock from the shop's store first), then the teammate's message to the customer if they wrote one.
+   */
+  type Step = 'confirm' | 'ship' | 'delivered' | 'returned' | 'cancel' | 'mark-paid'
+  const STEP_BODY: Record<Step, z.ZodType<object>> = {
+    confirm: confirmOrderBody,
+    ship: fulfillOrderBody,
+    delivered: z.object({}),
+    returned: returnOrderBody,
+    cancel: cancelOrderBody,
+    'mark-paid': z.object({}),
+  }
+  const step = (action: Step) =>
+    actionRoute<{ orderId: string }>(orderActions.updateOrder, {
+      input: async (c) => {
+        const body = STEP_BODY[action].safeParse(await c.req.json().catch(() => ({})))
+        if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? 'Check what you entered' }, 400)
+        const number = await orderNumber(c.req.param('id') ?? '')
+        if (!number) return c.json({ error: 'Order not found' }, 404)
+        return { ...body.data, orderNumber: number, action }
+      },
+      reply: async (c, { orderId }) => {
+        const order = await getOrder(db, orderId)
+        const { notify } = await c.req.json<{ notify?: string }>().catch(() => ({ notify: undefined }))
+        if (order?.conversationId && notify?.trim())
+          await queueTeammateMessage({ db, boss }, order.conversationId, notify.trim(), c.get('user').id, {
+            pauseAi: false,
+          })
+        return c.json(order)
+      },
+    })
+  const orderNumber = async (id: string) => {
+    if (!z.uuid().safeParse(id).success) return undefined
+    const [row] = await db.select({ number: orders.number }).from(orders).where(eq(orders.id, id))
+    return row?.number
   }
 
-  app.post('/:id/confirm', can('update', 'Order'), zValidator('json', confirmOrderBody), async (c) => {
-    const id = c.req.param('id')
-    const user = c.get('user')
-    const { notify, deliveryFee } = c.req.valid('json')
-    // Stock from the shop's store as it is now, so confirming can't oversell.
-    const items = await db
-      .select({ variantId: orderItems.variantId })
-      .from(orderItems)
-      .where(eq(orderItems.orderId, id))
-    await refreshStoreStock(
-      db,
-      items.flatMap((i) => (i.variantId ? [i.variantId] : [])),
-    )
-    const result = await act(id, () => confirmOrder(db, id, user, { deliveryFee }), notify, user.id)
-    return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
-  })
+  app.post('/:id/confirm', ...step('confirm'))
 
   // What the order made after what its items cost: the shop's money, so only for those who see it.
   app.get('/:id/profit', can('read', 'Money'), async (c) => {
@@ -289,13 +284,7 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return profit ? c.json(profit) : c.json({ error: 'Order not found' }, 404)
   })
 
-  app.post('/:id/fulfill', can('update', 'Order'), zValidator('json', fulfillOrderBody), async (c) => {
-    const id = c.req.param('id')
-    const user = c.get('user')
-    const { notify, ...tracking } = c.req.valid('json')
-    const result = await act(id, () => fulfillOrder(db, id, user, tracking), notify, user.id)
-    return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
-  })
+  app.post('/:id/fulfill', ...step('ship'))
 
   // Adds or changes the courier, tracking number and link, e.g. once the courier gives them. Same as asking the
   // Assistant to (set-tracking).
@@ -311,35 +300,22 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
   )
 
   // Sold on credit: the day the customer said they'd pay by (null takes it off). Past it and unpaid, it's overdue.
+  // Same as asking the Assistant to (set-pay-by).
   app.put(
     '/:id/pay-by',
-    can('update', 'Order'),
-    zValidator('json', z.object({ payBy: z.iso.date().nullable() })),
-    async (c) => {
-      const id = c.req.param('id')
-      const user = c.get('user')
-      try {
-        const updated = await setPayBy(db, id, c.req.valid('json').payBy, { id: user.id, name: user.name })
-        if (!updated) return c.json({ error: 'Order not found' }, 404)
-      } catch (err) {
-        if (err instanceof OrderError) return c.json({ error: err.message }, 409)
-        throw err
-      }
-      const [order] = await listOrders(db, { ids: [id] })
-      return c.json(order)
-    },
+    ...actionRoute<{ orderId: string }>(orderActions.setPayDay, {
+      input: async (c) => ({ ...(await c.req.json().catch(() => ({}))), order: c.req.param('id') }),
+      reply: async (c, { orderId }) => c.json((await listOrders(db, { ids: [orderId] }))[0]),
+    }),
   )
 
-  app.put('/:id/tags', can('update', 'Order'), zValidator('json', orderTagsBody), async (c) => {
-    const id = c.req.param('id')
-    try {
-      await setOrderTags(db, id, c.req.valid('json').tags)
-    } catch (err) {
-      if (err instanceof OrderError) return c.json({ error: err.message }, 404)
-      throw err
-    }
-    return c.json(await getOrder(db, id))
-  })
+  app.put(
+    '/:id/tags',
+    ...actionRoute<{ orderId: string }>(orderActions.setTags, {
+      input: async (c) => ({ ...(await c.req.json().catch(() => ({}))), order: c.req.param('id') }),
+      reply: async (c, { orderId }) => c.json(await getOrder(db, orderId)),
+    }),
+  )
 
   // A teammate edits an order not yet sent: what would change first (nothing saved), then the change itself.
   const asChange = ({ deliveryFee, ...fields }: OrderChangeBody): OrderChange => ({
@@ -365,36 +341,12 @@ export function orderRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
     return c.json(await getOrder(db, id))
   })
 
-  app.post('/:id/cancel', can('update', 'Order'), zValidator('json', cancelOrderBody), async (c) => {
-    const id = c.req.param('id')
-    const user = c.get('user')
-    const { reason, notify } = c.req.valid('json')
-    const result = await act(id, () => cancelOrder(db, id, user, reason), notify, user.id)
-    return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
-  })
+  app.post('/:id/cancel', ...step('cancel'))
 
   // What happened to a sent order, for couriers without tracking (the tracked ones are marked by the worker).
-  app.post('/:id/delivered', can('update', 'Order'), async (c) => {
-    const id = c.req.param('id')
-    const user = c.get('user')
-    const result = await act(id, () => markDelivered(db, id, user), undefined, user.id)
-    return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
-  })
-
-  app.post('/:id/returned', can('update', 'Order'), zValidator('json', returnOrderBody), async (c) => {
-    const id = c.req.param('id')
-    const user = c.get('user')
-    const { reason } = c.req.valid('json')
-    const result = await act(id, () => markReturned(db, id, user, reason), undefined, user.id)
-    return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
-  })
-
-  app.post('/:id/paid', can('update', 'Order'), async (c) => {
-    const id = c.req.param('id')
-    const user = c.get('user')
-    const result = await act(id, () => markOrderPaid(db, id, user), undefined, user.id)
-    return 'error' in result ? c.json({ error: result.error }, result.status) : c.json(result.order)
-  })
+  app.post('/:id/delivered', ...step('delivered'))
+  app.post('/:id/returned', ...step('returned'))
+  app.post('/:id/paid', ...step('mark-paid'))
 
   return app
 }

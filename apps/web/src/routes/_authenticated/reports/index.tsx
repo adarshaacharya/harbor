@@ -9,8 +9,8 @@ export const Route = createFileRoute('/_authenticated/reports/')({
       .union(REPORT_RANGES.map((d) => z.literal(d)) as [z.ZodLiteral<7>, z.ZodLiteral<30>, z.ZodLiteral<90>])
       .optional()
       .catch(undefined),
-    /** Targets instead of the overview; `ai` is from before AI results moved to Review. */
-    view: z.enum(['targets', 'ai']).optional().catch(undefined),
+    /** Targets or the owner's saved reports instead of the overview; `ai` is from before AI results moved to Review. */
+    view: z.enum(['targets', 'saved', 'ai']).optional().catch(undefined),
     /** The target open in Targets. */
     target: z.uuid().optional().catch(undefined),
   }),
