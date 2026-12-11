@@ -13,6 +13,8 @@ export const site = {
   // The maker. A link left empty is not shown.
   author: { name: 'Adarsha', site: 'https://adarsha.dev', youtube: 'https://www.youtube.com/@ad4rsha' },
   docs: 'https://docs.getharbor.fyi',
+  // The film on YouTube (its id), shown on the home page.
+  film: '7JCPg9UoZTg',
   // Every Get started button: the fastest way to try it, on your own computer.
   getStarted: 'https://docs.getharbor.fyi/deploy/local/',
   licence: `${repo}/blob/main/LICENSE`,

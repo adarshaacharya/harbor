@@ -1,0 +1,34 @@
+---
+// The film: Harbor running a shop in two minutes. The poster is our own frame (five shops answered at 11:42 PM,
+// the play button in the space under them); YouTube (privacy mode)
+// loads only when someone presses play, so the page stays light.
+import { site } from '../site'
+import Icon from './Icon.astro'
+---
+<section class="!py-[120px] max-[860px]:!py-20" id="film" aria-labelledby="film-h">
+  <div class="wrap grid gap-10">
+    <h2 id="film-h">See it run a shop. <em>Two minutes.</em></h2>
+    <div class="relative aspect-video overflow-hidden rounded-[22px] border border-line bg-sunk shadow-float" data-film={site.film}>
+      <button type="button" class="group absolute inset-0 grid cursor-pointer items-end justify-items-center pb-[3%] max-[560px]:pb-[2%]" aria-label="Play the Harbor film (1:53)">
+        <img src="/film/poster.webp" alt="" width="1920" height="1080" loading="lazy" decoding="async" class="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-[1.015]" />
+        <span class="relative inline-flex h-14 items-center gap-2.5 rounded-full bg-ink px-6 text-[15px] font-medium text-white shadow-float transition-transform group-hover:scale-105 max-[560px]:size-11 max-[560px]:justify-center max-[560px]:px-0">
+          <Icon name="play" size={16} class="fill-current" /><span class="max-[560px]:hidden">Watch the film</span><span class="text-white/60 max-[560px]:hidden">1:53</span>
+        </span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>('[data-film]')) {
+    box.querySelector('button')?.addEventListener('click', () => {
+      const frame = document.createElement('iframe')
+      frame.src = `https://www.youtube-nocookie.com/embed/${box.dataset.film}?autoplay=1&rel=0&modestbranding=1`
+      frame.title = 'Harbor: your shop, on autopilot'
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
+      frame.allowFullscreen = true
+      frame.className = 'absolute inset-0 size-full'
+      box.replaceChildren(frame)
+    }, { once: true })
+  }
+</script>
