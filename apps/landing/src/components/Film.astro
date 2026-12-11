@@ -17,7 +17,7 @@ const chapters = [
 ]
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 ---
-<section class="film open-band relative isolate overflow-hidden !border-t-0 bg-night !py-[120px] text-[#aab0ba] max-[860px]:!py-20" id="film" aria-labelledby="film-h">
+<section class="film open-band relative z-[4] overflow-hidden !border-t-0 bg-night !py-[120px] text-[#aab0ba] max-[860px]:!py-20" id="film" aria-labelledby="film-h">
   <div class="dot-grid mask-glow absolute inset-0 -z-10 opacity-60" aria-hidden="true"></div>
   <div class="absolute inset-x-0 top-1/2 -z-10 mx-auto h-[60%] max-w-[1100px] rounded-full bg-[radial-gradient(closest-side,rgb(47_91_211/.22),transparent)] blur-2xl" aria-hidden="true"></div>
 
@@ -82,7 +82,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
       iframe.title = 'Harbor: your shop, on autopilot'
       iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
       iframe.allowFullscreen = true
-      iframe.className = 'absolute inset-0 size-full'
+      iframe.className = 'absolute inset-0 size-full border-0'
       frame.replaceChildren(iframe)
     }
     for (const b of section.querySelectorAll<HTMLButtonElement>('[data-start]')) {
