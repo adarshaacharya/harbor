@@ -1,7 +1,8 @@
 ---
 // Every kind of shop, on the page's one dark band (after Linear): real photographs of real shops
 // drift past, captioned by kind of shop (and place, where the photo says), not as customers. It ends in a pixel edge that breaks up
-// into the page below (after Cofounder).
+// into the page below (after Cofounder). It comes up as an inset card and opens to the full width as it
+// rises (global.css .open-band), and the strip also slides with the scroll on top of its own drift.
 // Facts: docs start/what-it-is.md (any currency, the customer's language, payments by region).
 // Photos: Unsplash licence (free, credit not required).
 import Icon from './Icon.astro'
@@ -71,7 +72,7 @@ const pix = Array.from({ length: cols * 3 }, (_, i) => {
   return { out: r < 0.12 + row * 0.33, d: Math.round(r * 700) + row * 180 }
 })
 ---
-<section class="shops relative z-[4] overflow-hidden !border-t-0 bg-night !pb-0 text-[#aab0ba]" id="shops" aria-labelledby="shops-h">
+<section class="shops open-band relative z-[4] overflow-hidden !border-t-0 bg-night !pb-0 text-[#aab0ba]" id="shops" aria-labelledby="shops-h">
   <div class="dot-grid mask-glow absolute inset-0 animate-drift motion-reduce:animate-none" aria-hidden="true"></div>
   <div class="wrap relative">
     <div class="head mx-auto justify-items-center text-center">
@@ -158,6 +159,15 @@ const pix = Array.from({ length: cols * 3 }, (_, i) => {
 </section>
 
 <script>
+  import { scroll } from 'motion'
+
+  // The strip slides left as the band scrolls by (the CSS translate property, apart from the drift's transform).
+  const band = document.querySelector<HTMLElement>('.shops')
+  const slide = band?.querySelector<HTMLElement>('.shop-strip')
+  if (band && slide && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    scroll((p: number) => { slide.style.translate = `${Math.round(240 - p * 480)}px 0` }, { target: band, offset: ['start end', 'end start'] })
+  }
+
   // The pixel edge breaks up once it is on screen.
   const pix = document.querySelector<HTMLElement>('.shops .pix')
   if (pix) new IntersectionObserver(([e], o) => { if (e?.isIntersecting) { pix.classList.add('is-on'); o.disconnect() } }, { threshold: 0.6 }).observe(pix)

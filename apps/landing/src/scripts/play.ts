@@ -1,12 +1,13 @@
 // Page life, run by Motion: headings and pictures rise in,
-// lists arrive one row at a time, and the chats play out like live ones. One picture is tied to the
-// scroll itself: [data-settle] grows to full size as it comes up (after Linear's hero). Without
-// script, or with reduced motion, everything simply shows.
+// lists arrive one row at a time, and the chats play out like live ones. Two things are tied to the
+// scroll itself: [data-settle] tips up from lying back and grows to full size as it comes up (after
+// Linear's hero), and [data-recede] fades and lifts away as it reaches the top. Without script, or
+// with reduced motion, everything simply shows.
 import { animate, inView, scroll, stagger } from 'motion'
+import { arm, play } from './chat'
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const ease = [0.2, 0.8, 0.2, 1] as const
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const all = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => [...root.querySelectorAll<T & HTMLElement>(sel)]
 
 // Hide now, show when seen. `run` gets the element once it is a fifth on screen.
@@ -19,27 +20,11 @@ function onSeen(els: HTMLElement[], run: (el: HTMLElement) => void, amount = 0.2
 const rise = (el: Element, delay = 0) =>
   animate(el, { opacity: [0, 1], y: [24, 0], filter: ['blur(6px)', 'blur(0px)'] }, { duration: 0.7, delay, ease })
 
-// A chat ([data-play]): its [data-step] parts appear in order; data-step is the pause before
-// each one, and a [data-typing] part first shows typing dots.
-async function play(chat: HTMLElement) {
-  chat.style.opacity = ''
-  for (const step of all('[data-step]', chat)) {
-    const wait = Number(step.dataset.step) || 450
-    if (step.hasAttribute('data-typing')) {
-      step.classList.add('is-typing')
-      await sleep(wait)
-      step.classList.remove('is-typing')
-    } else {
-      await sleep(wait)
-    }
-    step.classList.add('is-on')
-  }
-}
-
 if (!still) {
-  // the chats
+  // the chats (scripts/chat.ts), except those a section plays itself ([data-scrub])
   for (const chat of all('[data-play]')) {
-    chat.classList.add('is-armed')
+    if (chat.closest('[data-scrub]')) continue
+    arm(chat)
     inView(chat, () => { play(chat) }, { amount: 0.4 })
   }
 
@@ -55,10 +40,16 @@ if (!still) {
 
   // the hero's product grows from a little smaller to full size while its top travels from just below
   // the middle of the screen (about where it sits on load) to near the top
+  // the hero's product lies back a little and is a little smaller on load, and stands up to full size
+  // while its top travels from where it sits on load to near the top of the screen (no tilt on phones)
   for (const el of all('[data-settle]')) {
-    const from = matchMedia('(max-width: 860px)').matches ? 0.98 : 0.96
+    const from = matchMedia('(max-width: 860px)').matches ? 'perspective(1800px) rotateX(0deg) scale(0.98)' : 'perspective(1800px) rotateX(10deg) scale(0.92)'
     el.style.transformOrigin = '50% 0'
-    scroll(animate(el, { transform: [`scale(${from})`, 'scale(1)'] }, { ease: 'linear' }), { target: el, offset: ['start 0.6', 'start 0.15'] })
+    scroll(animate(el, { transform: [from, 'perspective(1800px) rotateX(0deg) scale(1)'] }, { ease: 'linear' }), { target: el, offset: ['start 0.62', 'start 0.12'] })
+  }
+  // the hero's words make way for it
+  for (const el of all('[data-recede]')) {
+    scroll(animate(el, { opacity: [1, 0], transform: ['translateY(0px)', 'translateY(-56px)'] }, { ease: 'linear' }), { target: el, offset: ['start 0.15', 'end 0.1'] })
   }
 
   // lists arrive a row at a time

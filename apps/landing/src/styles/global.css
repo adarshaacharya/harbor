@@ -62,11 +62,17 @@
   .mask-x { mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
   .mask-glow { mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%); }
   .dot-grid { background-image: radial-gradient(rgb(255 255 255 / .09) 1px, transparent 1.4px); background-size: 22px 22px; }
-  /* bars that grow as they scroll into view, where the browser can tie animation to scroll */
+  /* bars that grow as they scroll into view, where the browser can tie animation to scroll. Longhands on
+     purpose: the build folds animation-timeline into the animation shorthand, which browsers reject. */
   @supports (animation-timeline: view()) {
-    .grow-x { animation: grow-x linear both; animation-timeline: view(); animation-range: entry 0% cover 35%; transform-origin: left; }
-    .grow-y { animation: grow-y linear both; animation-timeline: view(); animation-range: entry 0% cover 35%; transform-origin: bottom; }
+    .grow-x { animation-name: grow-x; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: view(); animation-range: entry 0% cover 35%; transform-origin: left; }
+    .grow-y { animation-name: grow-y; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: view(); animation-range: entry 0% cover 35%; transform-origin: bottom; }
+    /* a dark band that comes up as an inset card and opens to the full width of the page as it rises */
+    @media (prefers-reduced-motion: no-preference) {
+      .open-band { animation-name: open-band; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: view(); animation-range: entry 0% entry 75%; }
+    }
   }
+  @keyframes open-band { from { clip-path: inset(0 4vw round 32px); } to { clip-path: inset(0 0 round 0); } }
   @keyframes grow-x { from { transform: scaleX(0); } }
   @keyframes grow-y { from { transform: scaleY(0); } }
 }

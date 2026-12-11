@@ -474,7 +474,7 @@ a.os-cell:hover { border-color: var(--line-strong); }
 .close-today-needs .what small { font-size: 12px; color: var(--muted); }
 .close-today-needs .btn { height: 30px; padding: 0 12px; font-size: 13px; gap: 6px; }
 @supports (animation-timeline: view()) {
-  .close-today { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+  .close-today { animation-name: rise; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
   @keyframes rise { from { transform: translateY(56px); } }
 }
 @media (prefers-reduced-motion: reduce) {
