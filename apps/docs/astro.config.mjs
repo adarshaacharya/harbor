@@ -27,7 +27,8 @@ export default defineConfig({
     starlight({
       title: 'Harbor',
       description: 'AI agents that sell, support customers and run your shop. Open source, on your own server.',
-      logo: { src: './src/assets/logo.svg' },
+      // The website's header: the bare mark and a lowercase wordmark (apps/landing/src/components/Logo.astro).
+      logo: { light: './src/assets/logo-light.svg', dark: './src/assets/logo-dark.svg' },
       // Link previews: the same picture as the website (made in video/src/github/Preview.tsx).
       head: [
         { tag: 'meta', attrs: { property: 'og:image', content: 'https://docs.getharbor.fyi/share.jpg' } },
