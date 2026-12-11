@@ -1,34 +1,95 @@
 ---
-// The film: Harbor running a shop in two minutes. The poster (video/src/github/Preview.tsx, FilmPoster) is the
-// promise beside one chat, the play button in the space under the words; YouTube (privacy mode)
-// loads only when someone presses play, so the page stays light.
+// The film, after hours: the page turns to night for the problem Harbor answers. A short silent loop of the
+// film's night scene (rendered from video/src/Composition.tsx, FilmNight) plays in the frame once it is near
+// the screen; the full film with sound comes from YouTube (privacy mode) only when someone presses play, at
+// the start or at a chapter. With reduced motion or data saving on, the loop stays a still picture.
 import { site } from '../site'
 import Icon from './Icon.astro'
+
+// Where each part of the film starts, in seconds (video/out/harbor-film.srt).
+const chapters = [
+  { at: 0, label: 'After hours' },
+  { at: 11, label: 'Harbor answers' },
+  { at: 36, label: 'Good morning' },
+  { at: 48, label: 'One inbox' },
+  { at: 59, label: 'Ask your shop' },
+  { at: 84, label: 'Connect' },
+]
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 ---
-<section class="!py-[120px] max-[860px]:!py-20" id="film" aria-labelledby="film-h">
-  <div class="wrap grid gap-10">
-    <h2 id="film-h">See it run a shop. <em>Two minutes.</em></h2>
-    <div class="relative aspect-video overflow-hidden rounded-[22px] border border-line bg-sunk shadow-float" data-film={site.film}>
-      <button type="button" class="group absolute inset-0 grid cursor-pointer items-end justify-items-center pb-[3%] max-[560px]:pb-[2%]" aria-label="Play the Harbor film (1:53)">
-        <img src="/film/poster.webp" alt="" width="1920" height="1080" loading="lazy" decoding="async" class="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-[1.015]" />
-        <span class="relative inline-flex h-14 items-center gap-2.5 rounded-full bg-ink px-6 text-[15px] font-medium text-white shadow-float transition-transform group-hover:scale-105 max-[560px]:size-11 max-[560px]:justify-center max-[560px]:px-0">
-          <Icon name="play" size={16} class="fill-current" /><span class="max-[560px]:hidden">Watch the film</span><span class="text-white/60 max-[560px]:hidden">1:53</span>
+<section class="film open-band relative isolate overflow-hidden !border-t-0 bg-night !py-[120px] text-[#aab0ba] max-[860px]:!py-20" id="film" aria-labelledby="film-h">
+  <div class="dot-grid mask-glow absolute inset-0 -z-10 opacity-60" aria-hidden="true"></div>
+  <div class="absolute inset-x-0 top-1/2 -z-10 mx-auto h-[60%] max-w-[1100px] rounded-full bg-[radial-gradient(closest-side,rgb(47_91_211/.22),transparent)] blur-2xl" aria-hidden="true"></div>
+
+  <div class="wrap grid gap-12 max-[860px]:gap-8">
+    <div class="head mx-auto grid justify-items-center gap-4 text-center" data-head>
+      <p class="inline-flex items-center gap-2 font-mono text-[13px] tracking-[.02em] text-[#858b96]" data-part>
+        <span class="size-1.5 rounded-full bg-[#f5a524] animate-pulse motion-reduce:animate-none" aria-hidden="true"></span>11:38 PM
+      </p>
+      <h2 id="film-h" class="!max-w-[20ch] !text-white [&>em]:!text-[#6b717c]">The shop closes. <em>The questions don’t.</em></h2>
+    </div>
+
+    <div class="film-frame relative aspect-video overflow-hidden rounded-[22px] border border-night-line bg-night-2 shadow-[0_40px_120px_-40px_rgb(0_0_0/.8)]" data-film={site.film} data-rise>
+      <video class="absolute inset-0 size-full object-cover" poster="/film/night.webp" muted loop playsinline preload="none" aria-hidden="true" data-loop>
+        <source data-src="/film/night.webm" type="video/webm" />
+        <source data-src="/film/night.mp4" type="video/mp4" />
+      </video>
+      <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(7_8_11/.35),transparent_60%)]" aria-hidden="true"></div>
+      <button type="button" class="group absolute inset-0 grid cursor-pointer place-items-center border-0 bg-transparent p-0 font-[inherit]" data-start="0" aria-label="Play the Harbor film (1:53)">
+        <span class="inline-flex h-14 items-center gap-2.5 rounded-full bg-white/95 px-6 text-[15px] font-medium text-ink shadow-[0_10px_40px_-10px_rgb(0_0_0/.6)] backdrop-blur transition-transform duration-300 ease-out-soft group-hover:scale-105 max-[560px]:size-12 max-[560px]:justify-center max-[560px]:px-0">
+          <Icon name="play" size={16} class="fill-current" /><span class="max-[560px]:hidden">Watch the film</span><span class="text-ink/45 max-[560px]:hidden">1:53</span>
         </span>
       </button>
     </div>
+
+    <ol class="chapters -mx-[var(--side)] flex gap-4 overflow-x-auto px-[var(--side)] [scrollbar-width:none] min-[861px]:mx-0 min-[861px]:grid min-[861px]:grid-cols-6 min-[861px]:px-0" aria-label="Chapters" data-rise>
+      {chapters.map((c) => (
+        <li class="shrink-0">
+          <button type="button" class="grid w-full min-w-[132px] cursor-pointer gap-1 rounded-none border-0 border-t-2 border-solid border-white/15 bg-transparent px-0 pt-3 text-left font-[inherit] transition-colors hover:border-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent" data-start={c.at} aria-label={`Play from ${c.label}, ${clock(c.at)}`}>
+            <span class="font-mono text-[12px] text-[#6b717c]">{clock(c.at)}</span>
+            <span class="text-[14.5px] font-medium text-[#d6d9de]">{c.label}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
   </div>
 </section>
 
 <script>
-  for (const box of document.querySelectorAll<HTMLElement>('[data-film]')) {
-    box.querySelector('button')?.addEventListener('click', () => {
-      const frame = document.createElement('iframe')
-      frame.src = `https://www.youtube-nocookie.com/embed/${box.dataset.film}?autoplay=1&rel=0&modestbranding=1`
-      frame.title = 'Harbor: your shop, on autopilot'
-      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
-      frame.allowFullscreen = true
-      frame.className = 'absolute inset-0 size-full'
-      box.replaceChildren(frame)
-    }, { once: true })
+  const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
+
+  for (const section of document.querySelectorAll<HTMLElement>('#film')) {
+    const frame = section.querySelector<HTMLElement>('[data-film]')
+    const loop = section.querySelector<HTMLVideoElement>('[data-loop]')
+    if (!frame) continue
+
+    // The silent loop: loaded only near the screen, paused when away.
+    if (loop && !quiet) {
+      new IntersectionObserver(([e]) => {
+        if (!e?.isIntersecting) return void loop.pause()
+        if (!loop.currentSrc) {
+          for (const s of loop.querySelectorAll('source')) s.src = s.dataset.src ?? ''
+          loop.load()
+        }
+        loop.play().catch(() => {})
+      }, { rootMargin: '200px' }).observe(frame)
+    }
+
+    // The full film, with sound, from where they pressed.
+    const play = (at: number) => {
+      const iframe = document.createElement('iframe')
+      iframe.src = `https://www.youtube-nocookie.com/embed/${frame.dataset.film}?autoplay=1&rel=0&modestbranding=1&start=${at}`
+      iframe.title = 'Harbor: your shop, on autopilot'
+      iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
+      iframe.allowFullscreen = true
+      iframe.className = 'absolute inset-0 size-full'
+      frame.replaceChildren(iframe)
+    }
+    for (const b of section.querySelectorAll<HTMLButtonElement>('[data-start]')) {
+      b.addEventListener('click', () => {
+        play(Number(b.dataset.start))
+        if (!frame.contains(b)) frame.scrollIntoView({ behavior: quiet ? 'auto' : 'smooth', block: 'center' })
+      })
+    }
   }
 </script>
