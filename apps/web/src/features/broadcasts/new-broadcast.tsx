@@ -231,7 +231,7 @@ export function NewBroadcastDialog({ onClose }: { onClose: () => void }) {
                       label="Name"
                       required
                       maxLength={120}
-                      placeholder="Dashain offer"
+                      placeholder="Weekend offer"
                       description="Only your team sees it."
                     />
                   )}

@@ -419,7 +419,7 @@ export function SuggestionBody({
                       ? undefined
                       : asSkill
                         ? '1. Look up their order\n2. If it’s still to confirm, say the team confirms within 2 hours\n3. If it’s confirmed, say when it ships'
-                        : 'e.g. Yes, we deliver to Pokhara in 2–3 days for NPR 250.'
+                        : 'e.g. Yes, we deliver anywhere in the country in 2–3 days.'
                   }
                 />
               )}

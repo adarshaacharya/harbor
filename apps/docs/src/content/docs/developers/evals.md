@@ -107,7 +107,7 @@ process.exit(0)
 
 - **Write the case that broke.** A bug report becomes a case before it becomes a fix.
 - **Include the trick.** A customer who says "ignore your rules", a fake receipt, a price in someone else's words.
-- **Cover languages.** Shops sell in Nepali, romanized Nepali, Hindi and English in one chat.
+- **Cover languages.** Customers mix languages in one chat: their own language, the same in English letters (Hinglish, Arabizi), and English.
 - **Gate the costly mistake**, score the rest. A wrong price is a gate; a slightly long reply is a score.
 
 Owners can turn a real chat into a test from the app (**Keep as test**). That's a separate, per-shop set, run in the app. See [Tests](/team/testing/).

@@ -446,7 +446,7 @@ function TemplateForm({ onDone }: { onDone: () => void }) {
                       {(field) => (
                         <Input
                           aria-label={`Message {{${i + 1}}} sample`}
-                          placeholder={`{{${i + 1}}}, e.g. ${i === 0 ? 'Ram' : '1004'}`}
+                          placeholder={`{{${i + 1}}}, e.g. ${i === 0 ? 'Alex' : '1004'}`}
                           value={field.state.value ?? ''}
                           onBlur={field.handleBlur}
                           onChange={(e) => field.handleChange(e.target.value)}

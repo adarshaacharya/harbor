@@ -365,7 +365,7 @@ export function reportRoutes({ db }: { db: Db }) {
 
     return c.json({
       days,
-      currency: workspace?.currency ?? 'NPR',
+      currency: workspace?.currency ?? 'USD',
       current: summary(chatRows.rows, orderRows.rows),
       previous: summary(prevChatRows.rows, prevOrderRows.rows),
       daily: [...daily.values()],

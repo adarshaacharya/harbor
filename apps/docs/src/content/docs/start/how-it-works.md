@@ -29,7 +29,7 @@ The AI doesn't make things up about your shop. It reads four things you control.
 
 You choose how far it goes. Each kind of action is set to **Auto**, **Ask me** or **Never**.
 
-- **Money always asks.** Refunds, payment links, marking an order paid and anything that moves money wait for your tap. There is no switch to change that.
+- **Money always asks.** Refunds, marking an order paid and anything that moves money wait for your tap. There is no switch to change that. Payment links ask too, unless you set them to **Auto**.
 - **Everything the Operations agent changes** shows a card first: prices, stock, orders, messages to customers.
 - **Silence means no.** A card nobody approves does nothing.
 

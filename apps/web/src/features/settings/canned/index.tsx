@@ -205,7 +205,7 @@ function CannedForm({ item, onDone }: { item: CannedResponseItem | null; onDone:
                 label="Reply"
                 rows={5}
                 maxLength={2000}
-                placeholder="Hi {{first_name}}! We deliver inside the valley in 1–2 days."
+                placeholder="Hi {{first_name}}! We deliver in 1–2 days."
                 description={
                   <>
                     <code className="text-xs">{'{{name}}'}</code> and{' '}

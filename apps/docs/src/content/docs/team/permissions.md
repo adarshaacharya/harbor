@@ -20,7 +20,7 @@ Open the Shop assistant and find **AI permissions**. Each kind of action has its
 | **Replies to customers** | Per channel: Off, Drafts, Auto | |
 | **Placing orders** | Auto, Never | Auto |
 | **Confirming and cancelling orders** | Auto, Ask me, Never | Ask me |
-| **Payment links** | Auto, Ask me, Never | Auto |
+| **Payment links** | Auto, Ask me, Never | Ask me |
 | **Returns and exchanges** | Auto, Ask me, Never | Ask me |
 | **Follow-ups and goal messages** | Auto, Ask me, Never | Auto |
 | **Bookings** | Auto, Never | Auto |

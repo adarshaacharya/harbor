@@ -7,6 +7,7 @@ import {
   getWorkspace,
   paymentMethods,
   paymentProviders,
+  sql,
 } from '@harbor/db'
 import { log } from '@harbor/log'
 import { PAYMENT_PROVIDERS, PROVIDER_COUNTRIES, PROVIDER_REGIONS } from '@harbor/payments'
@@ -21,18 +22,35 @@ import { can } from '../authorize.ts'
 const dropUpload = (path: string | null | undefined) =>
   path ? deleteUpload(path).catch((err) => log.error('[uploads]', err.message)) : undefined
 
+/**
+ * A believable order total for the Payments preview, from the shop's own data: the middle of its recent orders,
+ * else the middle of its prices. Null for a shop with neither.
+ */
+async function typicalTotal(db: Db): Promise<number | null> {
+  const { rows } = await db.execute<{ total: string | null }>(sql`
+    select coalesce(
+      (select percentile_disc(0.5) within group (order by total)
+         from (select total from orders where status <> 'cancelled' order by created_at desc limit 50) recent),
+      (select percentile_disc(0.5) within group (order by price) from product_variants where price > 0)
+    ) as total`)
+  const total = Number(rows[0]?.total)
+  return total > 0 ? total : null
+}
+
 /** Online payment providers (on/off, test mode, write-only keys) and the shop's own payment methods. */
 export function paymentRoutes({ db }: { db: Db }) {
   const app = new Hono<AuthEnv>()
 
   app.get('/settings', can('read', 'Workspace'), async (c) => {
-    const [rows, methods, { country }] = await Promise.all([
+    const [rows, methods, { country }, sampleTotal] = await Promise.all([
       db.select().from(paymentProviders),
       db.select().from(paymentMethods).orderBy(asc(paymentMethods.createdAt)),
       getWorkspace(db),
+      typicalTotal(db),
     ])
     return c.json({
       country,
+      sampleTotal,
       methods: methods.map(methodItem),
       providers: PAYMENT_PROVIDERS.map((provider) => {
         const row = rows.find((r) => r.provider === provider)

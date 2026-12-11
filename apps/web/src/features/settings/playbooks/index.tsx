@@ -611,7 +611,7 @@ export function PlaybookForm({
               <field.MarkdownField
                 label="Do"
                 minRows={page ? 7 : 10}
-                placeholder="Ask quantity and deadline, add the label wholesale, assign to Ram, and tell them prices come today."
+                placeholder="Ask quantity and deadline, add the label wholesale, assign to Alex, and tell them prices come today."
                 description="It can label the chat, assign a teammate, leave a note, plan a follow-up, send a payment link or hand over."
               />
             )}

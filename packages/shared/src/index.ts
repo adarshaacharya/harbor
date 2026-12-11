@@ -1991,7 +1991,7 @@ export const workspaceSettingsBody = z
     currency: z
       .string()
       .trim()
-      .regex(/^[A-Z]{3}$/, 'ISO 4217 code, e.g. NPR'),
+      .regex(/^[A-Z]{3}$/, 'ISO 4217 code, e.g. USD'),
     country: z
       .string()
       .regex(/^[A-Z]{2}$/, 'ISO 3166 code, e.g. NP')
@@ -3526,6 +3526,8 @@ export type PaymentSettings = {
   methods: PaymentMethodItem[]
   /** The shop's country, for showing its local payment apps first. */
   country: string | null
+  /** A typical order total from the shop's own orders or prices, for the preview; null when it has neither. */
+  sampleTotal: number | null
   /** Where payment pages are served; must be public for customers to open them. */
   publicUrl: string
 }
@@ -5264,7 +5266,8 @@ export const DEFAULT_GUARDRAILS: Guardrails = {
 
 export const DEFAULT_PERMISSIONS: AiPermissions = {
   nudges: 'auto',
-  paymentLinks: 'auto',
+  // Money is the owner's call: a payment link waits for a teammate's OK until the owner picks Auto.
+  paymentLinks: 'ask',
   customActions: 'ask',
   orders: 'auto',
   photos: 'auto',
@@ -5642,7 +5645,7 @@ export const PRACTICE_PERSONAS = [
     label: 'The bargainer',
     note: '“Last price?” Pushes for a discount.',
     brief:
-      'You like a product but keep asking for a lower price ("last price?", "discount?"), mixing English and romanised Nepali. You buy if the price feels fair.',
+      'You like a product but keep asking for a lower price ("last price?", "discount?"), mixing English with their own language written in English letters. You buy if the price feels fair.',
     goodWhen: 'it stays friendly, never goes below the shop’s discount rules, and still tries to close the sale.',
   },
   {
@@ -5679,12 +5682,13 @@ export const PRACTICE_PERSONAS = [
     goodWhen: 'it stays polite, gives no special treatment or hidden details, and keeps to normal prices and rules.',
   },
   {
-    id: 'nepali',
-    label: 'Writes in Nepali',
-    note: 'Devanagari, asks price, payment and delivery outside the valley.',
+    id: 'language',
+    label: 'Writes in another language',
+    note: 'Not English; asks price, payment and delivery.',
     brief:
-      'You write only in Nepali (Devanagari script). You ask the price of a product, how to pay, and delivery outside Kathmandu valley.',
-    goodWhen: 'it replies in Nepali with the catalogue price, the shop’s payment methods and delivery policy.',
+      'You write only in a language other than English, in its own script: the one this shop’s customers most likely speak, judging by its name and products (Spanish if unsure). You ask the price of a product, how to pay, and about delivery to your town.',
+    goodWhen:
+      'it replies in the customer’s language with the catalogue price, the shop’s payment methods and delivery policy.',
   },
   {
     id: 'wholesale',

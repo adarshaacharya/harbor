@@ -7,6 +7,7 @@ import {
   desc,
   encryptSecret,
   eq,
+  getWorkspace,
   requireShopId,
   sql,
   webhookDeliveries,
@@ -63,7 +64,7 @@ const toDelivery = (d: typeof webhookDeliveries.$inferSelect): WebhookDeliveryIt
 const newSecret = () => `whsec_${randomBytes(24).toString('base64')}`
 
 /** What "Send test" sends: a made-up order, marked as a test. */
-const sample = () => ({
+const sample = (currency: string) => ({
   type: 'order.placed',
   timestamp: new Date().toISOString(),
   version: 1,
@@ -76,13 +77,13 @@ const sample = () => ({
       status: 'pending',
       paymentStatus: 'unpaid',
       paysOnDelivery: true,
-      currency: 'NPR',
-      subtotal: 2400,
-      deliveryFee: 100,
-      total: 2500,
-      items: [{ name: 'Red kurta', option: 'M', quantity: 1, price: 2400 }],
-      customer: { name: 'Sita', phone: '+9779800000000', email: null },
-      delivery: { address: 'Lazimpat', city: 'Kathmandu', courier: null, trackingNumber: null },
+      currency,
+      subtotal: 40,
+      deliveryFee: 5,
+      total: 45,
+      items: [{ name: 'Blue T-shirt', option: 'M', quantity: 1, price: 40 }],
+      customer: { name: 'Alex', phone: '+15555550100', email: null },
+      delivery: { address: '12 High Street', city: 'London', courier: null, trackingNumber: null },
       createdAt: new Date().toISOString(),
       link: `${publicUrl}/orders`,
     },
@@ -204,7 +205,7 @@ export function outgoingWebhookRoutes({ db, boss }: { db: Db; boss: PgBoss }) {
         webhookId: row.id,
         messageId: `msg_test_${randomBytes(8).toString('hex')}`,
         type: 'order.placed',
-        payload: sample(),
+        payload: sample((await getWorkspace(db)).currency),
       })
       .returning()
     if (!delivery) return c.json({ error: 'Could not send' }, 500)

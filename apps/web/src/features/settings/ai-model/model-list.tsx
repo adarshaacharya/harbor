@@ -225,7 +225,7 @@ export function ModelList({
       value: s.voiceProvider ? `${labelOf(VOICE_PROVIDERS, s.voiceProvider)} · ${s.voiceModel}` : 'Off',
       slot: {
         title: 'Voice notes',
-        description: 'Understands Nepali, Hindi and English.',
+        description: 'Understands most languages.',
         providers: VOICE_PROVIDERS,
         saved: { provider: s.voiceProvider, model: s.voiceModel, baseUrl: null, keyHint: s.voiceKeyHint },
         secret: 'ai.voice',

@@ -57,7 +57,7 @@ export function conditionText(c: AudienceCondition, fields: CustomerFieldItem[] 
   }
 }
 
-/** The whole audience as one line: "Group is VIP and City is Pokhara". */
+/** The whole audience as one line: "Group is VIP and City is London". */
 export const matchText = (a: MatchAudience, fields: CustomerFieldItem[] = []) =>
   a.conditions.map((c) => conditionText(c, fields)).join(a.match === 'all' ? ' and ' : ' or ')
 
@@ -213,7 +213,7 @@ function ConditionRow({
           aria-label="City"
           value={c.is}
           maxLength={80}
-          placeholder="Pokhara"
+          placeholder="London"
           onChange={(e) => onChange({ ...c, is: e.target.value })}
           className="h-8 w-48"
         />

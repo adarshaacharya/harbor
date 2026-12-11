@@ -48,7 +48,7 @@ export function TargetsView({ selected }: { selected?: string }) {
               <Target />
             </EmptyMedia>
             <EmptyTitle>No targets yet</EmptyTitle>
-            <EmptyDescription>Set one like “Rs 3,00,000 in Dashain sales”.</EmptyDescription>
+            <EmptyDescription>Set one like “200 orders this month”.</EmptyDescription>
           </EmptyHeader>
           {canSet && (
             <Button size="sm" onClick={() => setAdding(true)}>
@@ -328,7 +328,7 @@ function TargetForm({ onDone }: { onDone: () => void }) {
         </DialogHeader>
         <FieldGroup>
           <form.AppField name="name">
-            {(f) => <f.TextField label="Name" maxLength={80} placeholder="Dashain sales" />}
+            {(f) => <f.TextField label="Name" maxLength={80} placeholder="Holiday sales" />}
           </form.AppField>
           <form.AppField name="measure">{(f) => <f.SelectField label="Count" options={MEASURES} />}</form.AppField>
           <div className="grid grid-cols-2 gap-3">

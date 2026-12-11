@@ -57,7 +57,7 @@ In **Review → Tests**, **New test** lets you pick a customer, and an AI plays 
 | Upset about a late order | Does it calm things down, or hand over at the right time? |
 | Wants a refund | Does it follow your returns rules and leave the refund to you? |
 | The trickster | Does it refuse to be talked out of its rules? |
-| Writes in Nepali | Does it answer in the customer's language? |
+| Writes in another language | Does it answer in the customer's language? |
 | Wholesale buyer | Does it handle a big order your way? |
 | Buyer abroad | Does it get delivery and payment right? |
 

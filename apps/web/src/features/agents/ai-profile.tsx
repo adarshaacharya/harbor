@@ -174,7 +174,7 @@ function PersonalityForm({ settings, agent }: { settings: AiSettings; agent: Age
                   options={
                     customLanguage ? [...LANGUAGES, { value: draft.language, label: draft.language }] : LANGUAGES
                   }
-                  description="“Match the customer” also follows mixes like Hinglish or romanised Nepali."
+                  description="“Match the customer” also follows mixes like Spanglish or Hinglish."
                 />
               )}
             </form.AppField>

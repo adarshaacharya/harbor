@@ -87,8 +87,8 @@ export function ShopPageCard({ settings, canEdit }: { settings: WorkspaceSetting
             </ul>
           )}
           <p className="text-xs text-muted-foreground">
-            To change what’s on it, ask in Ask: “put the new kurtas first”, “add a link to our TikTok”. For Google free
-            listings, add{' '}
+            To change what’s on it, ask in Ask: “put the new arrivals first”, “add a link to our TikTok”. For Google
+            free listings, add{' '}
             <button
               type="button"
               className="underline underline-offset-2"

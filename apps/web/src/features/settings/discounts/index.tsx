@@ -86,7 +86,7 @@ export function SettingsDiscounts() {
               <TicketPercent />
             </EmptyMedia>
             <EmptyTitle>No codes yet</EmptyTitle>
-            <EmptyDescription>Add one like “DASHAIN10” for 10% off.</EmptyDescription>
+            <EmptyDescription>Add one like “WELCOME10” for 10% off.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
@@ -248,7 +248,7 @@ function CodeForm({ code, currency, onDone }: { code: DiscountCode | null; curre
         </DialogHeader>
         <FieldGroup>
           <form.AppField name="code">
-            {(f) => <f.TextField label="Code" maxLength={40} placeholder="DASHAIN10" className="uppercase" />}
+            {(f) => <f.TextField label="Code" maxLength={40} placeholder="WELCOME10" className="uppercase" />}
           </form.AppField>
           <div className="grid grid-cols-2 gap-3">
             <form.AppField name="kind">
@@ -316,7 +316,7 @@ function CodeForm({ code, currency, onDone }: { code: DiscountCode | null; curre
               <f.TextField
                 label="What it’s for"
                 maxLength={300}
-                placeholder="Dashain sale, posted on Instagram"
+                placeholder="Weekend sale, posted on Instagram"
                 description="Optional. The AI reads it."
               />
             )}

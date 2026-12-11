@@ -209,7 +209,7 @@ function SupplierForm({ supplier, onDone }: { supplier: SupplierItem | null; onD
         </DialogHeader>
         <FieldGroup>
           <form.AppField name="name">
-            {(f) => <f.TextField label="Name" maxLength={80} placeholder="Kathmandu Textiles" />}
+            {(f) => <f.TextField label="Name" maxLength={80} placeholder="Sunrise Textiles" />}
           </form.AppField>
           <form.AppField name="contact">
             {(f) => <f.TextField label="Contact" maxLength={120} placeholder="WhatsApp, phone or email" />}

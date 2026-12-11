@@ -10,7 +10,7 @@ An AI that sells for you is only useful if you can leave it alone. These limits 
 ## Money
 
 - **Refunds always wait for you.** Whatever your settings, a refund is a card you approve.
-- **Nothing that moves money runs on Auto.** Refunds, payment links, marking an order paid and any connected service's tools that move money always ask. **Always allow** is never offered for them.
+- **Nothing that moves money runs on Auto.** Refunds, marking an order paid and any connected service's tools that move money always ask. Payment links ask unless you set them to **Auto** yourself. **Always allow** is never offered for any of them.
 - **A payment screenshot is only the customer's word.** The AI can read it, but it never marks an order paid from one.
 - **Routines never touch money.** A job that runs with nobody watching can't use money tools at all.
 

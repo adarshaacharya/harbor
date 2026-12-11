@@ -109,7 +109,7 @@ export function NewShop() {
               id="new-shop-name"
               autoFocus
               maxLength={80}
-              placeholder="e.g. Pokhara Pashmina"
+              placeholder="e.g. Blue Door Ceramics"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="h-11 text-[15px]"

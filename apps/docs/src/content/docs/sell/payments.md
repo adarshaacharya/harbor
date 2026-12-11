@@ -41,7 +41,7 @@ For these the AI gives the customer your details, and a person marks the order p
 
 The AI sends a payment link when a customer is ready to pay, or you press **Send payment details** on the order. The page shows **Pay with…** buttons for each method you've set up, with a choice of advance or full amount when you ask for an advance.
 
-Whether the AI sends links alone is **AI permissions → Payment links**.
+The AI asks you before each link goes out. To let it send links alone, set **AI permissions → Payment links** to **Auto**.
 
 ## What marks an order paid
 

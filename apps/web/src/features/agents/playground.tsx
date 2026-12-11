@@ -21,7 +21,7 @@ import { AgentSteps, agentTransport, messageText } from '@/features/assistant/ch
 import { SaveAsTest } from '@/features/review/save-as-test'
 import { agentsQuery, aiSettingsQuery } from '@/lib/api'
 
-const STARTERS = ['Do you have this in XL?', 'How much is delivery to Pokhara?', 'What is your return policy?']
+const STARTERS = ['Do you have this in XL?', 'How much is delivery?', 'What is your return policy?']
 
 /** What each tool did, in the shop's words (tools only pretend in the playground). */
 const describeStep = (name: string, a: Record<string, unknown>): string | undefined =>

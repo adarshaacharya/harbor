@@ -73,7 +73,15 @@ function historySteps(order: OrderView): Step[] {
       case 'confirmed':
         return [{ key: e.id, time, text: `Confirmed by ${who(e)} · items taken off stock` }]
       case 'paid':
-        return [{ key: e.id, time, text: `Marked paid by ${who(e)}` }]
+        // The payment provider confirmed it: nobody on the team marked it.
+        return [
+          {
+            key: e.id,
+            time,
+            text:
+              e.actorType === 'system' ? `Paid online${e.detail ? ` · ${e.detail}` : ''}` : `Marked paid by ${who(e)}`,
+          },
+        ]
       case 'fulfilled':
         return [{ key: e.id, time, text: `Marked shipped by ${who(e)}` }]
       case 'cancelled':

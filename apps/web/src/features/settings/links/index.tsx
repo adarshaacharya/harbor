@@ -57,7 +57,7 @@ export function SettingsLinks() {
               <Link2 />
             </EmptyMedia>
             <EmptyTitle>No links yet</EmptyTitle>
-            <EmptyDescription>Add one like “Instagram bio” or “Dashain flyer”.</EmptyDescription>
+            <EmptyDescription>Add one like “Instagram bio” or “Market flyer”.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}

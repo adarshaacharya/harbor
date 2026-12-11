@@ -81,7 +81,7 @@ function CorrectForm({
               label="What it should have said"
               rows={4}
               maxLength={1000}
-              placeholder="e.g. Delivery inside the valley takes 1–2 days and costs Rs 100."
+              placeholder="e.g. Delivery in the city takes 1–2 days."
             />
           )}
         </form.AppField>

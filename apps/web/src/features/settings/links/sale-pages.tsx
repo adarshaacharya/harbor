@@ -75,7 +75,7 @@ export function SalePages({ settings, canEdit }: { settings: WorkspaceSettings; 
         </ul>
       )}
       <p className="text-xs text-muted-foreground">
-        Ask for one: “make a Dashain sale page with the new kurtas and code DASHAIN10”.
+        Ask for one: “make a weekend sale page with the new arrivals and code WEEKEND10”.
       </p>
     </section>
   )

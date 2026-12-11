@@ -95,11 +95,7 @@ function QuestionCard({
               {(field) => (
                 <field.TextField
                   label={<span className="sr-only">Your answer</span>}
-                  placeholder={
-                    draft
-                      ? 'Or tell it what to change, e.g. NPR 2,000 each'
-                      : 'Your answer, e.g. NPR 2,000 each for 20+'
-                  }
+                  placeholder={draft ? 'Or tell it what to change, e.g. 20 each' : 'Your answer, e.g. 20 each for 50+'}
                   className="flex-1 gap-1 [&_input]:h-8 [&_input]:bg-background"
                 />
               )}

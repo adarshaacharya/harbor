@@ -12,10 +12,12 @@ export function PaymentPreview({ settings, currency }: { settings: PaymentSettin
   const online = settings.providers.filter((p) => p.enabled)
   const qrs = methods.filter((m) => m.qrImage)
   const empty = methods.length === 0 && online.length === 0
-  // A sample order, big enough to show an advance that only applies to larger orders.
+  // A typical order of this shop's, raised to show an advance that only applies to larger orders. A shop with
+  // no orders or prices yet gets the reply without figures.
   const rule = methods.find((m) => m.kind === 'cash')?.advance
-  const total = rule?.minTotal ? Math.max(3500, rule.minTotal) : 3500
-  const advance = advanceFor(total, rule)
+  const sample = settings.sampleTotal ?? rule?.minTotal ?? null
+  const total = sample === null ? null : Math.max(sample, rule?.minTotal ?? 0)
+  const advance = total === null ? null : advanceFor(total, rule)
   const money = (n: number) => formatMoney(n, currency)
 
   return (
@@ -34,7 +36,9 @@ export function PaymentPreview({ settings, currency }: { settings: PaymentSettin
             <span className="text-muted-foreground">A teammate will send you the payment details.</span>
           ) : (
             <>
-              {advance ? (
+              {total === null ? (
+                <span>{rule ? 'Please pay an advance now and the rest on delivery:' : 'You can pay:'}</span>
+              ) : advance ? (
                 <span>
                   Order #1042 is {money(total)}. Please pay{' '}
                   <span className="font-semibold tabular-nums">{money(advance)}</span> now as an advance and{' '}
