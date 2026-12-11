@@ -32,16 +32,17 @@ Setup opens by itself. It takes about ten minutes, and you can change everything
 | **Connect AI** | Paste one key. See [AI models and costs](/team/ai-models/). |
 | **Products** | Add a few by hand, upload a spreadsheet, or connect [your store or sheet](/connect/store-or-sheet/). |
 | **Channel** | Website chat takes a minute. WhatsApp, Instagram and Messenger can wait. |
+| **Go live** | Turn on AI replies. |
 
 [Onboarding](/start/onboarding/) covers each step.
 
 ## 4. Try it
 
-On the **Try it** step, write to your shop the way a customer would: ask for a price, then ask for a discount. The AI answers from your products. Nothing leaves the app.
+On **Home**, the **Finish setup** card has **Try it**. Write to your shop the way a customer would: ask for a price, then ask for a discount. The AI answers from your products. Nothing leaves the app.
 
-## 5. Go live
+## 5. Start with drafts
 
-Turn on AI replies for one channel. Start with **Drafts**: the AI writes each reply and a person sends it. Switch to **Auto** when you trust it.
+Not ready to let it send by itself? Set a channel to **Drafts**: the AI writes each reply and a person sends it. Switch to **Auto** when you trust it. See [what wakes the Shop assistant](/team/agents/#what-wakes-an-agent).
 
 ## What next
 

@@ -31,7 +31,7 @@ On an install with several shops, each shop's data is kept apart by the database
 
 AI keys, channel tokens and passwords are stored encrypted. Settings show only their last 4 characters.
 
-Owners and admins can show a saved key after confirming their password. It hides again after 30 seconds, and **Settings → Audit log** records who looked and when.
+Owners and admins can show a saved key after confirming their password. It hides again after 30 seconds, and **Settings → History → Keys viewed** records who looked and when.
 
 ## Taking data out
 
@@ -64,4 +64,4 @@ Chats, customers and orders are kept until you delete them.
 
 ## Who changed what
 
-**Settings → Changes** lists what you, your team and the AI changed, with **Undo**. Changes to agents, skills, knowledge, routines and settings are kept as versions for good.
+**Settings → History** lists what you, your team and the AI changed, with **Undo**. Changes to agents, skills, knowledge, routines and settings are kept as versions for good.

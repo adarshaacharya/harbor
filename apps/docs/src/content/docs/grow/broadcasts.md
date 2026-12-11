@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-A broadcast is one message to many customers. It works on WhatsApp, with a template Meta has approved. Only owners and admins send them.
+A broadcast is one message to many customers, from **Marketing → Broadcasts**. It works on WhatsApp, with a template Meta has approved. Only owners and admins send them.
 
 Broadcasts are yours to send. The AI doesn't start one.
 
@@ -13,7 +13,7 @@ Broadcasts are yours to send. The AI doesn't start one.
 
 WhatsApp only lets a business start a conversation with a message it approved in advance.
 
-**Settings → WhatsApp templates → New template**. Choose **Utility** (order and account news) or **Marketing** (offers), write it, and **Submit for review**. Meta reviews it, often within a day. **Sync** refreshes the status.
+**Broadcasts → Templates → New template**. Choose **Utility** (order and account news) or **Marketing** (offers), write it, and **Submit for review**. Meta reviews it, often within a day. **Sync** refreshes the status.
 
 | Status | |
 | --- | --- |

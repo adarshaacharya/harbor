@@ -15,12 +15,14 @@ The AI sends the customer a payment link, and an order is marked paid only after
 
 ## The Money page
 
-**Money** in the sidebar (owners and admins) shows your cash for this month, last month or the last 3 months:
+**Money** in the sidebar (owners and admins) shows your cash for this month, last month or the last 3 months, in tabs:
 
 - **To collect:** orders not paid yet, by who holds the money: each courier, orders not sent yet, or online payments still waiting. The oldest is marked when it's over a week. Tap a line for its orders.
 - **Received:** payouts, online payments and orders marked paid. Tap a payout to see every line of its statement: which order it paid, the fee, and lines that matched no order.
-- **Fees and refunds:** what couriers and wallets kept, and refunds you approved.
-- **For your accountant:** downloads the period's money in and out as a CSV that opens in Excel or Google Sheets.
+- **Costs:** what couriers and wallets kept, refunds you approved, and expenses you add with **Add expense**.
+- **Customers owe:** shows when you sell on credit. What each customer owes, by when.
+
+At the top, **Left after costs** is what stays once costs come off. The download button gets the period's money in and out for your accountant, as a CSV that opens in Excel or Google Sheets.
 
 Money in another currency (a store selling in USD) is shown apart from your shop's currency, never added to it.
 

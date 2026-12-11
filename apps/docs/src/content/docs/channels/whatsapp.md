@@ -61,7 +61,7 @@ Send a message to your number from another phone. It appears in the inbox within
 
 - **Product cards.** A photo with a button, or a swipeable row of up to 10. The button opens the product page or asks to order.
 - **Buttons and lists.** Up to 3 reply buttons, or a "Choose" list of up to 10.
-- **Templates.** After 24 hours of silence, only a message Meta approved in advance can be sent. Manage them in **Settings → Replies → WhatsApp templates**.
+- **Templates.** After 24 hours of silence, only a message Meta approved in advance can be sent. Manage them in **Broadcasts → Templates**.
 - **Broadcasts.** See [Broadcasts](/grow/broadcasts/).
 
 A healthy row reads like "Connected · quality High · 1,000 new chats a day · token …a1b2". Quality and the daily limit come from Meta and move with how customers react to your messages.

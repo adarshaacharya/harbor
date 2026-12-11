@@ -5,20 +5,20 @@ sidebar:
   order: 3
 ---
 
-## Chat links and QR codes
+## Links and QR codes
 
 A chat link opens WhatsApp with a message ready to send. Each link is tracked, so you know which one brought the customer.
 
-**Settings → Chat links → New link**. Give it a **Name** ("Shop window poster") and a **First message** ("Hi, I saw your poster").
+**Settings → Links → New link**. Give it a **Name** ("Shop window poster") and a **First message** ("Hi, I saw your poster").
 
 - Use the link in a bio, an ad or a post.
 - **Download** the QR code for a poster, a flyer or your packaging.
 
-Each row shows chats, orders and sales that came through that link. An order belongs to the link its chat started from.
+What each link brought (chats, orders and sales) is under **Links** in [Reports](/run/reports/). An order belongs to the link its chat started from.
 
 ## Discount codes
 
-**Settings → Discount codes**. Owners and admins make them.
+**Settings → Discounts & rewards → New code**. Owners and admins make them.
 
 | Field | |
 | --- | --- |
@@ -41,4 +41,4 @@ A sale page is a small page for one offer: up to 24 products, an optional code a
 
 Ask the assistant: "Make a holiday sale page with the winter jackets and code HOLIDAY10, until the 15th." You approve the card and get a link.
 
-**Settings → Shop → Sale pages** lists them with visits and orders.
+**Settings → Links** lists them too. Their visits and orders are under **Links** in [Reports](/run/reports/).

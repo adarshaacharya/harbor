@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-**Posts** is where your shop talks to people who haven't written yet.
+**Marketing → Posts** is where your shop talks to people who haven't written yet.
 
 ## Where you can post
 
@@ -45,7 +45,7 @@ Ask the Marketing agent or the assistant: "Draft three posts for the new arrival
 
 The **Comments** tab collects the latest comments from Facebook and Instagram. **Reply**, **Hide**, or **Open chat** to take it private.
 
-### Comment rules
+### Auto replies
 
 "Price?" under a post is a customer. **Posts → Comments → Auto replies** turns those comments into chats automatically.
 

@@ -73,5 +73,6 @@ It answers `200` while the app and database work, and `503` when the database do
 ## Inside the app
 
 - Give teammates the smallest role that does the job. See [Inbox and team](/sell/inbox/#your-team).
-- **Settings → Audit log** shows who looked at saved keys.
+- **Settings → History → Keys viewed** shows who looked at saved keys.
 - Money moves always wait for an owner or admin. See [Safety](/team/safety/).
+- Saved reports' files are private: they're kept in a `private` folder inside `UPLOAD_DIR` (or under `private/` in your bucket), which `/uploads` never serves. Share links to them are signed with `BETTER_AUTH_SECRET` and expire after 30 days; changing the secret ends every link.

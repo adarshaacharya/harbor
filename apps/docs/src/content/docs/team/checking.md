@@ -31,7 +31,7 @@ After a chat the AI handled goes quiet, a second AI rereads it, looking for:
 - the wrong tone
 - handing to a person too late, or for no reason
 
-A chat that scores 3 or lower out of 5 shows a banner: "The AI may have got this chat wrong". It appears under **to check** at the top of the inbox and in the Shop assistant's activity.
+A chat that scores 3 or lower out of 5 shows a banner: "The AI may have got this chat wrong". It appears under **to check** at the top of the inbox, in **Review → To fix** and in the Shop assistant's activity.
 
 | Button | Does |
 | --- | --- |
@@ -45,25 +45,47 @@ The cost shows in usage as "Quality checks".
 
 When an AI reply is wrong, **Correct this** on the reply lets you say what it should have said. Your correction becomes knowledge or a rule, so the next customer gets the right answer.
 
-## Discovery
+## Review
 
-**Agents → Discovery** shows how the AI found products for customers over the last seven days: how many searches, how many found a fit, how many ordered after.
+**Review** in the left bar has three tabs.
+
+### To fix
+
+Everything about the AI's work that waits for you, in one list, most chats first:
+
+- what the Shop assistant learned this week, to approve or dismiss
+- hand-overs grouped by the AI's reason. Say what it should do instead and it becomes a skill.
+- skills with flagged chats
+- flagged chats nobody has looked at
+- failing tests
+
+### Tests
+
+Every agent's tests. See [Test before going live](/team/testing/).
+
+### Results
+
+How the AI is doing, from your own data. Pick 7 or 30 days.
+
+| Tile | Means |
+| --- | --- |
+| **Solved alone** | Chats the AI finished with no person, this month |
+| **Orders from the AI** | Orders it took this month, and their total |
+| **Right answers** | Checked chats it got right |
+
+Below: chats solved alone by month, product chats that ended in an order, and for website chat, visitors who chatted with the AI against those who didn't. Then right answers **By agent** and **By skill**, and **What customers asked about**.
+
+Switch on **Ask "Was this helpful?"** on the Shop assistant's page to collect ratings. The question goes out once, when a chat the AI handled alone goes quiet.
+
+### Product search
+
+Once customers have searched, **Results** shows how the AI found products for them: how many searches, how many found a fit, how many ordered after.
 
 | View | Shows |
 | --- | --- |
 | **Searches** | Each search: what the customer had to have, how the list narrowed from all active products to the ones shown, and the reason for each one shown |
-| **Picking rules** | Plain lines telling the AI how to choose: "Show in-stock items first." **Add a rule** and save; it applies from the next search. |
+| **How it picks** | Plain lines telling the AI how to choose: "Show in-stock items first." Add a rule and save; it applies from the next search. |
 | **Not found** | What customers asked for that you don't sell, and how often. A free list of what to stock next. |
-
-## What customers ask about
-
-**Agents → Knowledge** groups the last 30 days of chats by topic each night, with the share of chats and a status.
-
-| Status | Means |
-| --- | --- |
-| **Answered** | The AI handles it |
-| **Didn't know** | It had no answer. Add it to [Knowledge](/team/knowledge/). |
-| **Often handed over** | A third or more of these chats went to your team. A [skill](/team/skills/) would help. |
 
 ## Versions
 

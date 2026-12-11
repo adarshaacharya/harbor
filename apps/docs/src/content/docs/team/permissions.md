@@ -63,4 +63,4 @@ For finer control, hold an action back until something has happened in the chat.
 
 ## The agents that work for you
 
-The Operations agent and your other owner agents don't use these switches. Everything they change shows a card first, every time. See [Today and approvals](/run/today/).
+The Operations agent and your other owner agents don't use these switches. Everything they change shows a card first, every time. See [Home and approvals](/run/home/#how-a-card-works).

@@ -20,7 +20,7 @@ In **Agents → Skills**, add **Returns and exchanges** from **Start from an exa
 6. Start the return with start-return. The owner refunds.
 ```
 
-New shops get one written for them in setup (**Tailor**), from the returns line in **How you sell**. Without a Returns skill the agent still takes requests, but every one comes to you.
+New shops get one from **Suggest** in the **Finish setup** card on Home, written from the returns line in **How you sell**. Without a Returns skill the agent still takes requests, but every one comes to you.
 
 ## What the agent does
 
@@ -31,7 +31,7 @@ New shops get one written for them in setup (**Tailor**), from the returns line 
 
 ## What it may decide
 
-**Agents → Shop assistant → Tools → AI permissions → Returns and exchanges**:
+**Agents → Shop assistant → AI permissions → Returns and exchanges**:
 
 | | |
 | --- | --- |

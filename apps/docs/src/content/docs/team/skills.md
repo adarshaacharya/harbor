@@ -63,7 +63,7 @@ They shape the Shop assistant's biggest decisions.
 
 Without **When to call a person**, it hands over when a customer is upset, complains or has a money problem. A customer asking for a person, or trying to trick the AI, always goes to your team.
 
-New shops get starting versions written for them in the **Tailor** step of setup.
+New shops get starting versions from **Suggest** in the **Finish setup** card on Home.
 
 ## Before the AI can…
 

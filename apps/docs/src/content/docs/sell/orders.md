@@ -7,7 +7,7 @@ sidebar:
 
 ## An order's life
 
-| Tab | Means |
+| Status | Means |
 | --- | --- |
 | **To confirm** | Placed in a chat, waiting for a yes |
 | **To ship** | Confirmed. Stock has come off. |
@@ -15,6 +15,8 @@ sidebar:
 | **Delivered** | Arrived |
 | **Came back** | Returned by the courier |
 | **Cancelled** | |
+
+**Orders** has tabs for **To confirm**, **To ship**, **Shipped**, **Cancelled** and **All**. Delivered and returned orders show under **Shipped**.
 
 Payment is shown beside it: **Paid**, **Part paid** or **Unpaid**.
 

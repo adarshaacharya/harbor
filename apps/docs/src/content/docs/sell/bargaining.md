@@ -9,7 +9,7 @@ The AI can bargain when a customer asks for a lower price. You tell it how in yo
 
 ## Turn it on
 
-In **Agents → Shop assistant → Tools** (AI permissions):
+In **Agents → Shop assistant → AI permissions**:
 
 | Setting | What it does |
 | --- | --- |

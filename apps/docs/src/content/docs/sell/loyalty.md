@@ -5,7 +5,7 @@ sidebar:
   order: 10
 ---
 
-Three ways to thank regulars, and one way to hear how you're doing. Set them up in **Settings → Discount codes**.
+Three ways to thank regulars, and one way to hear how you're doing. Set them up in **Settings → Discounts & rewards**.
 
 ## Refer a friend
 
@@ -23,7 +23,7 @@ Stamps and points count orders that are confirmed or shipped, so a cancelled ord
 
 ## Every reward asks you
 
-When a customer earns one, a card appears on **Today**: **Send thank-you** or **Not this time**. Approving sends them a one-time code. A card nobody answers in 7 days is dropped.
+When a customer earns one, a card appears on **Home**: **Send thank-you** or **Not this time**. Approving sends them a one-time code. A card nobody answers in 7 days is dropped.
 
 The AI can't make discount codes. It checks a code before applying it, and the app works out the amount.
 
@@ -31,6 +31,6 @@ The AI can't make discount codes. It checks a code before applying it, and the a
 
 Turn on **Follow up after delivery** (see [Follow-ups](/sell/follow-ups/)) and the AI asks how it went, two days after shipping. It saves the stars and the customer's words.
 
-- **2 stars or fewer** shows on **Today** for a week, so you can put it right.
+- **2 stars or fewer** shows on **Home** for a week, so you can put it right.
 - **4 stars or more**, with words, may be quoted by the AI to other customers.
 - Reviews show on the product and on your [shop page](/grow/shop-page/).

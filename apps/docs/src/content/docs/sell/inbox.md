@@ -40,7 +40,7 @@ Nobody has to ask the customer to repeat themselves. The note stays until a team
 | --- | --- |
 | **Resolve** | Closes the chat. A new message from the customer reopens it and the AI picks it up. |
 | **Snooze** | 1 hour, tomorrow at 9:00, 3 days, 1 week or 30 days. A customer message wakes it early. |
-| **Saved replies** | Type `/` and the shortcut. Make them in **Settings → Replies**. `{{first_name}}` fills in the customer's name. |
+| **Saved replies** | Type `/` and the shortcut. Make them in **Settings → Saved replies**. `{{first_name}}` fills in the customer's name. |
 | **Labels** | Tag chats. A label with **Add automatically** is applied by the AI to chats that fit its description. |
 | **Note** | The **Note** tab in the reply box is for your team only. Type `@` to mention someone. |
 | **Translate** | Hover a customer's message and choose **Translate** |
@@ -66,7 +66,7 @@ Chats a quality check flagged show as **N to check** at the top of the inbox. Se
 
 ## After hours
 
-**Settings → Assignment & hours** holds two things.
+**Settings → Team** holds two things.
 
 **Give chats to a teammate automatically**
 

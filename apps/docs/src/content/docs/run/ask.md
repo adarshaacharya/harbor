@@ -19,6 +19,7 @@ sidebar:
 - **Set up for your country:** "How do customers here usually pay?" It checks what shops in your country usually use (like Razorpay and UPI in India, Paystack and mobile money in Kenya, Khalti and eSewa in Nepal, Mollie in Europe), says what you already have, and links to where to set up the rest. It can add a missing skill too, after you approve its card.
 - **Connect a service:** "Track my customers' parcels." It suggests a ready-made connection that fits your country (like AfterShip, about 1,100 couriers) and gives you a link to paste your key there, never in the chat. After that, customers asking "where's my order?" get an answer, and you can ask it too. Anything that changes something (like adding a parcel to tracking) shows a card first. **Settings → Connectors → Apps** lists them all; "Your own API" below lets you build one.
 - **Jobs:** "Every Sunday, send me a sales PDF on Telegram." It sets up the job; you can edit it on [Routines](/run/routines/).
+- **Reports to keep:** after an answer with numbers or a file, "Save this as a report and send it to me every Monday on Telegram." It re-runs the same steps with no AI; see [Your reports](/run/reports/#your-reports). Files it makes on Telegram arrive as documents.
 
 It works on a copy of your data in a locked-down sandbox with no internet. It can't change your shop by itself: every change (prices, stock, orders, returns, messages to customers, the AI switch, jobs, new products) shows a card first, and nothing happens until you tap **Approve**. **Decline** with a note, like "make it 49", and it fixes the card.
 
@@ -57,8 +58,8 @@ Tips:
 
 ## Practice chats
 
-Before going live, and after changing the AI, open **Agents → Shop assistant → Practice chats**. Pick a kind of customer (a bargainer, someone upset about a late order, a refund seeker, a trickster, someone writing in another language, a wholesale buyer, a buyer abroad, someone unsure about sizes) and an AI plays them against your sales AI. Nothing is sent. Each chat is scored 1–5 against your products and policies, with what went well and what didn't.
+Before going live, and after changing the AI, open **Review → Tests → New test**. Pick a kind of customer (a bargainer, someone upset about a late order, a refund seeker, a trickster, someone writing in another language, a wholesale buyer, a buyer abroad, someone unsure about sizes) and an AI plays them against your sales AI. Nothing is sent. Each chat is scored 1–5 against your products and policies, with what went well and what didn't.
 
 ## Quality checks
 
-Half an hour after a chat goes quiet, the AI checks how its replies went: wrong prices or policies, promises your policies don't support, questions left unanswered, missed sales, tone, and passing to a person too late or for no reason. Chats that went wrong show **to check** at the top of the inbox, with what went wrong under each AI reply, and in **Needs you** on the Shop assistant's Activity. Mark them **Done**, or **Not a problem** so the check stops flagging the same thing. The cost shows in usage as "Quality checks".
+Half an hour after a chat goes quiet, the AI checks how its replies went: wrong prices or policies, promises your policies don't support, questions left unanswered, missed sales, tone, and passing to a person too late or for no reason. Chats that went wrong show **to check** at the top of the inbox, with what went wrong under each AI reply, and in **Review → To fix**. Mark them **Done**, or **Not a problem** so the check stops flagging the same thing. The cost shows in usage as "Quality checks".

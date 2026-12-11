@@ -17,7 +17,7 @@ sidebar:
 | **Routine** | A job an agent does at a set time, like a morning check or a weekly report. See [Routines](/run/routines/). |
 | **Trigger** | Something that wakes an agent when it happens, like a new order or low stock. |
 | **Card** | The AI asking your permission. It says the risk, whether it can be undone and how long it has left. **Approve** does it; silence means no. |
-| **Needs you** | Everything waiting for a person, ranked, on [Today](/run/today/). |
+| **Needs you** | Everything waiting for a person, ranked, on [Home](/run/home/). |
 | **Handed over** | A chat the AI passed to a person. It stops replying until you hand it back. |
 | **Limit** | The most the AI may spend in a month, for the shop or one agent. See [AI models and costs](/team/ai-models/). |
 | **Lowest price** | The floor the AI can't go below when bargaining. It's enforced by the app, not the AI. See [Bargaining](/sell/bargaining/). |

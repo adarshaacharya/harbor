@@ -20,6 +20,8 @@ export default defineConfig({
     '/self-host/settings': '/deploy/settings/',
     '/self-host/system': '/deploy/system/',
     '/self-host/upgrade-and-backup': '/deploy/upgrade-and-backup/',
+    // Today became Home in December 2026.
+    '/run/today': '/run/home/',
   },
   integrations: [
     starlight({

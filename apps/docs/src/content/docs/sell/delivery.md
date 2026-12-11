@@ -29,7 +29,7 @@ The order has to be confirmed and have a phone and an address. Each order is boo
 The app checks every parcel a few times a day.
 
 - **Delivered:** marked automatically.
-- **Returned or cancelled by the courier:** the order moves to **Came back** and your team is told.
+- **Returned or cancelled by the courier:** the order is marked **Came back** and your team is told.
 
 A customer who asks "where's my order?" gets the tracking number from the AI.
 

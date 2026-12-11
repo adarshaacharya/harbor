@@ -32,7 +32,7 @@ A reminder goes out 24 hours before.
 | **Didn't come** | They didn't |
 | **Cancel booking** | |
 
-Today's bookings also show on **Today**.
+Today's bookings also show on **Home**.
 
 ## Let the AI book, or not
 

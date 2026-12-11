@@ -7,11 +7,13 @@ sidebar:
 
 **Routines** is the list of jobs your agents do at set times: a morning check, a weekly sales report, a reminder tomorrow at 10. Each job wakes the agent you pick, which does what the job says and tells you if something needs you.
 
-Reacting when something happens (a new order, low stock, a customer going quiet) is set on each agent instead: **Agents → (agent) → Triggers → When something happens**. See [Agents](/team/agents/#what-wakes-an-agent).
+Reacting when something happens (a new order, low stock, a customer going quiet) is set on each agent instead: **Agents → (agent) → When something happens**. See [Agents](/team/agents/#what-wakes-an-agent).
 
-## Updates
+## Your routines and Prebuilt
 
-**Updates**, the first tab, is every run of every job in one list, newest first. A dot marks the ones you haven't opened, and the number next to **Routines** in the menu counts them. Each run says how it went:
+**Your routines** shows your shop's jobs as cards. **Prebuilt** has ready-made ones to add.
+
+Each job's page lists its runs. Each run says how it went:
 
 | | |
 | --- | --- |
@@ -20,13 +22,13 @@ Reacting when something happens (a new order, low stock, a customer going quiet)
 | **Nothing to do** | All calm. |
 | **Failed** | It couldn't finish. |
 
-Open a run to read it; **Ask about this** opens the agent with that run's report, so you can carry on from it. **Mark all read** clears the dots. The bell rings only for **Needs you** and **Failed**; everything else waits in Updates.
+A run that needs you also shows on [Home](/run/home/#needs-you). Open a run to read it; **Ask about this** opens the agent with that run's report, so you can carry on from it. The bell rings only for **Needs you** and **Failed**.
 
 ## Make a job
 
-Click **New job**.
+Click **New routine**.
 
-**Describe it.** Type the job in your own words, like "Every Friday at 6pm, tell me what sold slowly this week", and click **Fill in**. The form below fills itself; check it, then **Create**. If you describe reacting to something ("when an order is cancelled…"), it tells you to add it on an agent's Triggers instead.
+**Describe it.** Type the job in your own words, like "Every Friday at 6pm, tell me what sold slowly this week", and click **Fill in**. The form below fills itself; check it, then **Create**. If you describe reacting to something ("when an order is cancelled…"), it tells you to add it on an agent instead.
 
 Or fill it in yourself:
 

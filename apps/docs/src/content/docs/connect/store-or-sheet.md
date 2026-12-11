@@ -34,7 +34,7 @@ Keep products where you already keep them. The AI sells from them, at their pric
 
 **3. Connect.** In **Settings → Connectors → WooCommerce**, paste your store address and the two keys, press **Check store**, then **Connect store**.
 
-Your store needs HTTPS. The keys are kept encrypted. Owners and admins can show them again on the store's page after confirming their password; each look is recorded in **Settings → Audit log**.
+Your store needs HTTPS. The keys are kept encrypted. Owners and admins can show them again on the store's page after confirming their password; each look is recorded in **Settings → History**.
 
 ### What syncs
 

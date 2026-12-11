@@ -29,25 +29,26 @@ Four numbers sit at the top: **Working now**, **Handled alone, 7 days**, **Tests
 
 | Tab | What's there |
 | --- | --- |
-| **Agents** | Your team, and the Abilities you can switch on |
-| **Test** | Every test, and whether each agent may go live. See [Test before going live](/team/testing/). |
-| **Discovery** | How the AI found products for customers. See [Check its work](/team/checking/#discovery). |
+| **Agents** | Your team. **Prebuilt** has ready-made agents to add. |
 | **Skills** | The shared library. See [Skills](/team/skills/). |
 | **Knowledge** | What the AI knows about your shop. See [Knowledge](/team/knowledge/). |
+| **Artifacts** | Forms customers tap through in a chat. |
 
-Three buttons at the top right: **Suggest setup**, **Add from file** and **New agent**. Only owners and admins see them.
+Tests, and how the AI found products for customers, are in [Review](/team/checking/#review).
 
-## Abilities
+At the top right, owners and admins see **Suggest setup** and **New**: an agent, a skill, an artifact, knowledge, or an agent or skill from a file.
 
-Abilities are ready-made helpers you switch on with one tap. Filter them by **Selling**, **Support**, **After the sale** or **Your own**.
+## Prebuilt
+
+**Prebuilt** on the Agents and Skills tabs is a library of ready-made helpers. Filter them by **Selling**, **Support**, **After the sale**, **Marketing** or **Back office**.
 
 Some are agents that take over a kind of chat: Order tracking, Returns, Size guide, Product finder, Bookings, Phone advisor, Payment help, Product care. Others are skills the Shop assistant gains: Complete the look, Gift finder, A or B?, Sold out, Damaged item, Bulk orders, Regulars and reorders, Store finder and more.
 
-Open a card to see an example chat, what it does and what it uses. Then flip its switch.
+Open a card to see an example chat, what it does and what it uses. Then **Add** it.
 
 - If it needs something first, the card says so: "Needs … first. **Set it up**".
-- An ability that is an agent runs its tests when you switch it on. It goes live only if they pass. Otherwise it stays a draft and tells you: "Only 6 of 8 tests pass. Open it to fix them."
-- Switching one off turns the skill off, or puts the agent back to draft.
+- A prebuilt agent stays a draft until its tests pass.
+- **Remove** takes it out of your shop.
 
 Your country adds its own suggestions: confirming cash-on-delivery orders in South Asia and the Middle East, UPI in India, mobile money in Africa, delivery addresses in Nepal, 14-day cancellation and privacy requests in Europe, 30-day returns in the United States. Set your country in **Settings → Shop**.
 
@@ -67,7 +68,7 @@ One screen: the agent's words on the left, a test chat on the right.
 - **Skills:** **Attach** one from the library, or **Remove** it. The skill stays in the library.
 - **What it can use:** products and stock, orders and payment links, your online store, your own APIs. It never gets owner tools or connected services, because it talks to customers.
 - **AI permissions:** what it does alone and what waits for you. See [What it may do](/team/permissions/).
-- **Practice chats**, **Memory**, **Activity** and **Versions** open as side panels.
+- **Memory**, **Activity** and **Versions** open as side panels. Practice chats are in [Review → Tests](/team/testing/#practice-chats).
 
 **Agents that work for you**
 

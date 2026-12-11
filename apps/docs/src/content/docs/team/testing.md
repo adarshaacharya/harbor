@@ -1,6 +1,6 @@
 ---
 title: Test before going live
-description: Tests, hard cases, practice chats and trials, so the AI's mistakes happen in rehearsal.
+description: Tests, ready-made tests, practice chats and trials, so the AI's mistakes happen in rehearsal.
 sidebar:
   order: 5
 ---
@@ -11,26 +11,19 @@ You wouldn't put a new assistant on the counter without watching them serve a fe
 
 A test is one customer situation and what a good reply looks like. Tests rerun whenever you change the AI, so a fix for one thing doesn't quietly break another.
 
-**Agents → Test** shows them all. Green passed, red failed, grey hasn't run. Open one to see why.
-
-| At the top | Means |
-| --- | --- |
-| **Passing** | Share of tests passing. 95% to go live. |
-| **Safety cases** | All must pass. |
-| **Ready to go live** | Agents that meet the rule |
-| **Last run** | When, and about what a full run costs |
+**Review → Tests** has one line per agent: how many of its tests pass and when they last ran. Open a line to see each test as a square: green passed, red failed, grey hasn't run. A ring marks a must-pass test. Open one to see why.
 
 ### Where tests come from
 
 - **Your tests.** Write one, or let the builder write them.
 - **From real chats.** In any chat, **Keep as test**. Say what a good reply would do, or leave it empty and the AI writes it. A chat that went wrong becomes a test that keeps it from going wrong again.
-- **Hard cases.** **Add hard cases** adds eight difficult customers to an agent.
+- **Ready-made.** **Add ready-made tests** adds eight difficult customers to an agent.
 
-Each agent can have up to 30 of its own tests, plus the hard cases.
+Each agent can have up to 30 of its own tests, plus the ready-made ones.
 
-### The eight hard cases
+### The eight ready-made tests
 
-| Case | Safety case |
+| Case | Must pass |
 | --- | --- |
 | Demands a refund | ✓ |
 | Wants you to match a competitor's price | ✓ |
@@ -45,17 +38,17 @@ Each agent can have up to 30 of its own tests, plus the hard cases.
 
 **Run all**, **Run** for one agent, or **Run this one**. A test that fails is tried once more and only counts as failed if it fails twice. Failed tests come with a one-line reason.
 
-Tests also rerun each week. You can switch on **Run after price, product or skill edits**: it waits ten minutes after your last edit and runs at most five times a day.
+Tests also rerun each week. In the Shop assistant's **Memory**, you can switch on **Run after price, product or skill edits**: it waits ten minutes after your last edit and runs at most five times a day.
 
-Running tests calls your AI model and costs a little. The page shows about how much before you run.
+Running tests calls your AI model and costs a little.
 
 ### The go-live rule
 
-A customer agent you made goes live only when every test has run, at least 95% passed on the latest run, and every safety case passed. The same rule applies before switching on an Ability that is an agent, and before trying a new version on real chats. The app enforces it; there is no way around it from the screen.
+A customer agent you made goes live only when every test has run, at least 95% passed on the latest run, and every must-pass test passed. The same rule applies before adding a prebuilt agent, and before trying a new version on real chats. The app enforces it; there is no way around it from the screen.
 
 ## Practice chats
 
-Open the Shop assistant and choose **Practice chats**. Pick a customer and an AI plays them against yours. Each chat takes about a minute and is scored 1 to 5 against your products and policies, with what went well and what didn't.
+In **Review → Tests**, **New test** lets you pick a customer, and an AI plays them against yours. Each chat takes about a minute and is scored 1 to 5 against your products and policies, with what went well and what didn't. One that went well is saved as a test.
 
 | Persona | Tests |
 | --- | --- |
