@@ -13,7 +13,7 @@ const columns = [
   { title: 'Product', links: [['Agents', '/agents'], ['Build and train', '/train'], ['Ask your shop', '/ask'], ['Claude & ChatGPT', '/claude-and-chatgpt'], ['Inbox', '/inbox'], ['Orders and money', '/orders'], ['Bookings', '/bookings'], ['Catalogue', '/catalogue'], ['Posts', '/posts'], ['Routines', '/routines'], ['Reports', '/reports'], ['Safety and control', '/safety']] },
   { title: 'Channels', links: [['WhatsApp', '/channels/whatsapp'], ['Instagram', '/channels/instagram'], ['Messenger', '/channels/messenger'], ['Email', '/channels/email'], ['Website chat', '/channels/website-chat'], ['Shop page', '/shop-page'], ['Store connections', '/channels#stores']] },
   { title: 'Resources', links: [['Pricing', '/pricing'], ['Self-host', '/self-host'], ['Docs', site.docs], ['Changelog', `${site.github}/commits/main`]] },
-  { title: 'Open source', links: [['Open source', '/open-source'], ['GitHub', site.github], ['Licence (AGPL)', site.licence]] },
+  { title: 'Open source', links: [['Open source', '/open-source'], ['GitHub', site.github], ['Licence (AGPL)', site.licence], ['Contact', `mailto:${site.contact}`]] },
 ]
 ---
 <footer class="site-footer" aria-labelledby="close-h">
@@ -51,6 +51,8 @@ const columns = [
         <ul class="socials">
           <li><a href={site.github} aria-label="Harbor on GitHub"><img src="/icons/brand-github.svg" alt="" width="16" height="16" /></a></li>
           {site.author.youtube && <li><a href={site.author.youtube} aria-label="YouTube"><img src="/icons/brand-youtube.svg" alt="" width="16" height="16" /></a></li>}
+          {site.author.linkedin && <li><a href={site.author.linkedin} aria-label="LinkedIn"><img src="/icons/brand-linkedin.svg" alt="" width="16" height="16" /></a></li>}
+          <li><a href={`mailto:${site.contact}`} aria-label={`Email ${site.contact}`}><Icon name="mail" size={16} /></a></li>
           <li><a href={site.author.site} aria-label={`${site.author.name}'s site`}><Icon name="globe" size={16} /></a></li>
         </ul>
       </div>

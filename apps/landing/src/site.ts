@@ -11,7 +11,12 @@ export const site = {
   github: repo,
   contact: 'contact@getharbor.fyi',
   // The maker. A link left empty is not shown.
-  author: { name: 'Adarsha', site: 'https://adarsha.dev', youtube: 'https://www.youtube.com/@ad4rsha' },
+  author: {
+    name: 'Adarsha',
+    site: 'https://adarsha.dev',
+    youtube: 'https://www.youtube.com/@ad4rsha',
+    linkedin: 'https://www.linkedin.com/in/adarshaacharya/',
+  },
   docs: 'https://docs.getharbor.fyi',
   // The film on YouTube (its id), shown on the home page.
   film: '7JCPg9UoZTg',
