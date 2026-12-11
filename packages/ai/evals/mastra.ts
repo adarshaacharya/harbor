@@ -1,5 +1,5 @@
 /**
- * Our evals on Mastra's eval pipeline (docs/mastra-adoption.md, "Evals"):
+ * Our evals on Mastra's eval pipeline:
  *
  * - the cases are a Mastra **dataset**, kept the same as the cases in code: every change is a new dataset version,
  *   so an older run can be repeated exactly;

@@ -16,6 +16,7 @@ dist
 /docs/roadmap.md
 /docs/feature-parity.md
 /docs/mastra-adoption.md
+/docs/plans/
 
 # Large agent skill (43 MB of assets): restore with `npx skills experimental_install` (skills-lock.json)
 .agents/skills/design-taste-frontend/
