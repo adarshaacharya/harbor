@@ -1,12 +1,10 @@
 # AGENTS.md
 
-A self-hostable, open-source shop inbox (WhatsApp, Instagram, Messenger, email, website chat) where an AI sells and supports for small shops, starting in Nepal and built for anywhere. Free and open source, with no enterprise edition.
-
 ## Direction
 
 We're building an e-commerce agent harness and a full agentic application on it: the AI sells, supports and helps run the shop, while the owner stays in control. The harness is the product: context, memory, tools, routines, approvals, guardrails, evals and cost control.
 
-- **Research first, then borrow what works.** Before building a feature, look at how others solve it today: leading products (Intercom Fin, Decagon, Sierra, Shopify Sidekick), open-source harnesses (Hermes, OpenClaw, Multica, Paperclip, Goose) and Mastra's own guides. Copying proven patterns is good, not shameful. Check they're current, prefer primary sources (docs, code) over blog posts, and record what we took, from whom and why in the plan doc.
+- **Research first, then borrow what works.** Before building a feature, look at how others solve it today: leading agentic applications or newly release ones with cooler concepts and refer to open source AI harnesses  and Mastra's own guides. Copying proven patterns is good, not shameful. Check they're current, prefer primary sources (docs, code) over blog posts, and record what we took, from whom and why in the plan doc.
 - **Then use our own judgment.** Others' choices can be legacy (built before newer tools existed) or made for different users. Adopt what fits a small shop and self-hosting, and say where we differ.
 
 ## Principles
@@ -33,6 +31,7 @@ We're building an e-commerce agent harness and a full agentic application on it:
 - Run the narrowest check first (one package's typecheck, one eval), then broader ones.
 - Don't reinvent the wheel, always use existing third party packages if possible from (npm to mastra and all the other packages), so always search the web before building your own.
 - Say plainly what was and wasn't tested.
+- Update the docs & marketing page if something has been changed, if anythign has been added or removed update docs accordinly.
 
 ## Tests
 
