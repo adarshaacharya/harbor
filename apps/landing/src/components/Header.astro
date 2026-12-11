@@ -1,5 +1,4 @@
 ---
-import { stars } from '../data/github'
 import { channels, product, resources, stores } from '../data/nav'
 import { site } from '../site'
 import Icon from './Icon.astro'
@@ -30,11 +29,9 @@ const menus = [
     </nav>
 
     <div class="header-end">
-      <a class="gh" href={site.github}>
-        <img src="/icons/brand-github.svg" alt="" width="17" height="17" />GitHub
-        {stars && <span class="stars"><Icon name="star" size={13} />{stars}</span>}
+      <a class="gh" href={site.github} aria-label="GitHub">
+        <img src="/icons/brand-github.svg" alt="" width="17" height="17" />
       </a>
-      <a class="btn btn--secondary btn--sm signin" href={site.app}>Sign in</a>
       <a class="btn btn--primary btn--sm" href={site.getStarted}>Get started</a>
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Open menu" data-menu>
         <Icon name="menu" size={22} />
@@ -88,7 +85,6 @@ const menus = [
     <span class="mm-k">More</span>
     <a href="/pricing" data-close>Pricing</a>
     {resources.map((i) => <a href={i.href} data-close>{i.name}</a>)}
-    <a href={site.app} data-close>Sign in</a>
     <a class="btn btn--primary" href={site.getStarted} data-close>Get started</a>
   </nav>
 </header>

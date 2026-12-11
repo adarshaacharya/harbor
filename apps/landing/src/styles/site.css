@@ -130,7 +130,6 @@ main > section { padding: 104px 0; }
 .header-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .gh { display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; height: 34px; }
 .gh img { width: 16px; height: 16px; }
-.stars { display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; margin-left: 2px; border-left: 1px solid var(--line-2); color: var(--muted); font-variant-numeric: tabular-nums; }
 .menu-btn { display: none; width: 44px; height: 44px; border: 0; background: none; border-radius: var(--r-sm); align-items: center; justify-content: center; cursor: pointer; }
 .sheet { display: none; }
 
@@ -511,7 +510,7 @@ a.os-cell:hover { border-color: var(--line-strong); }
 @media (max-width: 860px) {
   :root { --side: 16px; --inset: 0px; }
   main::before { display: none; }
-  .menu, .gh, .signin, .mm { display: none; }
+  .menu, .gh, .mm { display: none; }
   .menu-btn { display: inline-flex; }
   /* absolute, not fixed: the bar's blur makes it the containing block */
   .sheet { position: absolute; top: 100%; left: 0; right: 0; height: calc(100dvh - var(--header)); z-index: 49; background: var(--bg); padding: 16px var(--side) 32px; flex-direction: column; overflow-y: auto; }
