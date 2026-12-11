@@ -52,7 +52,7 @@ export function FlagDetail({ flag: f }: { flag: InspectorFlag }) {
           </span>
           <p className="text-foreground">{issue.problem}</p>
           {issue.replyText && (
-            <blockquote className="border-s-2 ps-3 whitespace-pre-wrap text-muted-foreground">
+            <blockquote dir="auto" className="border-s-2 ps-3 whitespace-pre-wrap text-muted-foreground">
               {issue.replyText}
             </blockquote>
           )}

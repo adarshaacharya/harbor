@@ -817,7 +817,10 @@ function MessageRow({
                 </span>
               )
             )}
-            <div className="max-w-[85%] rounded-2xl rounded-br-md bg-warning/12 px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap ring-1 ring-warning/25 ring-inset sm:max-w-[75%]">
+            <div
+              dir="auto"
+              className="max-w-[85%] rounded-2xl rounded-br-md bg-warning/12 px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap ring-1 ring-warning/25 ring-inset sm:max-w-[75%]"
+            >
               <NoteText content={m.content} mentions={m.mentions} />
             </div>
           </div>
@@ -856,6 +859,7 @@ function MessageRow({
         <MessageAttachments attachments={m.attachments} align={inbound ? 'start' : 'end'} />
         {m.content && (
           <div
+            dir="auto"
             className={cn(
               'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap sm:max-w-[75%]',
               inbound && 'bg-muted text-foreground',

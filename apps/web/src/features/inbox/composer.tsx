@@ -437,6 +437,7 @@ export function Composer({
             )}
             <textarea
               ref={input}
+              dir="auto"
               aria-label={note ? 'Private note for your team' : `Reply to ${name}`}
               placeholder={
                 note ? 'Note for your team. Type @ to mention someone.' : `Reply to ${name}. Type / for saved replies.`

@@ -41,7 +41,7 @@ const views = [
 ] as const
 
 const statusLabel = { active: 'Active', snoozed: 'Snoozed', resolved: 'Resolved', all: 'All statuses' } as const
-const senderPrefix = { user: 'You: ', ai: 'AI: ', system: '', contact: '' } as const
+const senderPrefix = { user: 'You:', ai: 'AI:', system: '', contact: '' } as const
 
 type Filters = InboxSearch & { view: NonNullable<InboxSearch['view']>; status: NonNullable<InboxSearch['status']> }
 
@@ -479,10 +479,18 @@ function ConversationRow({
               <span className="shimmer">{agentName} is writing…</span>
             </span>
           ) : (
+            // The message sets the line's direction (Arabic reads right to left); the "You:" prefix doesn't count, and
+            // its space sits outside it so it lands between prefix and message either way.
             <span
+              dir="auto"
               className={cn('line-clamp-1 flex-1 text-[13px]', unread ? 'text-foreground' : 'text-muted-foreground')}
             >
-              {prefix && <span className="text-faint-foreground">{prefix}</span>}
+              {prefix && (
+                <span dir="ltr" className="text-faint-foreground">
+                  {prefix}
+                </span>
+              )}
+              {prefix && ' '}
               {c.lastMessageAttachment && (
                 <Image
                   aria-hidden

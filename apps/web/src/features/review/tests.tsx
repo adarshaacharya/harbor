@@ -239,7 +239,9 @@ export function TestFields({ test }: { test: TestChat }) {
             </span>
           </Field>
           <Field label="Its reply">
-            <span className="whitespace-pre-wrap">{last.reply || 'No reply: the checks stopped it.'}</span>
+            <span dir="auto" className="whitespace-pre-wrap">
+              {last.reply || 'No reply: the checks stopped it.'}
+            </span>
           </Field>
           <p className="text-xs text-muted-foreground">
             {formatDistanceToNowStrict(new Date(last.at), { addSuffix: true })}

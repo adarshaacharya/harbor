@@ -3,7 +3,8 @@ import { Fragment, type ReactNode } from 'react'
 /**
  * The formatting the AI's replies and reports use: **bold**, [label](/app/path) links, bullet and numbered
  * lists, and small tables. Anything else shows as plain text. App paths open in the app; uploaded files and
- * outside links open in a new tab.
+ * outside links open in a new tab. Each paragraph, list and table takes its own direction, so an Arabic paragraph
+ * under an English one reads right to left.
  */
 export function Rich({ text, onLink }: { text: string; onLink: (href: string) => void }) {
   const blocks = toBlocks(text.split('\n'))
@@ -15,7 +16,11 @@ export function Rich({ text, onLink }: { text: string; onLink: (href: string) =>
         if (block.kind === 'list') {
           const List = block.ordered ? 'ol' : 'ul'
           return (
-            <List key={key} className={`flex flex-col gap-1 ps-5 ${block.ordered ? 'list-decimal' : 'list-disc'}`}>
+            <List
+              key={key}
+              dir="auto"
+              className={`flex flex-col gap-1 ps-5 ${block.ordered ? 'list-decimal' : 'list-disc'}`}
+            >
               {block.items.map((item, j) => (
                 <li key={j}>{inline(item, onLink)}</li>
               ))}
@@ -23,7 +28,7 @@ export function Rich({ text, onLink }: { text: string; onLink: (href: string) =>
           )
         }
         return (
-          <p key={key}>
+          <p key={key} dir="auto">
             {block.lines.map((line, j) => (
               <Fragment key={j}>
                 {inline(line, onLink)}
@@ -85,7 +90,7 @@ function toBlocks(lines: string[]): Block[] {
 function Table({ rows, onLink }: { rows: string[][]; onLink: (href: string) => void }) {
   const [head, ...body] = rows
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div dir="auto" className="overflow-x-auto rounded-lg border">
       <table className="w-full text-[12px]">
         <thead className="bg-muted/60 text-muted-foreground">
           <tr>

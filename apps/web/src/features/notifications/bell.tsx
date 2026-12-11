@@ -145,7 +145,11 @@ function NotificationRow({ item, onOpen }: { item: NotificationItem; onOpen: () 
           <span className={cn('text-[13px] leading-snug', item.read ? 'text-muted-foreground' : 'font-medium')}>
             {title}
           </span>
-          {body && <span className="line-clamp-2 text-xs whitespace-pre-line text-muted-foreground">{body}</span>}
+          {body && (
+            <span dir="auto" className="line-clamp-2 text-xs whitespace-pre-line text-muted-foreground">
+              {body}
+            </span>
+          )}
           <time dateTime={item.createdAt} className="text-[11px] text-faint-foreground">
             {formatDistanceToNowStrict(new Date(item.createdAt), { addSuffix: true })}
           </time>

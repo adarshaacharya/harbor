@@ -37,7 +37,7 @@ export function PastChats({ contactId, exceptId }: { contactId: string; exceptId
                     <span className="ms-auto text-faint-foreground">{shortTime(String(chat.lastMessageAt))}</span>
                   )}
                 </span>
-                <span className="line-clamp-3 text-[13px] whitespace-pre-line">
+                <span dir="auto" className="line-clamp-3 text-[13px] whitespace-pre-line">
                   {chat.summary || <span className="text-muted-foreground">Not summarised yet.</span>}
                 </span>
               </Link>

@@ -98,13 +98,18 @@ export function ChatAskCard({ item }: { item: ApprovalItem }) {
       {draft && (
         <Textarea
           aria-label="Draft"
+          dir="auto"
           value={text}
           disabled={!canDecide}
           onChange={(e) => setText(e.target.value)}
           className="min-h-16 resize-y bg-background text-[13px]"
         />
       )}
-      {!draft && item.text && <p className="whitespace-pre-line text-muted-foreground">{item.text}</p>}
+      {!draft && item.text && (
+        <p dir="auto" className="whitespace-pre-line text-muted-foreground">
+          {item.text}
+        </p>
+      )}
       {item.card && <CardBody card={item.card} />}
       {item.photos.length > 0 && (
         <div className="flex gap-1.5">

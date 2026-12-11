@@ -455,6 +455,7 @@ function ChatView({
       />
       <InputGroup>
         <InputGroupTextarea
+          dir="auto"
           aria-label="Ask about your shop"
           // A new chat's box moves from the middle to the bottom after the first message: keep typing there.
           autoFocus={messages.length > 0}
