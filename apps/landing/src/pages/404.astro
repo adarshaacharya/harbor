@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro'
+import { site } from '../site'
+import '../styles/product.css'
+---
+<Base title="Page not found · Harbor" noindex>
+  <section class="phero pb-32" aria-labelledby="phero-h">
+    <div class="wrap phero-text">
+      <h1 id="phero-h">Page not found</h1>
+      <p class="lead">It moved, or the link has a typo.</p>
+      <div class="ctas">
+        <a class="btn btn--primary" href="/">Go home</a>
+        <a class="btn btn--secondary" href={site.docs}>Read the docs</a>
+      </div>
+    </div>
+  </section>
+</Base>

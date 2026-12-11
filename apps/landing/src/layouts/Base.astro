@@ -9,8 +9,31 @@ import { site } from '../site'
 interface Props {
   title: string
   description?: string
+  /** Kept out of search results (the 404 page). */
+  noindex?: boolean
 }
-const { title, description = site.description } = Astro.props
+const { title, description = site.description, noindex = false } = Astro.props
+const url = new URL(Astro.url.pathname, site.url).href
+// Link previews need a full address; one picture for every page (made in video/src/github/Preview.tsx).
+const image = { src: new URL('/share.jpg', site.url).href, width: 1280, height: 640, alt: 'Harbor: Your shop. On autopilot.' }
+// Who and what this is, for search engines. Only on the home page.
+const structured = Astro.url.pathname === '/' && {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'Organization', name: site.name, url: site.url, logo: new URL('/apple-touch-icon.png', site.url).href, email: site.contact, sameAs: [site.github] },
+    {
+      '@type': 'SoftwareApplication',
+      name: site.name,
+      url: site.url,
+      description,
+      image: image.src,
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web, Linux, macOS, Windows',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      license: site.licence,
+    },
+  ],
+}
 ---
 <!doctype html>
 <html lang="en" data-type="software" data-motion>
@@ -22,13 +45,27 @@ const { title, description = site.description } = Astro.props
     <meta name="page-type" content="software" />
     <meta name="site-kind" content="software" />
     <meta name="theme-color" content="#fbfbfa" />
-    <link rel="canonical" href={new URL(Astro.url.pathname, site.url)} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={url} />}
+    <meta property="og:site_name" content={site.name} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/share.jpg" />
+    <meta property="og:url" content={url} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content={image.src} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content={String(image.width)} />
+    <meta property="og:image:height" content={String(image.height)} />
+    <meta property="og:image:alt" content={image.alt} />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image.src} />
+    <meta name="twitter:image:alt" content={image.alt} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="sitemap" href="/sitemap.xml" />
+    {structured && <script is:inline type="application/ld+json" set:html={JSON.stringify(structured)} />}
     <link rel="stylesheet" href="/assets/motion/motion.css" />
     <script is:inline>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
   </head>

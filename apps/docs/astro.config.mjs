@@ -26,6 +26,15 @@ export default defineConfig({
       title: 'Harbor',
       description: 'AI agents that sell, support customers and run your shop. Open source, on your own server.',
       logo: { src: './src/assets/logo.svg' },
+      // Link previews: the same picture as the website (made in video/src/github/Preview.tsx).
+      head: [
+        { tag: 'meta', attrs: { property: 'og:image', content: 'https://docs.getharbor.fyi/share.jpg' } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1280' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '640' } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Harbor: Your shop. On autopilot.' } },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://docs.getharbor.fyi/share.jpg' } },
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
+      ],
       customCss: ['@fontsource-variable/geist', '@fontsource-variable/geist-mono', './src/styles/theme.css'],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/adarshaacharya/harbor' }],
       components: { SocialIcons: './src/components/SocialIcons.astro' },
