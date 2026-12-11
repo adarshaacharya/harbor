@@ -1,0 +1,42 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "landing",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@harbor/landing",
+        "exec",
+        "astro",
+        "preview",
+        "--port",
+        "4323"
+      ],
+      "port": 4323
+    },
+    {
+      "name": "docs",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@harbor/docs",
+        "exec",
+        "astro",
+        "preview",
+        "--port",
+        "4324"
+      ],
+      "port": 4324
+    }
+  ]
+}
