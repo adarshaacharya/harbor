@@ -40,7 +40,11 @@ export default defineConfig({
       ],
       customCss: ['@fontsource-variable/geist', '@fontsource-variable/geist-mono', './src/styles/theme.css'],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/adarshaacharya/harbor' }],
-      components: { SocialIcons: './src/components/SocialIcons.astro' },
+      components: {
+        SocialIcons: './src/components/SocialIcons.astro',
+        TableOfContents: './src/components/TableOfContents.astro',
+        Footer: './src/components/Footer.astro',
+      },
       editLink: { baseUrl: 'https://github.com/adarshaacharya/harbor/edit/main/apps/docs/' },
       plugins: [
         starlightImageZoom(),

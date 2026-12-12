@@ -1,0 +1,14 @@
+---
+// "On this page", with the setup offer under it (src/components/SetupHelp.astro).
+import Default from '@astrojs/starlight/components/TableOfContents.astro'
+import SetupHelp from './SetupHelp.astro'
+---
+
+<Default />
+<div class="setup-help-side"><SetupHelp /></div>
+
+<style>
+  .setup-help-side {
+    margin-top: 1.5rem;
+  }
+</style>

@@ -1,0 +1,21 @@
+---
+// The page's end: the setup offer for screens without the right column, or pages without "On this page".
+import Default from '@astrojs/starlight/components/Footer.astro'
+import SetupHelp from './SetupHelp.astro'
+const hasSide = Boolean(Astro.locals.starlightRoute.toc)
+---
+
+<div class:list={['setup-help-end', { 'has-side': hasSide }]}><SetupHelp /></div>
+<Default />
+
+<style>
+  .setup-help-end {
+    margin-top: 3rem;
+    max-width: 28rem;
+  }
+  @media (min-width: 72rem) {
+    .setup-help-end.has-side {
+      display: none;
+    }
+  }
+</style>

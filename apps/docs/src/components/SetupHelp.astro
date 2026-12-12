@@ -1,0 +1,56 @@
+---
+// The offer to set Harbor up for a shop: under "On this page" on wide screens, at the end of the page
+// otherwise. On the install and deploy pages, where people get stuck, it speaks to that.
+const slug = Astro.locals.starlightRoute.id
+const stuck = slug.startsWith('deploy') || slug === 'start/quick-start'
+const mail = `mailto:contact@getharbor.fyi?subject=${encodeURIComponent('Set up Harbor for my shop')}`
+---
+
+<aside class="setup-help not-content" aria-label="Setup help">
+  <p class="title">{stuck ? 'Stuck? We’ll set it up for you.' : 'Want Harbor set up for you?'}</p>
+  <p class="text">We’ll handle the installation and connect your business channels so you can get started.</p>
+  <a class="cta" href={mail}>Talk to us<span aria-hidden="true">→</span></a>
+</aside>
+
+<style>
+  .setup-help {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.9rem 1rem 1rem;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.75rem;
+    background: var(--sl-color-gray-7, var(--sl-color-black));
+  }
+  .title {
+    margin: 0;
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .text {
+    margin: 0;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+    line-height: 1.5;
+  }
+  .setup-help .cta {
+    display: inline-flex;
+    justify-self: start;
+    align-items: center;
+    gap: 0.35em;
+    margin-top: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 0.5rem;
+    background: var(--sl-color-white);
+    color: var(--sl-color-black);
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: normal;
+  }
+  .setup-help .cta:hover {
+    color: var(--sl-color-black);
+    opacity: 0.88;
+  }
+</style>
