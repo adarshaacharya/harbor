@@ -4,6 +4,8 @@ Open-source, self-hosted shop inbox where an AI sells and supports your customer
 
 WhatsApp, Instagram, Messenger, email and website chat in one place. The AI answers from your product list, takes orders and hands over to a person when needed. You decide what it may do on its own.
 
+Watch the [2-minute film](https://youtu.be/7JCPg9UoZTg) or the [full walkthrough](https://docs.getharbor.fyi/start/walkthrough/) (45 min).
+
 > Harbor is in early development. Expect breaking changes.
 
 ## Features
