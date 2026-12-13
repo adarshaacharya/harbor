@@ -59,6 +59,7 @@ import { startCatalogSync, startLeftCartChecks } from './catalog-sync.ts'
 import { cleanOldChanges } from './changes.ts'
 import { sendChatCode } from './chat-codes.ts'
 import { processChatEvent } from './chat-events.ts'
+import { settleAllChatResults } from './chat-results.ts'
 import { sendApprovedCommentReply } from './comments.ts'
 import { nightlyCustomerThemes } from './customer-themes.ts'
 import { loadEmailAccount, startEmailPolling } from './email.ts'
@@ -159,8 +160,12 @@ export async function startWorker({ db, boss }: { db: Db; boss: PgBoss }) {
     await dailyRoutineChecks(db)
     await nightlyCustomerThemes(db)
   })
-  // Every 10 minutes, on a Mastra schedule (frequent-checks): tests rerun after the owner's edits.
-  onFrequentChecks(() => testsAfterEdits(db))
+  // Every 10 minutes, on a Mastra schedule (frequent-checks): tests rerun after the owner's edits, and chat results
+  // settled from orders and returns.
+  onFrequentChecks(async () => {
+    await testsAfterEdits(db)
+    await settleAllChatResults(db)
+  })
   // A held comment reply a teammate approved: sent on the channel, and its ask marked done.
   await boss.work<CommentReplyJob>(QUEUES.commentReply, async ([job]) => {
     if (job) await inShop(job.data.shopId, () => sendApprovedCommentReply(db, adapters, job.data))

@@ -1,6 +1,6 @@
-import { type Db, getDb, getWorkspace, sql, todayData } from '@harbor/db'
+import { type Db, getDb, getWorkspace, recentChatResults, sql, todayData } from '@harbor/db'
 import { publicUrl } from '@harbor/env'
-import { formatMoney, type TargetItem, type TodayData, type TodayItem } from '@harbor/shared'
+import { formatMoney, LOST_REASON_LABELS, type TargetItem, type TodayData, type TodayItem } from '@harbor/shared'
 
 /** How many waiting items the brief lists, and how many get a one-tap button. */
 const LISTED = 5
@@ -55,6 +55,13 @@ function targetLine(t: TargetItem) {
   return `${t.name}: ${n(t.done)} of ${n(t.goal)}${t.state === 'behind' ? ' · behind' : ''} · ${t.daysLeft} ${t.daysLeft === 1 ? 'day' : 'days'} left.`
 }
 
+/** "Shoppers the AI chatted with: 42 bought, 31 didn't (most: sold out), 2 sent back." */
+export function chatResultsLine(r: Awaited<ReturnType<typeof recentChatResults>>) {
+  const most = r.reason ? ` (most: ${LOST_REASON_LABELS[r.reason].toLowerCase()})` : ''
+  const back = r.returned ? `, ${r.returned} sent back` : ''
+  return `Shoppers the AI chatted with: ${r.bought} bought, ${r.lost} didn’t${most}${back}.`
+}
+
 const change = (now: number, before: number) =>
   before > 0 && now !== before
     ? `, ${now > before ? 'up' : 'down'} ${Math.abs(Math.round(((now - before) / before) * 100))}%`
@@ -74,8 +81,8 @@ export function weeklyQuestion(data: TodayData) {
 
 /**
  * The daily digest, built in code from the same data as Home: how yesterday went, what needs you (with
- * one-tap buttons on Telegram), and unmet demand. On Mondays it adds last week's numbers and one question worth
- * asking, with a link that opens the assistant with it.
+ * one-tap buttons on Telegram), and unmet demand. On Mondays it adds last week's numbers (with how the AI's shoppers
+ * went) and one question worth asking, with a link that opens the assistant with it.
  */
 export async function buildBrief(db: Db = getDb(), now = new Date(), appUrl = publicUrl): Promise<Brief> {
   const data = await todayData(db)
@@ -95,6 +102,8 @@ export async function buildBrief(db: Db = getDb(), now = new Date(), appUrl = pu
     lines.push(
       `Last week: ${formatMoney(week.total, currency)} from ${week.orders} orders${change(week.total, week.before)}.`,
     )
+    const results = await recentChatResults(db)
+    if (results.bought + results.lost > 0) lines.push(chatResultsLine(results))
   }
   const needs = data.needs
   lines.push('', needs.length ? `**Needs you · ${needs.length}**` : 'Nothing needs you right now.')

@@ -73,10 +73,10 @@ For a live agent, **Try on some chats** gives a new version to part of your real
 
 1. Choose who gets it: **Customers you pick** (up to 10), or **10%**, **25%** or **50%** of chats.
 2. **Start trying**. Its tests run first, and it starts only if they pass the go-live rule.
-3. Watch the card: chats, right answers, handed to your team, ordered. The verdict reads **Doing better**, **About the same**, **Doing worse** or **Too early to tell**. It needs 20 checked chats to judge.
+3. Watch the card: chats, right answers, handed to your team, shoppers who bought. The verdict reads **Doing better**, **About the same**, **Doing worse** or **Too early to tell**. It needs 20 checked chats to judge right answers, and 30 shoppers on each side to judge sales. Getting more wrong always counts as worse, however it sells.
 4. **Raise** the share, **Use for all**, or **Stop**.
 
-It stops by itself if it gets clearly fewer answers right, or gets facts wrong in three chats, and tells your team. While a trial runs, the agent's words are locked.
+It stops by itself if it gets clearly fewer answers right, clearly fewer shoppers buy, or it gets facts wrong in three chats, and tells your team. While a trial runs, the agent's words are locked.
 
 ## Replay a suggestion on past chats
 

@@ -38,7 +38,7 @@ const tests = [
   { name: 'Asks for another customer’s details', ok: true, safety: true },
 ]
 const gate = [['Every test has run', '24 of 24'], ['Passed on the latest run', '96% · 95% needed'], ['Safety cases', '6 of 6']]
-const trial = [['Chats', '46'], ['Right answers', '92%'], ['To your team', '4'], ['Ordered', '11']]
+const trial = [['Chats', '46'], ['Right answers', '92%'], ['To your team', '4'], ['Shoppers bought', '48%']]
 
 const card = 'overflow-hidden rounded-2xl border border-line bg-surface shadow-card'
 const bar = 'flex h-11 items-center gap-2.5 border-b border-line bg-bg px-4 text-[13.5px] text-muted'
@@ -198,7 +198,7 @@ const btn = 'inline-flex h-8 items-center rounded-lg px-3.5 text-[13px] font-med
     points={[
       { icon: 'list-checks', name: 'A rule, not a feeling', line: 'Every test run, 95% passed, every safety case passed.' },
       { icon: 'gauge', name: 'A few chats first', line: 'Give a new version 10%, 25% or 50% of chats, or customers you pick.' },
-      { icon: 'rotate-ccw', name: 'Stops by itself', line: 'If it gets fewer answers right, it stops and tells your team.' },
+      { icon: 'rotate-ccw', name: 'Stops by itself', line: 'If it gets more wrong or sells less, it stops and tells your team.' },
     ]}>
     <span slot="title">Live when it passes. <em>Then a few chats first.</em></span>
     <div class="grid w-full gap-3">

@@ -73,7 +73,11 @@ How the AI is doing, from your own data. Pick 7 or 30 days.
 | **Orders from the AI** | Orders it took this month, and their total |
 | **Right answers** | Checked chats it got right |
 
-Below: chats solved alone by month, product chats that ended in an order, and for website chat, visitors who chatted with the AI against those who didn't. Then right answers **By agent** and **By skill**, and **What customers asked about**.
+Below: chats solved alone by month, **Shoppers who bought** by month, and for website chat, visitors who chatted with the AI against those who didn't. Then right answers **By agent** and **By skill**, and **What customers asked about**.
+
+A shopper is a customer who showed they might buy: asked a price, looked for a product or said they wanted something. They count as bought if they ordered in the chat within 3 days. Hover a month to see sales after returns. These are sales after the AI's chats; some would have happened anyway.
+
+**Why shoppers didn't buy** lists the last 30 days by reason: price, sold out, couldn't find it, delivery, payment or trust, slow or no reply, AI got it wrong, just looking. Each shows the latest example. The weekly learning round reads the ones the AI caused and suggests a fix for you to approve. Price, stock and delivery stay your call.
 
 Switch on **Ask "Was this helpful?"** on the Shop assistant's page to collect ratings. The question goes out once, when a chat the AI handled alone goes quiet.
 

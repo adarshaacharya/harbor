@@ -47,6 +47,26 @@
         "dev"
       ],
       "port": 4322
+    },
+    {
+      "name": "server",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@harbor/server",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@harbor/web",
+        "dev"
+      ],
+      "port": 5173
     }
   ]
 }

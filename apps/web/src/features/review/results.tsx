@@ -1,4 +1,4 @@
-import { type AiResults, formatMoney, type InspectorReport } from '@harbor/shared'
+import { type AiResults, formatMoney, type InspectorReport, LOST_REASON_LABELS } from '@harbor/shared'
 import { useQuery } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
 import { type Stat, StatStrip } from '@/components/data/stat-strip'
@@ -14,7 +14,8 @@ const show = (n: number | null) => (n === null ? '–' : `${n}%`)
 
 /**
  * How the AI is doing, from the shop's own data (Manifest's case-study numbers): solved alone and the orders it took
- * this month, how many checked chats were right, then by month, product search, and by agent, skill and topic.
+ * this month, how many checked chats were right, then by month (solved alone, shoppers who bought), why shoppers
+ * didn't buy, product search, and by agent, skill and topic.
  */
 export function ResultsTab({ days }: { days: 7 | 30 }) {
   const { data } = useQuery(aiResultsQuery)
@@ -55,33 +56,34 @@ export function ResultsTab({ days }: { days: 7 | 30 }) {
     title: `${format(parseISO(m.month), 'MMMM')} · ${show(pct(m.chats - m.handed, m.chats))} alone`,
     values: { alone: m.chats - m.handed, handed: m.handed },
   }))
-  const productChats = data.months.some((m) => m.productChats > 0)
-  const productRows: BarRow[] = data.months.map((m) => ({
+  const shoppers = data.months.some((m) => m.shoppers > 0)
+  const boughtRows: BarRow[] = data.months.map((m) => ({
     key: m.month,
     label: month(m),
-    title: `${format(parseISO(m.month), 'MMMM')} · ${m.productChatsOrdered} of ${m.productChats} product chats`,
-    values: { ordered: pct(m.productChatsOrdered, m.productChats) ?? 0 },
+    title: `${format(parseISO(m.month), 'MMMM')} · ${m.bought} of ${m.shoppers} · ${formatMoney(m.kept, data.currency)} after returns`,
+    values: { bought: pct(m.bought, m.shoppers) ?? 0 },
   }))
   return (
     <div className="flex flex-col gap-6 pb-12">
       <div className="flex flex-col gap-4">
         <StatStrip stats={stats} />
-        <div className={cn('grid gap-4 px-4 md:px-6', productChats && '@5xl/reports:grid-cols-2')}>
+        <div className={cn('grid gap-4 px-4 md:px-6', shoppers && '@5xl/reports:grid-cols-2')}>
           <Panel title="Solved alone, by month" action={<Legend series={solvedSeries} />}>
             <BarChart rows={solvedRows} series={solvedSeries} empty="No chats yet" label="Solved alone" />
           </Panel>
-          {productChats && (
-            <Panel title="Product chats that ended in an order">
+          {shoppers && (
+            <Panel title="Shoppers who bought, by month">
               <BarChart
-                rows={productRows}
-                series={[{ key: 'ordered', label: 'Ended in an order', color: 'var(--ai)' }]}
+                rows={boughtRows}
+                series={[{ key: 'bought', label: 'Bought', color: 'var(--ai)' }]}
                 format={(n) => `${n}%`}
-                empty="No product chats yet"
-                label="Product chats that ended in an order"
+                empty="No shoppers yet"
+                label="Shoppers who bought"
               />
             </Panel>
           )}
         </div>
+        {data.lost.length > 0 && <Lost lost={data.lost} />}
         {data.website && <Website website={data.website} />}
       </div>
       <ProductSearch />
@@ -151,6 +153,29 @@ function Bars({ title, rows }: { title: string; rows: { id: string; label: strin
         })}
       </ul>
     </section>
+  )
+}
+
+/** Why shoppers didn't buy in the last 30 days, most first, with the latest note on each. */
+function Lost({ lost }: { lost: AiResults['lost'] }) {
+  return (
+    <div className="px-4 md:px-6">
+      <Panel title="Why shoppers didn’t buy" description="Last 30 days">
+        <ul className="flex flex-col gap-1.5">
+          {lost.map((l) => (
+            <li key={l.reason} className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 truncate">
+                <span className="text-foreground">{LOST_REASON_LABELS[l.reason]}</span>
+                {l.note && <span className="text-muted-foreground"> · {l.note}</span>}
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                {l.chats} {l.chats === 1 ? 'chat' : 'chats'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </div>
   )
 }
 

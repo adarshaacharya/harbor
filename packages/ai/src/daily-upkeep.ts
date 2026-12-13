@@ -37,7 +37,7 @@ export const dailyUpkeepWorkflow = createWorkflow({
 
 let checks: (() => Promise<void>) | undefined
 
-/** What runs every 10 minutes (the worker sets it): checks that can't wait for the day, like tests after edits. */
+/** What runs every 10 minutes (the worker sets it): checks that can't wait for the day, like tests after edits and chat results. */
 export function onFrequentChecks(handler: () => Promise<void>) {
   checks = handler
 }

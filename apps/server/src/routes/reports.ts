@@ -4,6 +4,7 @@ import {
   type Channel,
   type DeliveryOutcomes,
   type DeliveryReport,
+  type LostReason,
   type ReportData,
   type ReportSummary,
   reportQuery,
@@ -201,15 +202,16 @@ export function reportRoutes({ db }: { db: Db }) {
 
   // AI results: six months of what the AI did on its own, from the shop's own data.
   app.get('/ai', can('read', 'Report'), async (c) => {
-    const [months, asks, shop] = await Promise.all([
+    const [months, asks, shop, lost] = await Promise.all([
       db.execute<{
         month: string
         chats: number
         handed: number
         orders: number
         sales: number
-        product_chats: number
-        product_chats_ordered: number
+        shoppers: number
+        bought: number
+        kept: number
         checked: number
         flagged: number
       }>(sql`
@@ -225,12 +227,12 @@ export function reportRoutes({ db }: { db: Db }) {
             and o.created_at >= m.start and o.created_at < m.start + interval '1 month') as orders,
           (select coalesce(sum(o.total), 0)::float from orders o where o.created_by = 'ai' and o.status <> 'cancelled'
             and o.created_at >= m.start and o.created_at < m.start + interval '1 month') as sales,
-          (select count(distinct s.conversation_id)::int from product_searches s where s.conversation_id is not null
-            and s.created_at >= m.start and s.created_at < m.start + interval '1 month') as product_chats,
-          (select count(distinct s.conversation_id)::int from product_searches s where s.conversation_id is not null
-            and s.created_at >= m.start and s.created_at < m.start + interval '1 month'
-            and exists (select 1 from orders o where o.conversation_id = s.conversation_id and o.status <> 'cancelled'
-              and o.created_at >= s.created_at and o.created_at < s.created_at + interval '7 days')) as product_chats_ordered,
+          (select count(*)::int from chat_results r where r.result in ('sold', 'lost')
+            and r.ended_at >= m.start and r.ended_at < m.start + interval '1 month') as shoppers,
+          (select count(*)::int from chat_results r where r.result = 'sold'
+            and r.ended_at >= m.start and r.ended_at < m.start + interval '1 month') as bought,
+          (select coalesce(sum(r.sales - r.returned), 0)::float from chat_results r where r.result = 'sold'
+            and r.ended_at >= m.start and r.ended_at < m.start + interval '1 month') as kept,
           (select count(*)::int from chat_reviews r where r.signals <> '{}'::jsonb
             and r.created_at >= m.start and r.created_at < m.start + interval '1 month') as checked,
           (select count(*)::int from chat_reviews r where r.signals <> '{}'::jsonb and r.flagged
@@ -242,6 +244,11 @@ export function reportRoutes({ db }: { db: Db }) {
         from customer_themes where day > (now() - interval '30 days')::date
         group by title order by 2 desc limit 6`),
       db.select({ currency: workspaceSettings.currency }).from(workspaceSettings),
+      db.execute<{ reason: LostReason; chats: number; note: string | null }>(sql`
+        select lost_reason as reason, count(*)::int as chats,
+          (array_agg(lost_note order by ended_at desc) filter (where lost_note is not null))[1] as note
+        from chat_results where result = 'lost' and lost_reason is not null and ended_at > now() - interval '30 days'
+        group by lost_reason order by 2 desc limit 5`),
     ])
     const all = asks.rows.reduce((n, a) => n + a.chats, 0)
     return c.json({
@@ -252,12 +259,14 @@ export function reportRoutes({ db }: { db: Db }) {
         handed: Math.min(m.handed, m.chats),
         orders: m.orders,
         sales: m.sales,
-        productChats: m.product_chats,
-        productChatsOrdered: m.product_chats_ordered,
+        shoppers: m.shoppers,
+        bought: m.bought,
+        kept: m.kept,
         checked: m.checked,
         flagged: m.flagged,
       })),
       asks: asks.rows.map((a) => ({ title: a.title, share: all ? a.chats / all : 0, quote: a.quote })),
+      lost: lost.rows,
       rated: await ratingsLately(db),
       website: await websiteNumbers(db),
     } satisfies AiResults)

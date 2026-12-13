@@ -144,6 +144,54 @@ const ordersAfterLongChats = createTool({
   },
 })
 
+/** Lost reasons the shop's AI can fix itself; the others (price, stock, delivery, payment) are the owner's call. */
+const AI_CAN_FIX = ['ai_mistake', 'not_found', 'slow_or_no_reply']
+
+const lostSales = createTool({
+  id: 'lost-sales',
+  description:
+    'Shoppers who didn’t buy, settled from the shop’s orders: how many for each reason (price, out_of_stock, ' +
+    'not_found, delivery, payment_or_trust, slow_or_no_reply, ai_mistake, just_looking, other), and the chats ' +
+    'behind the reasons the AI can fix (ai_mistake, not_found, slow_or_no_reply) with a note on each.',
+  inputSchema: window,
+  execute: async ({ days }) => {
+    const byReason = await rows<{ reason: string | null; chats: number }>(sql`
+      select lost_reason as reason, count(*)::int as chats from chat_results
+      where result = 'lost' and ended_at > now() - make_interval(days => ${days})
+      group by lost_reason order by 2 desc`)
+    const fixable = await rows<{ conversation_id: string; reason: string; note: string | null }>(sql`
+      select distinct on (conversation_id) conversation_id, lost_reason as reason, lost_note as note
+      from chat_results
+      where result = 'lost' and ended_at > now() - make_interval(days => ${days})
+        and lost_reason in (${sql.join(
+          AI_CAN_FIX.map((r) => sql`${r}`),
+          sql`, `,
+        )})
+      order by conversation_id, ended_at desc limit 10`)
+    return {
+      byReason,
+      chats: await Promise.all(fixable.map(async (c) => ({ ...c, chat: await transcript(c.conversation_id) }))),
+    }
+  },
+})
+
+const returnsAfterChats = createTool({
+  id: 'returns-after-chats',
+  description:
+    'Items sent back from sales after the AI’s chats, with the customer’s reason and the chat before the sale. A ' +
+    'return caused by what the AI said (a wrong size, colour or detail, not as described) means a missing fact or step.',
+  inputSchema: window,
+  execute: async ({ days }) => {
+    const found = await rows<{ conversation_id: string; reason: string; wants: string; items: unknown }>(sql`
+      select distinct on (r.conversation_id) r.conversation_id, left(rt.reason, 300) as reason, rt.wants, rt.items
+      from returns rt
+      join chat_results r on rt.order_id = any(r.order_ids) and r.result = 'sold'
+      where rt.state <> 'declined' and rt.created_at > now() - make_interval(days => ${days})
+      order by r.conversation_id, rt.created_at desc limit 10`)
+    return Promise.all(found.map(async (f) => ({ ...f, chat: await transcript(f.conversation_id, 20) })))
+  },
+})
+
 const ownerEdits = createTool({
   id: 'owner-edits',
   description:
@@ -409,6 +457,8 @@ export const learningTools = {
   stoppedReplies,
   lowScoredChats,
   ordersAfterLongChats,
+  lostSales,
+  returnsAfterChats,
   rulesInFull,
   approvedLately,
   aiAnswered,

@@ -66,7 +66,10 @@ export async function trialChangesFor(
   return tried ? { trialId: trial.id, changes: trial.changes } : null
 }
 
-/** Each side's chats since they joined the trial (until it ended): checked, right, handed over, ordered. */
+/**
+ * Each side's chats since they joined the trial (until it ended): checked, right, handed over; and from settled chat
+ * results, shoppers and how many bought (an order within the results' window, returns not taken off).
+ */
 async function sides(db: Db, trial: TrialRow): Promise<{ trial: TrialSide; current: TrialSide }> {
   const until = trial.endedAt ?? new Date()
   const rows = await db.execute<{
@@ -75,7 +78,6 @@ async function sides(db: Db, trial: TrialRow): Promise<{ trial: TrialSide; curre
     checked: number
     right: number
     handed: number
-    ordered: number
   }>(sql`
     select c.tried,
       count(*)::int as chats,
@@ -85,11 +87,7 @@ async function sides(db: Db, trial: TrialRow): Promise<{ trial: TrialSide; curre
         select 1 from shop_events e
         where e.subject_id = c.conversation_id::text and e.type = 'chat.handover'
           and e.created_at >= c.created_at and e.created_at <= ${until}
-      ))::int as handed,
-      count(*) filter (where exists (
-        select 1 from orders o
-        where o.conversation_id = c.conversation_id and o.created_at >= c.created_at and o.created_at <= ${until}
-      ))::int as ordered
+      ))::int as handed
     from agent_trial_chats c
     left join lateral (
       select r.id, r.flagged, r.verdict from chat_reviews r
@@ -98,10 +96,22 @@ async function sides(db: Db, trial: TrialRow): Promise<{ trial: TrialSide; curre
     ) r on true
     where c.trial_id = ${trial.id}
     group by c.tried`)
-  const empty: TrialSide = { chats: 0, checked: 0, right: 0, handedOver: 0, ordered: 0 }
+  const results = await db.execute<{ tried: boolean; shopping: number; sold: number }>(sql`
+    select tried, count(*) filter (where result in ('sold', 'lost'))::int as shopping,
+      count(*) filter (where result = 'sold')::int as sold
+    from chat_results where trial_id = ${trial.id} and tried is not null
+    group by tried`)
   const side = (tried: boolean): TrialSide => {
     const r = rows.rows.find((x) => x.tried === tried)
-    return r ? { chats: r.chats, checked: r.checked, right: r.right, handedOver: r.handed, ordered: r.ordered } : empty
+    const s = results.rows.find((x) => x.tried === tried)
+    return {
+      chats: r?.chats ?? 0,
+      checked: r?.checked ?? 0,
+      right: r?.right ?? 0,
+      handedOver: r?.handed ?? 0,
+      shopping: s?.shopping ?? 0,
+      sold: s?.sold ?? 0,
+    }
   }
   return { trial: side(true), current: side(false) }
 }

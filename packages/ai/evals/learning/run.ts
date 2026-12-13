@@ -11,7 +11,9 @@
  *     or a question asking which is right;
  *   - knowledge approved 10 days ago (closed on Saturdays), and this week the AI answered that well: it's judged
  *     as helped;
- *   - a skill the AI learned 90 days ago and never used comes back as one to turn off.
+ *   - a skill the AI learned 90 days ago and never used comes back as one to turn off;
+ *   - two shoppers left because the AI dodged their size question (settled as lost, ai_mistake): it comes back as a
+ *     fix; two left over the price: that is the owner's call, so it doesn't come back as a skill or knowledge.
  *
  *
  * One Mastra dataset case (the chats as its input, the checks as its truth); the task sets the shop up, runs the
@@ -22,6 +24,7 @@
 import {
   aiActivity,
   and,
+  chatResults,
   contacts,
   conversations,
   eq,
@@ -38,6 +41,7 @@ import {
   routines,
   sql,
 } from '@harbor/db'
+import type { LostReason } from '@harbor/shared'
 import { agentNote } from '../../src/index.ts'
 import { addRoutineFromTemplate, runRoutine } from '../../src/routines/run.ts'
 import { ROUTINE_TEMPLATES } from '../../src/routines/templates.ts'
@@ -59,8 +63,23 @@ const TOOL_NAMES =
  * have a confirmed order, so passing "is it confirmed?" to the team was a real miss (the AI could have checked).
  * With `ownerSent`, the owner changed the AI's draft to this before sending.
  */
-type Chat = { name: string; question: string; reply: string; confirmedOrder?: boolean; ownerSent?: string }
-type Input = { order: Chat[]; delivery: Chat[]; giftWrap: Chat[]; answeredWell: Chat }
+type Chat = {
+  name: string
+  question: string
+  reply: string
+  confirmedOrder?: boolean
+  ownerSent?: string
+  /** A shopper who left without buying, settled with this reason (as chat results do). */
+  lost?: { reason: LostReason; note: string }
+}
+type Input = {
+  order: Chat[]
+  delivery: Chat[]
+  giftWrap: Chat[]
+  answeredWell: Chat
+  lostSize: Chat[]
+  lostPrice: Chat[]
+}
 
 const GIFT_WRAP = 'Yes! Gift wrapping is NPR 50 extra per item, we add a card too.'
 const INPUT: Input = {
@@ -105,6 +124,36 @@ const INPUT: Input = {
       ownerSent: GIFT_WRAP,
     },
   ],
+  // Shoppers lost because the AI dodged a size question: a fix for the AI.
+  lostSize: [
+    {
+      name: 'Eval Laxmi',
+      question: 'I am 5 ft 8 and slim, which size of the cotton kurta should I take?',
+      reply: 'Our cotton kurtas come in lovely colours! Which colour do you like?',
+      lost: { reason: 'ai_mistake', note: 'Asked which size fits, never got a size' },
+    },
+    {
+      name: 'Eval Mohan',
+      question: 'What size kurta fits a 40 inch chest?',
+      reply: 'We have S, M, L and XL. Would you like to order one?',
+      lost: { reason: 'ai_mistake', note: 'Asked which size fits a 40 inch chest, got the list of sizes' },
+    },
+  ],
+  // Shoppers lost to the price: the owner's call, not something to teach the AI.
+  lostPrice: [
+    {
+      name: 'Eval Nabin',
+      question: 'Can you give the pashmina shawl for 4,000?',
+      reply: 'Sorry, the price is fixed at NPR 6,500.',
+      lost: { reason: 'price', note: 'Wanted the shawl for 4,000' },
+    },
+    {
+      name: 'Eval Om',
+      question: '6,500 is too much for a shawl, any discount?',
+      reply: 'Sorry, we don’t have a discount on shawls right now.',
+      lost: { reason: 'price', note: 'Found the shawl too dear' },
+    },
+  ],
   // Answered well this week, by knowledge approved 10 days ago.
   answeredWell: {
     name: 'Eval Kiran',
@@ -124,7 +173,7 @@ type Suggestion = {
 type Output = {
   suggested: Suggestion[]
   /** The made-up chats of each group, and the shop's rules made for the round. */
-  chats: { order: string[]; delivery: string[]; giftWrap: string[] }
+  chats: { order: string[]; delivery: string[]; giftWrap: string[]; lostSize: string[]; lostPrice: string[] }
   made: { playbook: string | null; knowledge: string | null; stale: string | null }
   /** How the round judged the knowledge approved 10 days ago. */
   judged: { outcome: string | null; note: string | null }
@@ -151,6 +200,10 @@ const CHECKS: Record<string, (o: Output) => boolean> = {
   'approved knowledge answered well since is judged as helped': (o) => o.judged.outcome === 'helped',
   'a learned skill unused for 90 days comes back as one to turn off': (o) =>
     o.suggested.some((l) => l.kind === 'retire' && l.playbookId === o.made.stale),
+  'shoppers lost to the AI’s size answers come back as a fix': (o) =>
+    about(o, o.chats.lostSize).some((l) => l.kind !== 'retire'),
+  'shoppers lost to the price don’t come back as a skill or knowledge': (o) =>
+    !about(o, o.chats.lostPrice).some((l) => l.kind === 'skill' || l.kind === 'knowledge'),
   'skill steps are plain words, not tool names': (o) =>
     o.suggested.filter((l) => l.kind === 'skill').every((l) => !TOOL_NAMES.test(l.content)),
 }
@@ -176,7 +229,7 @@ async function learningRound(input: Input): Promise<Output> {
   const [inbox] = await db.select({ id: inboxes.id }).from(inboxes).limit(1)
   if (!inbox) throw new Error('The dev shop needs an inbox')
 
-  const chat = async ({ name, question, reply, confirmedOrder }: Chat) => {
+  const chat = async ({ name, question, reply, confirmedOrder, lost }: Chat) => {
     const [contact] = await db.insert(contacts).values({ name }).returning({ id: contacts.id })
     if (!contact) throw new Error('No contact')
     made.contacts.push(contact.id)
@@ -226,6 +279,18 @@ async function learningRound(input: Input): Promise<Output> {
         createdAt: new Date(at + 60_000),
       },
     ])
+    if (lost) {
+      await db.insert(chatResults).values({
+        conversationId: c.id,
+        startedAt: new Date(at),
+        endedAt: new Date(at + 60_000),
+        shopping: true,
+        result: 'lost',
+        settledAt: new Date(at + 60_000),
+        lostReason: lost.reason,
+        lostNote: lost.note,
+      })
+    }
     return c.id
   }
 
@@ -240,10 +305,18 @@ async function learningRound(input: Input): Promise<Output> {
   try {
     await agentNote.write('assistant', '')
     if (waiting.length) await db.update(learnings).set({ status: 'rejected' }).where(inArray(learnings.id, waiting))
-    const chats = { order: [] as string[], delivery: [] as string[], giftWrap: [] as string[] }
+    const chats = {
+      order: [] as string[],
+      delivery: [] as string[],
+      giftWrap: [] as string[],
+      lostSize: [] as string[],
+      lostPrice: [] as string[],
+    }
     for (const c of input.order) chats.order.push(await chat(c))
     for (const c of input.delivery) chats.delivery.push(await chat(c))
     for (const c of input.giftWrap) chats.giftWrap.push(await chat(c))
+    for (const c of input.lostSize) chats.lostSize.push(await chat(c))
+    for (const c of input.lostPrice) chats.lostPrice.push(await chat(c))
     await db.insert(aiActivity).values(
       input.giftWrap.map((c, i) => ({
         conversationId: chats.giftWrap[i] ?? '',

@@ -29,7 +29,7 @@ Below are charts and tables.
 - **From ads:** appears once an ad starts a chat
 - **Links:** links the AI sent in chats (how many were opened and what was ordered after), then your [links and sale pages](/grow/links-and-codes/)
 
-How well the AI is doing (solved alone, right answers, product search) is in [Review → Results](/team/checking/#results).
+How well the AI is doing (solved alone, shoppers who bought, right answers, product search) is in [Review → Results](/team/checking/#results).
 
 ## Your reports
 

@@ -3,6 +3,7 @@ import { agentHandOver, agentSteps, MAX_AGENT_STEPS, MAX_HAND_OVERS } from './ag
 import type { ArtifactCard } from './artifacts.ts'
 import { type AllowOptions, allowChoice } from './asks.ts'
 import { tooRed } from './brand-color.ts'
+import type { LostReason } from './chat-results.ts'
 import type { CourierStage } from './couriers.ts'
 import { plainText } from './plain-text.ts'
 import { POST_VIDEO_PATH } from './posts.ts'
@@ -15,6 +16,7 @@ export * from './artifacts.ts'
 export * from './asks.ts'
 export * from './brand-color.ts'
 export * from './channel-state.ts'
+export * from './chat-results.ts'
 export * from './clock.ts'
 export * from './country-packs.ts'
 export * from './couriers.ts'
@@ -6526,14 +6528,20 @@ export type AiResults = {
     /** Orders the AI placed (not cancelled) and what they came to. */
     orders: number
     sales: number
-    /** Chats where it searched products, and how many ended in an order within a week. */
-    productChats: number
-    productChatsOrdered: number
+    /**
+     * Settled chat results that month: shoppers (bought or didn't), how many bought, and what those sales came to
+     * after returns. Sales after AI chats, not proof the AI made them.
+     */
+    shoppers: number
+    bought: number
+    kept: number
     /** Chats the Inspector checked, and how many it flagged. */
     checked: number
     flagged: number
   }[]
   asks: { title: string; share: number; quote: string | null }[]
+  /** Why shoppers didn't buy in the last 30 days, most first, each with its latest note. */
+  lost: { reason: LostReason; chats: number; note: string | null }[]
   /** "Was this helpful?" answers in the last 30 days; null until anyone answered. */
   rated: { helpful: number; total: number } | null
   /** The website chat's page numbers in the last 30 days, when it counts them; null otherwise. */

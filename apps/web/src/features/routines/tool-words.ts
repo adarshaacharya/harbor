@@ -34,6 +34,8 @@ export const TOOL_WORDS: Record<string, string> = {
   'customer-themes': 'What customers ask about',
   'unanswered-questions': 'Unanswered questions',
   'orders-after-long-chats': 'Orders after long chats',
+  'lost-sales': 'Shoppers who didn’t buy',
+  'returns-after-chats': 'Returns after chats',
   'owner-edits': 'Edits to the AI’s drafts',
   'stopped-replies': 'Stopped replies',
   'low-scored-chats': 'Low-scored chats',

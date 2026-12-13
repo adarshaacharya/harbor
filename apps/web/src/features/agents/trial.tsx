@@ -228,7 +228,7 @@ export function TrialCard({ agent }: { agent: AgentSummary }) {
             of={(s) => [s.handedOver, s.chats]}
             lowerIsBetter
           />
-          <Row label="Ordered" trial={trial} current={current} of={(s) => [s.ordered, s.chats]} />
+          <Row label="Shoppers who bought" trial={trial} current={current} of={(s) => [s.sold, s.shopping]} />
         </tbody>
       </table>
       <div className="flex flex-wrap items-center gap-2 border-t bg-muted/40 px-3.5 py-2.5">

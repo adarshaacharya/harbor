@@ -1,4 +1,4 @@
-import { rememberChat, reviewChat } from '@harbor/ai'
+import { recordAndSettleChat, rememberChat, reviewChat } from '@harbor/ai'
 import { aiLimitCached, aiModelReady, askRating, type Db, getAiSettingsCached, inShop } from '@harbor/db'
 import { log } from '@harbor/log'
 import type { ChatEventJob, ShopEventType } from '@harbor/shared'
@@ -24,10 +24,12 @@ const memory: Listener = { name: 'memory', run: whenAiReady(rememberChat) }
 const quality: Listener = { name: 'quality', run: whenAiReady(reviewChat) }
 /** "Was this helpful?" once a chat the AI handled alone goes quiet (no AI call). */
 const rating: Listener = { name: 'rating', run: (db, conversationId, queue) => askRating(db, queue, conversationId) }
+/** What came of the stretch the AI handled: sold, didn't buy or not shopping (no AI call). */
+const result: Listener = { name: 'result', run: (db, conversationId) => recordAndSettleChat(db, conversationId) }
 
 const LISTENERS: Partial<Record<ShopEventType, Listener[]>> = {
   // Memory first: the quality check doesn't need it, but a customer's next message does.
-  'chat.idle': [memory, quality, rating],
+  'chat.idle': [memory, quality, rating, result],
   'chat.busy': [memory],
 }
 

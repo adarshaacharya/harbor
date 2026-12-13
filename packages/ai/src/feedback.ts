@@ -1,8 +1,8 @@
 import { log } from '@harbor/log'
 
 /**
- * A teammate's judgement of something the AI did, kept as Mastra feedback on that run's trace, next to its scores:
- * the developer view (Studio) shows, for any reply, what the owner thought of it. Never fails the action it comes
+ * A judgement of something the AI did, kept as Mastra feedback on that run's trace, next to its scores: the
+ * developer view (Studio) shows, for any reply, what the owner thought of it, or what came of it (a sale). Never fails the action it comes
  * from: feedback is a record, not a step.
  */
 export async function recordFeedback(feedback: {
@@ -12,6 +12,8 @@ export async function recordFeedback(feedback: {
   /** 1 good, 0 bad, in between for partly (a draft edited before it was sent). */
   value: number
   comment?: string
+  /** Who judged: a teammate (`owner`, the default) or the app from what happened (`system`, e.g. a sale). */
+  source?: 'owner' | 'system'
 }) {
   if (!feedback.traceId) return
   // Lazy: the package entry imports the modules that record feedback.
@@ -26,7 +28,7 @@ export async function recordFeedback(feedback: {
     .addFeedback?.({
       traceId: feedback.traceId,
       feedback: {
-        feedbackSource: 'owner',
+        feedbackSource: feedback.source ?? 'owner',
         feedbackType: feedback.type,
         value: feedback.value,
         ...(feedback.comment ? { comment: feedback.comment } : {}),

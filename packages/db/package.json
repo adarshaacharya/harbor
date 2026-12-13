@@ -21,7 +21,9 @@
     "check:order-recap": "tsx --env-file-if-exists=../../.env checks/order-recap.ts",
     "check:goes-with": "tsx --env-file-if-exists=../../.env checks/goes-with.ts",
     "check:order-tags": "tsx --env-file-if-exists=../../.env checks/order-tags.ts",
-    "check:gaps": "tsx --env-file-if-exists=../../.env checks/gaps.ts"
+    "check:gaps": "tsx --env-file-if-exists=../../.env checks/gaps.ts",
+    "check:chat-results": "tsx --env-file-if-exists=../../.env checks/chat-results.ts",
+    "check:trial-sales": "tsx --env-file-if-exists=../../.env checks/trial-sales.ts"
   },
   "dependencies": {
     "@harbor/env": "workspace:*",

@@ -35,6 +35,8 @@ import type {
   BusinessProfile,
   BuyingIntent,
   BuyingRhythm,
+  ChatResult,
+  ChatResultCredit,
   ChatReviewIssue,
   ChatReviewSignals,
   CommentRoute,
@@ -50,6 +52,7 @@ import type {
   GoalKind,
   GoalStatus,
   Learning,
+  LostReason,
   MarketBrief,
   MarketClaim,
   MarketFinding,
@@ -1270,6 +1273,52 @@ export const agentTrialChats = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.trialId, t.conversationId] })],
+)
+
+/**
+ * What came of a stretch of chat the AI handled (see CHAT_RESULTS in @harbor/shared): one row per stretch, written
+ * when the chat goes quiet, then settled by the frequent checks from the chat's orders and returns. A stretch runs
+ * from the first message after the last one's end to the chat going quiet, and only counts if the AI replied in it.
+ */
+export const chatResults = pgTable(
+  'chat_results',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: shopId(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    /** The customer agent that had the chat; empty means the sales agent. */
+    agentKey: text('agent_key'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    endedAt: timestamp('ended_at', { withTimezone: true }).notNull(),
+    /** The customer was shopping: interested or ready to buy, searched products, or asked a price. */
+    shopping: boolean('shopping').notNull().default(false),
+    result: text('result').$type<ChatResult>().notNull().default('open'),
+    /** For a sale: how strong the link is (the AI placed it, they bought what it showed, or ordered after). */
+    credit: text('credit').$type<ChatResultCredit>(),
+    /** A teammate replied in the stretch: kept, so reports can split AI-alone sales from shared ones. */
+    teamHelped: boolean('team_helped').notNull().default(false),
+    orderIds: uuid('order_ids').array().notNull().default(sql`'{}'::uuid[]`),
+    /** Order totals, in the shop's currency. */
+    sales: numeric('sales', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
+    /** What came back of those orders: accepted returns, or the whole order sent back. */
+    returned: numeric('returned', { precision: 12, scale: 2, mode: 'number' }).notNull().default(0),
+    /** For a lost one: why they didn't buy, and one line of what happened. */
+    lostReason: text('lost_reason').$type<LostReason>(),
+    lostNote: text('lost_note'),
+    /** A trial running on this agent then, and whether this chat had the new version. */
+    trialId: uuid('trial_id').references(() => agentTrials.id, { onDelete: 'set null' }),
+    tried: boolean('tried'),
+    /** When it stopped being open. */
+    settledAt: timestamp('settled_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('chat_results_stretch_uq').on(t.conversationId, t.endedAt),
+    index('chat_results_ended_idx').on(t.shopId, t.endedAt.desc()),
+    index('chat_results_trial_idx').on(t.trialId).where(sql`${t.trialId} is not null`),
+  ],
 )
 
 /** How the AI assistant talks, what it knows about the shop and which model it runs on. One row per shop. */

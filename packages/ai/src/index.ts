@@ -171,9 +171,11 @@ export async function pruneAiLogs() {
   return storage.prune({ maxRows: 50_000, pauseMs: 50 })
 }
 export { AI_NOTICE_NOTE, aiNoticeLine, type SaysItsAiJudge, withAiNotice } from './ai-notice.ts'
+export { recordAndSettleChat, settleAndMarkResults } from './chat-results.ts'
 export { type CommentJudge, judgeCommentMeanings } from './comment-meanings.ts'
 export { onDailyUpkeep, onFrequentChecks } from './daily-upkeep.ts'
 export { MAX_DOCUMENT_BYTES, readDocument } from './documents.ts'
+export { explainLostChats } from './lost-reasons.ts'
 export { ownUploadLink } from './owner-files.ts'
 export {
   draftProductFromPhotos,

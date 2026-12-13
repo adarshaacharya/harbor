@@ -16,6 +16,9 @@ export const MAX_TRIAL_CUSTOMERS = 10
 /** A verdict needs at least this many checked chats on the new version. */
 export const TRIAL_MIN_CHECKED = 20
 
+/** Whether it sells more needs at least this many shoppers on each version (chats that bought or didn't, settled). */
+export const TRIAL_MIN_SHOPPING = 30
+
 /** It stops by itself after this many chats where the new version got facts wrong or broke a rule. */
 export const TRIAL_STOP_AFTER_WRONG = 3
 
@@ -52,7 +55,9 @@ export type TrialSide = {
   checked: number
   right: number
   handedOver: number
-  ordered: number
+  /** Settled chat results: customers who were shopping (or bought anyway), and how many of them bought. */
+  shopping: number
+  sold: number
 }
 
 export type AgentTrial = {
@@ -106,17 +111,24 @@ function zScore(a: number, n1: number, b: number, n2: number) {
 const SURE = 1.96
 
 /**
- * The verdict on a trial: right answers first (the Inspector's checks), then hand-overs (fewer is better). Before
- * TRIAL_MIN_CHECKED checked chats on the new version it is too early.
+ * The verdict on a trial. Right answers come first: a version that gets more wrong is worse however it sells. Then
+ * whether shoppers buy more (once each side has TRIAL_MIN_SHOPPING), then hand-overs (fewer is better). Before
+ * TRIAL_MIN_CHECKED checked chats on the new version, only a clear sales difference counts; else it is too early.
  */
 export function trialVerdict(trial: TrialSide, current: TrialSide): { verdict: TrialVerdict; line: string } {
-  if (trial.checked < TRIAL_MIN_CHECKED) {
+  const checked = trial.checked >= TRIAL_MIN_CHECKED
+  const right = zScore(trial.right, trial.checked, current.right, current.checked)
+  if (checked && right <= -SURE) return { verdict: 'worse', line: 'Fewer right answers' }
+  if (trial.shopping >= TRIAL_MIN_SHOPPING && current.shopping >= TRIAL_MIN_SHOPPING) {
+    const bought = zScore(trial.sold, trial.shopping, current.sold, current.shopping)
+    if (bought <= -SURE) return { verdict: 'worse', line: 'Fewer shoppers bought' }
+    if (bought >= SURE) return { verdict: 'better', line: 'More shoppers bought' }
+  }
+  if (!checked) {
     const more = TRIAL_MIN_CHECKED - trial.checked
     return { verdict: 'too_early', line: `About ${more} more ${more === 1 ? 'chat' : 'chats'} to know` }
   }
-  const right = zScore(trial.right, trial.checked, current.right, current.checked)
   const handed = zScore(trial.handedOver, trial.chats, current.handedOver, current.chats)
-  if (right <= -SURE) return { verdict: 'worse', line: 'Fewer right answers' }
   if (handed >= SURE) return { verdict: 'worse', line: 'More chats handed to your team' }
   if (right >= SURE) return { verdict: 'better', line: 'More right answers' }
   if (handed <= -SURE) return { verdict: 'better', line: 'Fewer chats handed to your team' }
