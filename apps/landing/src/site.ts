@@ -6,8 +6,7 @@ export const site = {
   name: 'Harbor',
   url: 'https://getharbor.fyi',
   tagline: 'Your shop. On autopilot.',
-  description:
-    'Your shop. On autopilot. AI agents that sell, support customers and run your shop. You set the rules. Harbor handles the work.',
+  description: 'Your shop. On autopilot. AI agents that sell, support, and run your shop.',
   github: repo,
   contact: 'contact@getharbor.fyi',
   // The maker. A link left empty is not shown.

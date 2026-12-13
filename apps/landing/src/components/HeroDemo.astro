@@ -76,7 +76,7 @@ const team = [
 
 // One beat of a screen: hidden until its turn, then rises in.
 const beat = 'transition duration-500 ease-out-soft [.is-armed_&:not(.is-on)]:translate-y-2 [.is-armed_&:not(.is-on)]:opacity-0'
-const scene = 'absolute inset-0 transition-opacity duration-500 not-[.is-on]:pointer-events-none not-[.is-on]:opacity-0'
+const scene = 'absolute inset-0 transition-[opacity,translate] duration-500 ease-out-soft not-[.is-on]:pointer-events-none not-[.is-on]:translate-y-1.5 not-[.is-on]:opacity-0 motion-reduce:transition-none'
 const head = 'flex h-12 shrink-0 items-center gap-3 border-b border-line px-5 text-[13.5px]'
 const btn = 'inline-flex h-7 items-center rounded-md px-3 text-[12.5px] font-medium transition-colors'
 const toast = 'flex items-center gap-2.5 rounded-xl border border-line bg-white/90 px-3 py-2.5 shadow-float backdrop-blur-md transition-[opacity,translate,scale] duration-500 ease-out-soft not-[.is-on]:translate-y-3 not-[.is-on]:scale-95 not-[.is-on]:opacity-0'
@@ -415,10 +415,11 @@ const toastText = 'min-w-0 [&_b]:block [&_b]:text-[13.5px] [&_b]:font-medium [&_
   </ul>
 
   <!-- the tour's tabs -->
-  <div class="mt-5 flex justify-center gap-1.5 overflow-x-auto [scrollbar-width:none] max-[640px]:justify-start" role="tablist" aria-label="Tour">
+  <div class="relative mx-auto mt-5 flex w-fit max-w-full gap-1.5 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Tour" data-tabs>
+    <span class="pointer-events-none absolute top-0 left-0 h-9 rounded-full border border-line bg-surface shadow-card opacity-0 transition-[translate,width,opacity] duration-500 ease-out-soft motion-reduce:transition-none" aria-hidden="true" data-glider></span>
     {scenes.map((s, i) => (
       <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-tab={s.id}
-        class="group relative inline-flex h-9 shrink-0 cursor-pointer bg-transparent font-[inherit] items-center gap-2 overflow-hidden rounded-full border border-transparent px-3.5 text-[13.5px] text-muted transition hover:text-ink aria-selected:border-line aria-selected:bg-surface aria-selected:text-ink aria-selected:shadow-card">
+        class="group relative z-[1] inline-flex h-9 shrink-0 cursor-pointer bg-transparent font-[inherit] items-center gap-2 overflow-hidden rounded-full border border-transparent px-3.5 text-[13.5px] text-muted transition hover:text-ink aria-selected:border-line aria-selected:bg-surface aria-selected:text-ink aria-selected:shadow-card">
         <Icon name={s.icon} size={15} />{s.label}
         <i class="absolute inset-x-3 bottom-0 h-0.5 origin-left scale-x-0 rounded-full bg-accent group-aria-selected:scale-x-[var(--t,0)]"></i>
       </button>
@@ -439,6 +440,8 @@ const toastText = 'min-w-0 [&_b]:block [&_b]:text-[13.5px] [&_b]:font-medium [&_
     const tabs = [...root.querySelectorAll<HTMLElement>('[data-tab]')]
     const gos = [...root.querySelectorAll<HTMLElement>('[data-go]')]
     const order = tabs.map((t) => t.dataset.tab!)
+    const list = root.querySelector<HTMLElement>('[data-tabs]')!
+    const glider = root.querySelector<HTMLElement>('[data-glider]')!
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
     let run = 0
     let auto = !still
@@ -453,6 +456,20 @@ const toastText = 'min-w-0 [&_b]:block [&_b]:text-[13.5px] [&_b]:font-medium [&_
       const k = w.width / box.offsetWidth || 1
       cursor.style.translate = `${(r.left - w.left + r.width * 0.6) / k}px ${(r.top - w.top + r.height * 0.6) / k}px`
     }
+
+    // the white pill slides to the picked tab (the tab keeps its own pill until this takes over)
+    const glide = (tab: HTMLElement, now = false) => {
+      if (now) glider.style.transition = 'none'
+      glider.style.translate = `${tab.offsetLeft}px 0`
+      glider.style.width = `${tab.offsetWidth}px`
+      glider.style.opacity = '1'
+      list.classList.add('is-gliding')
+      if (now) { glider.getBoundingClientRect(); glider.style.transition = '' }
+      if (list.scrollWidth > list.clientWidth) list.scrollTo({ left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' })
+    }
+    const current = () => tabs.find((t) => t.getAttribute('aria-selected') === 'true') ?? tabs[0]!
+    glide(current(), true)
+    new ResizeObserver(() => glide(current(), true)).observe(list)
 
     const reset = (s: HTMLElement) => {
       s.querySelectorAll('.is-on').forEach((e) => e.classList.remove('is-on'))
@@ -474,6 +491,7 @@ const toastText = 'min-w-0 [&_b]:block [&_b]:text-[13.5px] [&_b]:font-medium [&_
       const s = scenes.find((x) => x.dataset.scene === id)!
       scenes.forEach((x) => x.classList.toggle('is-on', x === s))
       tabs.forEach((t) => { t.setAttribute('aria-selected', String(t.dataset.tab === id)); t.style.setProperty('--t', auto ? '0' : '1') })
+      glide(current())
       gos.forEach((g) => g.setAttribute('aria-current', String(g.dataset.go === id)))
       root.querySelectorAll<HTMLElement>('[data-of]').forEach((o) => o.classList.remove('is-on'))
       cursor.style.opacity = '0'
@@ -544,3 +562,8 @@ const toastText = 'min-w-0 [&_b]:block [&_b]:text-[13.5px] [&_b]:font-medium [&_
     }, { threshold: 0.3 }).observe(win)
   }
 </script>
+
+<style>
+  /* once the sliding pill is in place, the picked tab drops its own */
+  [data-tabs].is-gliding [role='tab'][aria-selected='true'] { background: transparent; border-color: transparent; box-shadow: none; }
+</style>

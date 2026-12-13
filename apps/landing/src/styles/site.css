@@ -158,12 +158,12 @@ main > section { padding: 104px 0; }
 .mm-feature b { color: var(--ink); font-weight: 500; font-size: 14px; }
 .mm-feature small { font-size: 12.5px; color: var(--muted); }
 
-/* hero: centred words, the product on the blue band, then what it works with */
+/* hero: the words on the left edge of the product, the product, then what it works with */
 main > .hero { padding: calc(var(--header) + 88px) 0 0; }
-.hero-copy { display: grid; justify-items: center; text-align: center; gap: 22px; }
-.hero-copy h1 { max-width: 15ch; }
-.hero-copy .lead { max-width: 31em; text-align: center; }
-.hero-copy .ctas { justify-content: center; margin-top: 4px; }
+.hero-copy { display: grid; justify-items: start; gap: 20px; }
+.hero-copy h1 { max-width: none; font-size: clamp(44px, 6.4vw, 84px); line-height: 1; letter-spacing: -.048em; }
+.hero-copy .lead { max-width: 30em; color: var(--muted); }
+.hero-copy .ctas { margin-top: 8px; }
 .band { margin-top: 64px; padding: 56px 0 72px; background: var(--band); border-block: 1px solid var(--line); }
 .hero-app { max-width: 1060px; margin: 0 auto; }
 

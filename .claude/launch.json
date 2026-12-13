@@ -37,6 +37,16 @@
         "4324"
       ],
       "port": 4324
+    },
+    {
+      "name": "landing-dev",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@harbor/landing",
+        "dev"
+      ],
+      "port": 4322
     }
   ]
 }
