@@ -19,9 +19,7 @@ export const site = {
   docs: 'https://docs.getharbor.fyi',
   // The film on YouTube (its id), shown on the home page.
   film: '7JCPg9UoZTg',
-  // The 45-minute walkthrough, on its own docs page.
-  walkthrough: 'https://docs.getharbor.fyi/start/walkthrough/',
-  // The walkthrough on YouTube (its id), for links that start at a chapter.
+  // The 45-minute walkthrough on YouTube (its id); links can start at a chapter with ?t=.
   walkthroughVideo: '2HQQhNH0Scw',
   // Every Get started button: the fastest way to try it, on your own computer.
   getStarted: 'https://docs.getharbor.fyi/deploy/local/',

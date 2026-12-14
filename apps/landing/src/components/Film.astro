@@ -53,7 +53,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
       ))}
     </ol>
 
-    <a href={site.walkthrough} class="inline-flex h-10 items-center gap-2 justify-self-center rounded-full border border-white/20 px-4 text-[14px] font-medium text-[#d6d9de] transition-colors hover:border-white/50 hover:bg-white/5 hover:text-white" data-rise><Icon name="play" size={13} class="fill-current" />Full walkthrough<span class="text-[#6b717c]">45 min</span></a>
+    <a href={`https://www.youtube.com/watch?v=${site.walkthroughVideo}`} target="_blank" rel="noopener" class="inline-flex h-10 items-center gap-2 justify-self-center rounded-full border border-white/20 px-4 text-[14px] font-medium text-[#d6d9de] transition-colors hover:border-white/50 hover:bg-white/5 hover:text-white" data-rise><Icon name="play" size={13} class="fill-current" />Full walkthrough<span class="text-[#6b717c]">45 min</span></a>
   </div>
 </section>
 
