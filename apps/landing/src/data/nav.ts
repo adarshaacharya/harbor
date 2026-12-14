@@ -47,6 +47,12 @@ export const channels: NavItem[] = [
   { name: 'Shop page', line: 'One link for your bio, no website needed', href: '/shop-page', icon: 'store' },
 ]
 export const stores: NavItem = { name: 'Store connections', line: 'Shopify, WooCommerce and Google Sheets', href: '/channels#stores', icon: 'plug' }
+export const integrations: NavItem = {
+  name: 'All integrations',
+  line: 'Payments, couriers, tracking and more',
+  href: '/integrations',
+  icon: 'layout-grid',
+}
 
 export const resources: NavItem[] = [
   { name: 'Docs', line: 'Guides for every feature', href: site.docs, icon: 'book-open' },

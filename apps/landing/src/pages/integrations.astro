@@ -1,0 +1,75 @@
+---
+// Integrations: every service Harbor works with, grouped, with where each one works. One page, no search: about
+// 40 cards fit (Linear's and Cal.com's directories, without the filters built for hundreds). Data: ../integrations.ts.
+import Brand from '../components/Brand.astro'
+import Eyebrow from '../components/Eyebrow.astro'
+import Icon from '../components/Icon.astro'
+import PageHero from '../components/page/PageHero.astro'
+import { count, groups, own } from '../integrations'
+import Base from '../layouts/Base.astro'
+import '../styles/product.css'
+
+const tile =
+  'group grid h-full grid-cols-[32px_minmax(0,1fr)] [align-content:start] gap-x-3 gap-y-1 rounded-(--r-lg) border border-line bg-surface p-4 [box-shadow:var(--shadow)] [transition:border-color_.2s_var(--ease),transform_.2s_var(--ease)] hover:border-accent-line hover:[transform:translateY(-2px)]'
+const grid = 'grid grid-cols-3 gap-3 max-[1080px]:grid-cols-2 max-[560px]:grid-cols-[minmax(0,1fr)]'
+// The logos on the hero band: a few from each group.
+const wall = groups.flatMap((g) => g.items.filter((i) => i.brand)).slice(0, 24)
+---
+<Base title="Integrations · Harbor" description={`The ${count} services Harbor works with: WhatsApp, Instagram, Shopify, WooCommerce, Stripe, PayPal, couriers, tracking, returns and AI models.`}>
+  <PageHero label="Integrations" lead={`${count} services, from your channels and store to payments and couriers. Not listed? Connect your own.`} more={{ label: 'Connect your own', href: '#own' }}>
+    <span slot="title">Works with what you <em>already use</em></span>
+    <ul class="mx-auto grid w-[min(1060px,100%-2*var(--side))] grid-cols-8 gap-3 pb-14 max-[860px]:grid-cols-6 max-[560px]:grid-cols-4" aria-label="Some of the services">
+      {wall.map((i) => (
+        <li class="grid aspect-square place-items-center rounded-(--r-lg) border border-line bg-surface [box-shadow:var(--shadow)]">
+          <Brand name={i.brand!} label={i.name} size={30} />
+        </li>
+      ))}
+    </ul>
+  </PageHero>
+
+  {groups.map((g, n) => (
+    <section class:list={['feature', { 'feature--sunk': n % 2 === 1 }]} id={g.id} aria-labelledby={`${g.id}-h`}>
+      <div class="wrap">
+        <div class="head f-head">
+          <Eyebrow label={`${g.items.length} ${g.items.length === 1 ? 'service' : 'services'}`} />
+          <h2 id={`${g.id}-h`}>{g.title}</h2>
+          <p class="lead">{g.line}</p>
+        </div>
+        <ul class={grid}>
+          {g.items.map((i) => (
+            <li>
+              <a class={tile} href={i.href}>
+                <span class="ic row-span-2">{i.brand ? <Brand name={i.brand} label="" size={18} /> : <Icon name={i.icon ?? 'plug'} size={16} />}</span>
+                <span class="flex min-w-0 items-center gap-2">
+                  <b class="truncate text-[15px] font-semibold text-ink">{i.name}</b>
+                  {i.where && <span class="tag ml-auto max-w-[55%] truncate !px-2 !py-0.5 text-[11.5px]">{i.where}</span>}
+                </span>
+                <span class="text-[14px] leading-[1.5] text-text">{i.line}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  ))}
+
+  <section class:list={['feature', { 'feature--sunk': groups.length % 2 === 1 }]} id="own" aria-labelledby="own-h">
+    <div class="wrap">
+      <div class="head f-head">
+        <Eyebrow label="Not listed?" />
+        <h2 id="own-h">Connect <em>your own</em></h2>
+      </div>
+      <ul class="grid grid-cols-4 gap-3 max-[1080px]:grid-cols-2 max-[560px]:grid-cols-[minmax(0,1fr)]">
+        {own.map((o) => (
+          <li>
+            <a class={tile} href={o.href}>
+              <span class="ic row-span-2">{o.brand ? <Brand name={o.brand} label="" size={16} /> : <Icon name={o.icon ?? 'plug'} size={16} />}</span>
+              <b class="text-[15px] font-semibold text-ink">{o.name}</b>
+              <span class="text-[14px] leading-[1.5] text-text">{o.line}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+</Base>

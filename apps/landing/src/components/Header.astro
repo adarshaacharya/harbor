@@ -1,5 +1,5 @@
 ---
-import { channels, product, resources, stores } from '../data/nav'
+import { channels, integrations, product, resources, stores } from '../data/nav'
 import { site } from '../site'
 import Icon from './Icon.astro'
 import Logo from './Logo.astro'
@@ -67,6 +67,7 @@ const menus = [
         <div class="mm-group">
           <span class="mm-k">Where products live</span>
           <NavLink item={stores} />
+          <NavLink item={integrations} />
         </div>
       </div>
       <div class="mm-panel mm-panel--resources" id="mm-resources" data-panel="resources" role="menu" aria-label="Resources">
@@ -82,6 +83,7 @@ const menus = [
     {[...product.groups.flatMap((g) => g.items), product.control].map((i) => <a href={i.href} data-close>{i.name}</a>)}
     <span class="mm-k">Channels</span>
     {channels.map((i) => <a href={i.href} data-close>{i.name}</a>)}
+    <a href={integrations.href} data-close>{integrations.name}</a>
     <span class="mm-k">More</span>
     <a href="/pricing" data-close>Pricing</a>
     {resources.map((i) => <a href={i.href} data-close>{i.name}</a>)}
