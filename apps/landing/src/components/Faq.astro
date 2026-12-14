@@ -2,15 +2,18 @@
 import { site } from '../site'
 import Icon from './Icon.astro'
 
-const faq = [
-  ['Will it reply without me?', 'Only where you allow. Each channel can be off, write drafts for you, or answer on its own. Money always waits for your OK.'],
-  ['What if it doesn’t know the answer?', 'It hands the chat to you with a note on top: what it checked, what the customer wants and what to do next.'],
+// Answers the walkthrough shows, with the chapter's start in seconds (docs: start/walkthrough).
+type Chapter = { label: string; at: number }
+const faq: [string, string, Chapter?][] = [
+  ['Will it reply without me?', 'Only where you allow. Each channel can be off, write drafts for you, or answer on its own. Money always waits for your OK.', { label: 'What it may do on its own', at: 1398 }],
+  ['What if it doesn’t know the answer?', 'It hands the chat to you with a note on top: what it checked, what the customer wants and what to do next.', { label: 'A customer, start to finish', at: 1595 }],
   ['Can it make up a price or a promise?', 'No. Prices and stock come from your catalogue, and every reply is checked before it is sent.'],
   ['Which languages does it speak?', 'Any. It replies in the language your customer writes in.'],
-  ['Does it work with my Shopify or WooCommerce store?', 'Yes. Products, stock and orders stay in sync. No website? Harbor gives you a shop page.'],
-  ['What does it cost?', 'Harbor is free and open source. Your AI provider bills you for what the AI uses, and you set a monthly limit.'],
+  ['Does it work with my Shopify or WooCommerce store?', 'Yes. Products, stock and orders stay in sync. No website? Harbor gives you a shop page.', { label: 'Products', at: 830 }],
+  ['What does it cost?', 'Harbor is free and open source. Your AI provider bills you for what the AI uses, and you set a monthly limit.', { label: 'Costs', at: 2592 }],
   ['Can someone set it up for me?', `Yes, for a fee: setup, changes for your shop and support. Write to <a href="mailto:${site.contact}">${site.contact}</a>.`],
 ]
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 ---
 <section class="faq-sec" id="faq" aria-labelledby="faq-h">
   <div class="wrap">
@@ -18,7 +21,17 @@ const faq = [
       <h2 id="faq-h">Questions, <em>answered.</em></h2>
     </div>
     <div class="faq">
-      {faq.map(([q, a]) => <details><summary>{q}<Icon name="arrow-right" size={16} /></summary><p set:html={a} /></details>)}
+      {faq.map(([q, a, c]) => (
+        <details>
+          <summary>{q}<Icon name="arrow-right" size={16} /></summary>
+          <p set:html={a} />
+          {c && (
+            <a class="watch" href={`https://youtu.be/${site.walkthroughVideo}?t=${c.at}`} target="_blank" rel="noopener">
+              <Icon name="play" size={12} class="fill-current" />Watch: {c.label}<span>{clock(c.at)}</span>
+            </a>
+          )}
+        </details>
+      ))}
     </div>
   </div>
 </section>
