@@ -39,12 +39,22 @@ const models = [
     </div>
   </div>
 
-  <div class="border-y border-line bg-bg py-10 max-[860px]:py-8">
-    <div class="wrap grid justify-items-center gap-5">
-      <p id="models-h" class="text-[14px] text-muted">Works with the AI you pick</p>
-      <ul class="logo-row group/w flex max-w-[900px] flex-wrap justify-center gap-x-9 gap-y-4" aria-labelledby="models-h">
-        {models.map((w) => <li><span class="flex cursor-default items-center gap-2 whitespace-nowrap text-[14.5px] font-medium text-text transition duration-300 group-hover/w:opacity-45 hover:!opacity-100 [&_img]:grayscale-[60%] [&_img]:transition [&_img]:duration-300 hover:[&_img]:-translate-y-0.5 hover:[&_img]:scale-110 hover:[&_img]:grayscale-0"><Brand name={w.name} label="" size={18} />{w.label}</span></li>)}
-      </ul>
+  <div class="border-y border-line bg-bg">
+    <div class="wrap grid grid-cols-[240px_minmax(0,1fr)] border-x border-line max-[860px]:grid-cols-[minmax(0,1fr)]">
+      <p id="models-h" class="flex items-center border-r border-line px-6 text-[15px] leading-snug text-balance text-muted max-[860px]:justify-center max-[860px]:border-r-0 max-[860px]:border-b max-[860px]:py-4"><span>Works with the AI <span class="text-ink">you pick</span></span></p>
+      <div class="overflow-hidden [mask-image:linear-gradient(90deg,#000_85%,transparent)]">
+        <ul class="flex w-max animate-marquee [animation-duration:40s] hover:[animation-play-state:paused] motion-reduce:animate-none" aria-labelledby="models-h">
+          {[0, 1].map((copy) => models.map((w) => (
+            <li aria-hidden={copy ? 'true' : undefined}>
+              <a href={`${site.docs}/team/ai-models/`} tabindex={copy ? -1 : undefined} class="group/c relative flex h-[88px] w-[190px] items-center justify-center gap-2.5 border-r border-line text-[15px] font-medium text-text transition-colors duration-300 hover:bg-surface hover:text-ink max-[860px]:h-[72px] max-[860px]:w-[160px]">
+                <span class="grayscale-[60%] transition duration-300 group-hover/c:-translate-y-0.5 group-hover/c:scale-110 group-hover/c:grayscale-0"><Brand name={w.name} label="" size={20} /></span>{w.label}
+                <span class="absolute top-2.5 right-2.5 translate-y-1 text-accent opacity-0 transition duration-300 group-hover/c:translate-y-0 group-hover/c:opacity-100"><Icon name="arrow-up-right" size={13} /></span>
+                <span class="absolute inset-x-0 bottom-0 h-0.5 origin-left scale-x-0 bg-accent transition-transform duration-300 ease-out group-hover/c:scale-x-100"></span>
+              </a>
+            </li>
+          )))}
+        </ul>
+      </div>
     </div>
   </div>
 </section>

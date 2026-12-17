@@ -62,7 +62,6 @@ if (!still) {
     ['.roster', '.mate'],
     ['.asks', '.ask'],
     ['.works', ':scope > li'],
-    ['.logo-row', ':scope > li'],
     ['.f-points', ':scope > li'],
     ['.pa-rows', ':scope > li'],
   ]
