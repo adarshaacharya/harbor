@@ -267,12 +267,16 @@ export const groups: Group[] = [
     line: 'Bring your own key. You pay the provider, nothing in between.',
     items: [
       { name: 'OpenRouter', brand: 'openrouter', line: 'One key for every job', href: doc('team/ai-models') },
-      { name: 'Vercel AI Gateway', icon: 'server', line: 'One key for every job', href: doc('team/ai-models') },
+      { name: 'Vercel AI Gateway', brand: 'vercel', line: 'One key for every job', href: doc('team/ai-models') },
       { name: 'OpenAI', brand: 'openai', line: 'Your own key', href: doc('team/ai-models') },
       { name: 'Anthropic', brand: 'anthropic', line: 'Your own key', href: doc('team/ai-models') },
       { name: 'Gemini', brand: 'googlegemini', line: 'Your own key', href: doc('team/ai-models') },
       { name: 'DeepSeek', brand: 'deepseek', line: 'Your own key', href: doc('team/ai-models') },
       { name: 'Groq', brand: 'groq', line: 'Your own key', href: doc('team/ai-models') },
+      { name: 'Mistral', brand: 'mistral', line: 'Your own key', href: doc('team/ai-models') },
+      { name: 'Ollama', brand: 'ollama', line: 'Models on your own computer', href: doc('team/ai-models') },
+      { name: 'LM Studio', brand: 'lmstudio', line: 'Models on your own computer', href: doc('team/ai-models') },
+      { name: 'vLLM', brand: 'vllm', line: 'Models on your own server', href: doc('team/ai-models') },
     ],
   },
 ]

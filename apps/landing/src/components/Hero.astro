@@ -6,21 +6,21 @@ import Brand from './Brand.astro'
 import HeroDemo from './HeroDemo.astro'
 import Icon from './Icon.astro'
 
-// What Harbor works with today (packages/shared AI_PROVIDERS, the channels and the store connectors).
-const works = [
-  { name: 'whatsapp', label: 'WhatsApp' },
-  { name: 'instagram', label: 'Instagram' },
-  { name: 'messenger', label: 'Messenger' },
-  { name: 'gmail', label: 'Email' },
-  { name: 'shopify', label: 'Shopify' },
-  { name: 'woo', label: 'WooCommerce' },
-  { name: 'stripe', label: 'Stripe' },
-  { name: 'googlesheets', label: 'Google Sheets' },
-  { name: 'aftership', label: 'AfterShip' },
-  { name: 'claude', label: 'Claude' },
+// Every AI provider the owner can pick (packages/shared AI_PROVIDERS; NVIDIA's free test tier left out), and
+// the models a shop runs itself through "Other (OpenAI-compatible)".
+// Channels, stores and payments have their own section below (Where.astro).
+const models = [
+  { name: 'openai', label: 'OpenAI' },
+  { name: 'anthropic', label: 'Anthropic' },
   { name: 'googlegemini', label: 'Gemini' },
   { name: 'deepseek', label: 'DeepSeek' },
+  { name: 'mistral', label: 'Mistral' },
+  { name: 'groq', label: 'Groq' },
   { name: 'openrouter', label: 'OpenRouter' },
+  { name: 'vercel', label: 'Vercel' },
+  { name: 'ollama', label: 'Ollama' },
+  { name: 'lmstudio', label: 'LM Studio' },
+  { name: 'vllm', label: 'vLLM' },
 ]
 ---
 <section class="hero !pt-[calc(var(--header)+96px)] max-[860px]:!pt-[calc(var(--header)+56px)]" data-enter aria-labelledby="hero-h">
@@ -39,9 +39,12 @@ const works = [
     </div>
   </div>
 
-  <div class="mask-x overflow-hidden border-y border-line bg-bg py-[22px]" aria-label="Works with">
-    <ul class="flex w-max animate-marquee hover:[animation-play-state:paused] motion-reduce:animate-none">
-      {[0, 1].map((copy) => works.map((w) => <li class="flex items-center gap-2.5 whitespace-nowrap pr-12 text-[14.5px] font-medium text-text" aria-hidden={copy ? 'true' : undefined}><Brand name={w.name} label="" size={18} />{w.label}</li>))}
-    </ul>
+  <div class="border-y border-line bg-bg py-10 max-[860px]:py-8">
+    <div class="wrap grid justify-items-center gap-5">
+      <p id="models-h" class="text-[14px] text-muted">Works with the AI you pick</p>
+      <ul class="logo-row group/w flex max-w-[900px] flex-wrap justify-center gap-x-9 gap-y-4" aria-labelledby="models-h">
+        {models.map((w) => <li><span class="flex cursor-default items-center gap-2 whitespace-nowrap text-[14.5px] font-medium text-text transition duration-300 group-hover/w:opacity-45 hover:!opacity-100 [&_img]:grayscale-[60%] [&_img]:transition [&_img]:duration-300 hover:[&_img]:-translate-y-0.5 hover:[&_img]:scale-110 hover:[&_img]:grayscale-0"><Brand name={w.name} label="" size={18} />{w.label}</span></li>)}
+      </ul>
+    </div>
   </div>
 </section>

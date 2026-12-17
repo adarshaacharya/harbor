@@ -20,7 +20,9 @@ Both run Decisions with TypeSafe's Jev on the same key. Voice notes join when th
 
 ## A key for each job
 
-Use your own OpenAI, Gemini, DeepSeek, Anthropic, Groq or other keys, one job at a time.
+Use your own OpenAI, Gemini, DeepSeek, Anthropic, Groq, Mistral or other keys, one job at a time.
+
+Or run models yourself with Ollama, LM Studio or vLLM: pick **Other (OpenAI-compatible)** and enter the server's address.
 
 ## Decisions
 
